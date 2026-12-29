@@ -143,7 +143,7 @@ const draft = async ([url, places, smaller, blur]) => {
           }
       }
     context.putImageData(result, 0, 0)
-    return [stage, canvas.toDataURL("image/webp", 0.82)]
+    return [stage, canvas.toDataURL("image/webp", 0.6)]
   })
   return made
 }
