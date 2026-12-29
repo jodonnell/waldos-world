@@ -3,7 +3,7 @@ import type { Beast } from "@/src/sim/beast"
 import { grown, sizeOf, type Seen } from "@/src/sim/evolve"
 import type { Goon } from "@/src/sim/goon"
 import { GROUND_Y } from "@/src/sim/terrain"
-import { artistOf, lot, type Kid } from "./artists"
+import { lot } from "./artists"
 import { popOf, skeletonOf, type Drawings } from "./drawings"
 
 type Foe = Goon | Beast
@@ -245,7 +245,7 @@ export const createCreatures = (drawings: Drawings) => {
     rig.addChild(...parts.map(({ holder }) => holder))
     outer.addChild(rig)
     view.addChild(outer)
-    return { outer, rig, parts, kid: null as Kid | null, since: 0 }
+    return { outer, rig, parts, look: "", since: 0 }
   }
 
   const show = (
@@ -260,9 +260,10 @@ export const createCreatures = (drawings: Drawings) => {
     const made = all.get(name) ?? build(kind)
     all.set(name, made)
     shown.add(name)
-    const kid = artistOf(name, turns)
-    if (made.kid !== kid) {
-      made.kid = kid
+    const kid = drawings.artistOf(name, turns)
+    const look = drawings.lookOf(kid)
+    if (made.look !== look) {
+      made.look = look
       made.since = time
       for (const { part, sprite } of made.parts) {
         drawings.dress(sprite, kid, kind, part)

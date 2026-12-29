@@ -12,7 +12,7 @@ import { LEVEL } from "@/src/sim/level"
 import { GROUND_Y, LAVA_Y, PAGE_WIDTH } from "@/src/sim/terrain"
 import { SCENERY } from "../doodle/scenery"
 import { spread } from "../doodle/strokes"
-import { artistOf, turnOf } from "../artists"
+import { turnOf } from "../artists"
 import type { Drawings } from "../drawings"
 import type { Context } from "./brush"
 import {
@@ -92,8 +92,8 @@ type Far = {
   strength: number
   speed: number
   since: number | null
-  /** How often it has changed hands. */
-  turn: number
+  /** How whoever has it now draws. */
+  look: string
 }
 
 /** The kids' trees are wider, so that half as many of them do. */
@@ -133,7 +133,7 @@ const createSky = (): Far[] => {
       strength: 0.72,
       speed: SKY_SPEED,
       since: null,
-      turn: 0,
+      look: "",
     }
   })
 }
@@ -155,7 +155,7 @@ const createWoods = (): Far[] => {
       strength: 0.13 + spread(index + 40) * 0.15,
       speed: WOODS_SPEED,
       since: null,
-      turn: 0,
+      look: "",
     }
   })
 }
@@ -196,7 +196,7 @@ const createGrass = () => {
     sprite.anchor.set(0.5, 1 - 4 / GRASS_SIZE.height)
     sprite.scale.set(size / FINE)
     sprite.position.set(x, GROUND_Y + 1)
-    return { sprite, x, size, since: null as number | null, turn: 0 }
+    return { sprite, x, size, since: null as number | null, look: "" }
   })
 }
 
@@ -262,9 +262,11 @@ export const createWorld = (drawings: Drawings) => {
         const name = `wood ${each.x}`
         const turn = turnOf(name, time - each.since, WOODS_PACE)
         if (turn > 0 && index % 2) sprite.visible = false
-        if (turn === each.turn) continue
-        each.turn = turn
-        const kid = artistOf(name, turn)
+        if (turn === 0) continue
+        const kid = drawings.artistOf(name, turn)
+        const look = drawings.lookOf(kid)
+        if (look === each.look) continue
+        each.look = look
         drawings.dress(sprite, kid, KIDS_TREES[index % KIDS_TREES.length])
         sprite.anchor.set(0)
         sprite.scale.set(sprite.scale.x * FAR_TREE)
@@ -309,10 +311,12 @@ export const createWorld = (drawings: Drawings) => {
         each.since ??= time
         const patch = `grass ${Math.floor(index / PATCH)}`
         const turn = turnOf(patch, time - each.since, GRASS_PACE)
-        if (turn === each.turn) return
-        each.turn = turn
         if (turn === 0) return
-        drawings.dress(sprite, artistOf(patch, turn), "grass")
+        const kid = drawings.artistOf(patch, turn)
+        const look = drawings.lookOf(kid)
+        if (look === each.look) return
+        each.look = look
+        drawings.dress(sprite, kid, "grass")
         sprite.anchor.set(0)
         // One of theirs is as wide as two of the painted ones.
         const wide = index % 2 ? 0 : size

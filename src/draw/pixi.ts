@@ -341,6 +341,7 @@ export const createPixiView = async (): Promise<View> => {
   return {
     see(game) {
       effects.see(game)
+      drawings.learn(game.crew)
       feelings.see(game)
     },
     draw(before, game, alpha) {

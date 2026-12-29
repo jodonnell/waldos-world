@@ -34,18 +34,33 @@ export const lot = (name: string): number => {
   return ((mixed ^ (mixed >>> 16)) >>> 0) / 2 ** 32
 }
 
+/** One of them, by a number from 0 to 1. */
+const pick = (
+  kids: readonly Kid[],
+  weightOf: (kid: Kid) => number,
+  part: number,
+): Kid => {
+  let left = part * kids.reduce((sum, kid) => sum + weightOf(kid), 0)
+  return kids.find((kid) => (left -= weightOf(kid)) < 0) ?? kids[0]
+}
+
 const orders = new Map<string, Kid[]>()
 
-/** Who happens to draw a thing the first time that it changes hands, the second, and so on. */
-export const artistOf = (name: string, turn: number): Kid => {
+/**
+ * Who happens to draw a thing the first time that it changes hands, the second, and so on.
+ * Those with more weight grab more, and nobody lets go of what was theirs already.
+ */
+export const artistOf = (
+  name: string,
+  turn: number,
+  weightOf: (kid: Kid) => number = () => 1,
+): Kid => {
   const order = orders.get(name) ?? []
   orders.set(name, order)
   while (order.length <= turn) {
     // Whoever has just drawn it lets somebody else have it.
     const others = KIDS.filter((kid) => kid !== order.at(-1))
-    order.push(
-      others[Math.floor(lot(`${name} ${order.length}`) * others.length)],
-    )
+    order.push(pick(others, weightOf, lot(`${name} ${order.length}`)))
   }
   return order[turn]
 }

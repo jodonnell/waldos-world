@@ -5,7 +5,7 @@
  *   node scripts/drawings/make.mjs real       only this one
  *
  * All that a kid draws goes on one sheet, assets/drawings/<style>.webp, and <style>.json says what is
- * where on it. The realistic ones are worked out by the graphics card of a browser.
+ * where on it. After that, drafts.mjs makes the worse versions, from before a kid has learned it. The realistic ones are worked out by the graphics card of a browser.
  */
 import { mkdirSync, writeFileSync } from "node:fs"
 import { chromium } from "@playwright/test"
@@ -169,3 +169,4 @@ await Promise.all(
   ),
 )
 await browser.close()
+await import("./drafts.mjs")

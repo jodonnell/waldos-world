@@ -1,7 +1,7 @@
 import { LEVEL } from "@/src/sim/level"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
 import type { Fire } from "@/src/sim/shots"
-import { artistOf, turnOf } from "./artists"
+import { turnOf } from "./artists"
 import type { Spot } from "./background"
 import { createWall, popOf, type Drawings } from "./drawings"
 import { spread } from "./doodle/strokes"
@@ -22,16 +22,25 @@ export const createGallery = (drawings: Drawings) => {
   const behind = createWall(drawings)
   const front = createWall(drawings)
   /** When each thing was ready for somebody else, and when it last changed hands. */
-  let known = new Map<string, { since: number; turn: number; at: number }>()
+  let known = new Map<
+    string,
+    { since: number; turn: number; look: string; at: number }
+  >()
 
   /** Whose turn it is with a thing, and how much larger that makes it just now. */
   const handled = (name: string, time: number) => {
-    const old = known.get(name) ?? { since: time, turn: 0, at: time }
+    const old = known.get(name) ?? { since: time, turn: 0, look: "", at: time }
     const turn = turnOf(name, time - old.since, PACE)
-    const now = turn === old.turn ? old : { ...old, turn, at: time }
+    if (turn === 0) {
+      known.set(name, old)
+      return null
+    }
+    const kid = drawings.artistOf(name, turn)
+    const look = drawings.lookOf(kid)
+    const isSame = turn === old.turn && look === old.look
+    const now = isSame ? old : { ...old, turn, look, at: time }
     known.set(name, now)
-    if (turn === 0) return null
-    return { kid: artistOf(name, turn), pop: popOf(time - now.at) }
+    return { kid, pop: popOf(time - now.at) }
   }
   const nameOf = ({ name, at }: Spot) => `${name} ${at[0]}`
 
@@ -93,7 +102,7 @@ export const createGallery = (drawings: Drawings) => {
     ): boolean {
       if (kind === "wave" || kind === "stripe") return false
       // It flies as fast as it did at first, by which it is known again.
-      const kid = artistOf(`${kind} ${vx.toFixed(3)}`, 1)
+      const kid = drawings.artistOf(`${kind} ${vx.toFixed(3)}`, 1)
       const flip = vx < 0
       if (kind === "spiky") {
         front.hang(kid, "spiky", at, { turn: time / 7 })
