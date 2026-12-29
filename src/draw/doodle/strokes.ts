@@ -1,0 +1,197 @@
+/** A place on a doodle, with x going right and y going down. */
+export type Point = readonly [x: number, y: number]
+
+/** One line of a pencil or crayon. A doodle is a list of them. */
+export type Stroke = Readonly<{
+  points: readonly Point[]
+  color: string
+  width: number
+  /** Colors in what the line goes around. */
+  fill?: string
+}>
+
+export const INK = "#33333d"
+export const PAPER = "#fbf9f1"
+
+export const line = (
+  points: readonly Point[],
+  color = INK,
+  width = 3.5,
+  fill?: string,
+): Stroke => ({ points, color, width, fill })
+
+export const ring = (
+  [x, y]: Point,
+  across: number,
+  down = across,
+  color = INK,
+  width = 3.5,
+  fill?: string,
+): Stroke => {
+  // It goes on a little past where it began, as a child's circle does.
+  const points = Array.from({ length: 14 }, (_, index): Point => {
+    const angle = (index / 12.6) * Math.PI * 2 - 1.2
+    return [x + Math.cos(angle) * across, y + Math.sin(angle) * down]
+  })
+  return line(points, color, width, fill)
+}
+
+/** Slanted crayon lines inside a shape, not too neatly. */
+export const crayon = (
+  shape: readonly Point[],
+  color: string,
+  gap = 8,
+  width = 5,
+): Stroke[] => {
+  const strokes: Stroke[] = []
+  const sums = shape.map(([x, y]) => x + y)
+  for (
+    let sum = Math.min(...sums) + gap / 2;
+    sum < Math.max(...sums);
+    sum += gap
+  ) {
+    const crossings: Point[] = []
+    shape.forEach(([ax, ay], index) => {
+      const [bx, by] = shape[(index + 1) % shape.length]
+      const from = ax + ay - sum
+      const to = bx + by - sum
+      if (from < 0 === to < 0) return
+      const part = from / (from - to)
+      crossings.push([ax + (bx - ax) * part, ay + (by - ay) * part])
+    })
+    crossings.sort(([a], [b]) => a - b)
+    for (let i = 0; i + 1 < crossings.length; i += 2) {
+      // It stops short of the outline, so that this stays whole.
+      const [[ax, ay], [bx, by]] = [crossings[i], crossings[i + 1]]
+      const short = (width / 2 + 2) / (Math.hypot(bx - ax, by - ay) || 1)
+      if (short > 0.4) continue
+      const [dx, dy] = [(bx - ax) * short, (by - ay) * short]
+      const ends: Point[] = [
+        [ax + dx, ay + dy],
+        [bx - dx, by - dy],
+      ]
+      strokes.push(line(ends, color, width))
+    }
+  }
+  return strokes
+}
+
+export const place = (
+  strokes: readonly Stroke[],
+  [x, y]: Point,
+  { scale = 1, flip = false, turn = 0 } = {},
+): Stroke[] => {
+  const cos = Math.cos(turn) * scale
+  const sin = Math.sin(turn) * scale
+  const side = flip ? -1 : 1
+  return strokes.map((stroke) => ({
+    ...stroke,
+    width: stroke.width * Math.sqrt(scale),
+    points: stroke.points.map(([px, py]): Point => [
+      x + (px * cos - py * sin) * side,
+      y + px * sin + py * cos,
+    ]),
+  }))
+}
+
+/** The first part of a doodle, from 0 to 1, as while it is being drawn. */
+export const drawnSoFar = (
+  strokes: readonly Stroke[],
+  part: number,
+): Stroke[] => {
+  const reached = Math.max(0, Math.min(1, part)) * strokes.length
+  return strokes.slice(0, Math.ceil(reached)).map((stroke, index) => {
+    const count = Math.ceil((reached - index) * stroke.points.length)
+    return count >= stroke.points.length
+      ? stroke
+      : { ...stroke, fill: undefined, points: stroke.points.slice(0, count) }
+  })
+}
+
+/** From -1 to 1: always the same for the same numbers. */
+const noise = (a: number, b: number) => {
+  const wave = Math.sin(a * 127.1 + b * 311.7) * 43758.5453
+  return (wave - Math.floor(wave)) * 2 - 1
+}
+
+const STEP = 16
+const WOBBLE = 1.3
+
+/** A pen of Pixi or of a canvas. */
+type Pen = Readonly<{
+  moveTo: (x: number, y: number) => unknown
+  quadraticCurveTo: (cx: number, cy: number, x: number, y: number) => unknown
+  lineTo: (x: number, y: number) => unknown
+}>
+
+/** Draws a line with an unsteady hand. Another seed is another try at it. */
+export const trace = (
+  pen: Pen,
+  { points }: Stroke,
+  seed: number,
+  wobble = WOBBLE,
+): void => {
+  const shaky: Point[] = []
+  const add = (x: number, y: number) => {
+    const index = shaky.length + points.length * 7
+    shaky.push([
+      x + noise(seed, index) * wobble,
+      y + noise(seed + 0.5, index) * wobble,
+    ])
+  }
+  points.forEach(([x, y], index) => {
+    const from = points[index - 1]
+    if (from) {
+      const pieces = Math.floor(Math.hypot(x - from[0], y - from[1]) / STEP)
+      for (let i = 1; i < pieces; i += 1) {
+        add(
+          from[0] + ((x - from[0]) * i) / pieces,
+          from[1] + ((y - from[1]) * i) / pieces,
+        )
+      }
+    }
+    add(x, y)
+  })
+  if (shaky.length === 0) return
+  pen.moveTo(...shaky[0])
+  for (let i = 1; i < shaky.length - 1; i += 1) {
+    const [x, y] = shaky[i]
+    const [nextX, nextY] = shaky[i + 1]
+    pen.quadraticCurveTo(x, y, (x + nextX) / 2, (y + nextY) / 2)
+  }
+  pen.lineTo(...shaky[shaky.length - 1])
+}
+
+/** Draws a doodle on a canvas. With an edge, it is like cut out of paper. */
+export const paint = (
+  context: CanvasRenderingContext2D,
+  strokes: readonly Stroke[],
+  seed: number,
+  edge = 0,
+): void => {
+  context.lineCap = "round"
+  context.lineJoin = "round"
+  const each = (draw: (stroke: Stroke) => void) =>
+    strokes.forEach((stroke, index) => {
+      context.beginPath()
+      trace(context, stroke, seed + index)
+      draw(stroke)
+    })
+  if (edge > 0) {
+    context.strokeStyle = context.fillStyle = "#ffffff"
+    each(({ width, fill }) => {
+      context.lineWidth = width + edge * 2
+      if (fill) context.fill()
+      context.stroke()
+    })
+  }
+  each(({ color, width, fill }) => {
+    if (fill) {
+      context.fillStyle = fill
+      context.fill()
+    }
+    context.strokeStyle = color
+    context.lineWidth = width
+    context.stroke()
+  })
+}
