@@ -155,19 +155,24 @@ describe("hitting something", () => {
 })
 
 describe("Waldo's rules", () => {
-  it("lets him finish his opening, also for somebody who runs on", () => {
+  it("has him drop what he was saying at the lake, so that nobody waits", () => {
+    const edge = LEVEL.pits[1].left - 60
+    const there = until(
+      createGame(1),
+      botInput,
+      ({ player }) => player.x > edge,
+    )
     const heard = new Set<string | undefined>()
     until(
-      createGame(1),
+      there,
       (game) => {
         heard.add(game.talk.said?.text)
         return botInput(game)
       },
       ({ terrain }) => terrain.platforms.length > 0,
+      4 * STEPS_PER_SECOND,
     )
-    for (const text of [...SCRIPT.intro, ...SCRIPT.lava, ...SCRIPT.rocks]) {
-      expect(heard).toContain(text)
-    }
+    expect([...heard]).toEqual([...SCRIPT.lake, ...SCRIPT.rocks])
   })
 
   it("draws the rocks only after he says there's no way across", () => {

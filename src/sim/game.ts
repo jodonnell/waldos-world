@@ -436,12 +436,15 @@ const tell = (before: Game, game: Game): Game => {
   const beat = BEATS[next.beats]
   if (beat && player.x >= beat[0]) {
     const [, name] = beat
-    // Up to the lake he finishes what he was saying. Later, he keeps up.
-    const texts = [...SCRIPT[name], ...(name === "lake" ? SCRIPT.rocks : [])]
+    // Up to the lake he finishes what he was saying. There, nobody gets on
+    // without him, so he drops it, and from then on he keeps up.
     const isLate =
       (name === "goons" || name === "bird") && next.talk.next.length > 0
-    if (player.x > LEVEL.pits[1].right) next = exclaim(next, name)
-    else if (!isLate) next = { ...next, talk: queue(next.talk, texts) }
+    if (name === "lake") next = exclaim(next, "lake", "rocks")
+    else if (next.beats > LAKE) next = exclaim(next, name)
+    else if (!isLate) {
+      next = { ...next, talk: queue(next.talk, SCRIPT[name]) }
+    }
     next = { ...next, beats: next.beats + 1 }
   }
   // He draws the rocks as he says so, or once he is quiet if he never got to it.

@@ -13,8 +13,8 @@ export const LEVEL = {
   ] as readonly Pit[],
   /** The lava that gets wider. */
   trick: { left: 3500, right: 3720 } as Pit,
-  /** Where Waldo tells of the lake. He draws the rocks after that. */
-  lakeX: 1650,
+  /** Where Waldo tells of the lake, which is just coming into sight. He draws the rocks after that. */
+  lakeX: 1400,
   rocks: [
     { left: 2060, right: 2210, y: GROUND_Y - 50 },
     { left: 2350, right: 2500, y: GROUND_Y - 100 },
