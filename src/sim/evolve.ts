@@ -19,20 +19,27 @@ export const MOST_POWER = 3
 
 /** How long the first change takes, from a scribble on, and each after it. */
 const GOON = { first: 4 * STEPS_PER_SECOND, next: 4 * STEPS_PER_SECOND }
+/** The tiger has to get through all who draw it while it is fought. */
+const TIGER = { first: 3 * STEPS_PER_SECOND, next: 3.5 * STEPS_PER_SECOND }
 const BEAST = { first: 12 * STEPS_PER_SECOND, next: 9 * STEPS_PER_SECOND }
 
 /** How often a kind has changed: 1 once it is finished, and on without end. */
 export const grown = (seen: Seen, kind: Kind): number => {
   const steps = seen[kind]
-  const { first, next } = kind === "tiger" || kind === "dragon" ? BEAST : GOON
+  const { first, next } =
+    kind === "tiger" ? TIGER : kind === "dragon" ? BEAST : GOON
   return steps < first ? steps / first : 1 + (steps - first) / next
 }
 
 export const formOf = (seen: Seen, kind: Kind): number =>
   Math.floor(grown(seen, kind))
 
-/** What a form is able to do. */
-export const powerOf = (form: number): number => Math.min(MOST_POWER, form)
+/** So many kids draw the tiger in turns. It is only stronger once all of them have. */
+export const ARTISTS = 4
+
+/** What a form is able to do, if it takes so many changes to learn something. */
+export const powerOf = (form: number, changes = 1): number =>
+  Math.min(MOST_POWER, Math.floor(form / changes))
 
 /** How much larger than at first a form is. */
 export const sizeOf = (form: number): number => 1 + powerOf(form) * 0.08

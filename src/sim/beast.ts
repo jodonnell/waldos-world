@@ -1,5 +1,5 @@
 import { boxAround, type Box } from "./box"
-import { powerOf } from "./evolve"
+import { ARTISTS, powerOf } from "./evolve"
 import { randomBelow } from "./random"
 import { spit, type Fire, type Weapon } from "./shots"
 import { GROUND_Y, PAGE_WIDTH } from "./terrain"
@@ -222,7 +222,7 @@ export const stepBeast = (
     hurt: Math.max(0, before.hurt - 1),
   }
   const { since } = beast
-  const power = powerOf(beast.form)
+  const power = powerOf(beast.form, beast.kind === "tiger" ? ARTISTS : 1)
   const same = (next: Beast, fires: Fire[] = []) => ({
     beast: next,
     fires,
