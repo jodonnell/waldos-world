@@ -2,11 +2,15 @@ import { createMenuPage } from "@/src/draw/menu"
 import type { View } from "@/src/draw/view"
 import type { Crew } from "@/src/sim/crew"
 import type { Seen } from "@/src/sim/evolve"
-import { createGame, stepGame, type Game } from "@/src/sim/game"
+import { atDuel, createGame, stepGame, type Game } from "@/src/sim/game"
 import { createControls } from "./controls"
 import { createLoop } from "./loop"
 import { createMenu } from "./menu"
 import { createRecorder } from "./recorder"
+
+/** While it is being made, a game can begin at the duel: http://localhost:5173/?duel */
+const isAtDuel =
+  import.meta.env.DEV && new URLSearchParams(location.search).has("duel")
 
 /** Plays the game: reads the controls, runs the steps and shows them. */
 export const play = (view: View, hear: (game: Game) => void): void => {
@@ -19,8 +23,9 @@ export const play = (view: View, hear: (game: Game) => void): void => {
   })
   const start = (seen?: Seen, crew?: Crew): Game => {
     const seed = Date.now()
-    recorder.begin({ seed, seen, crew })
-    return createGame(seed, seen, crew)
+    recorder.begin({ seed, seen, crew, isAtDuel })
+    const game = createGame(seed, seen, crew)
+    return isAtDuel ? atDuel(game) : game
   }
   let game = start()
   let before = game

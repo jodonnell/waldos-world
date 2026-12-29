@@ -3,7 +3,12 @@ import type { Seen } from "@/src/sim/evolve"
 import type { Game } from "@/src/sim/game"
 import type { Input } from "@/src/sim/input"
 
-type Beginning = Readonly<{ seed: number; seen?: Seen; crew?: Crew }>
+type Beginning = Readonly<{
+  seed: number
+  seen?: Seen
+  crew?: Crew
+  isAtDuel?: boolean
+}>
 
 /** With the same rules, the beginning and the buttons give the same game again. */
 type Recording = Beginning &

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { createGame, stepGame, type Game } from "@/src/sim/game"
+import { atDuel, createGame, stepGame, type Game } from "@/src/sim/game"
 import { DUELISTS, healthOf, hitDuel } from "@/src/sim/duels"
 import { NO_INPUT, type Input } from "@/src/sim/input"
 import { LEVEL } from "@/src/sim/level"
@@ -117,6 +117,20 @@ describe("a duel with a tiger as large as the page", () => {
         ),
     )
     expect(flooded.duel).not.toBeNull()
+  })
+
+  it("can be begun with, to practise it", () => {
+    const start = atDuel(createGame(1))
+    expect(start.player.x).toBeGreaterThan(LEVEL.arena.left)
+    let talk = 0
+    const later = until(start, nothing, (now) => {
+      if (now.talk.said) talk += 1
+      return now.duel?.state.mood === "stomp"
+    })
+    expect(later.player.hp).toBe(MAX_HP)
+    // Nothing is told of the way that was left out.
+    expect(talk).toBe(0)
+    until(tired(start), botInput, ({ beast }) => beast?.kind === "dragon")
   })
 
   it("ends with the dragon", () => {

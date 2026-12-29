@@ -255,6 +255,16 @@ export const createGame = (
   }
 }
 
+/** Leaves out all that comes before the duel, to practise it. */
+export const atDuel = (game: Game): Game => ({
+  ...game,
+  player: createPlayer(LEVEL.arena.left + 200),
+  duel: beginDuel(),
+  beats: BEATS.length,
+  crossed: true,
+  rocksAt: 0,
+})
+
 /** Has Waldo say at once what he says to something that just happened. */
 const exclaim = (game: Game, ...beats: Beat[]): Game => ({
   ...game,
