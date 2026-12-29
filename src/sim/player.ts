@@ -1,6 +1,6 @@
 import type { Box } from "./box"
 import { NO_INPUT, type Input } from "./input"
-import { GROUND_Y, LAVA_Y, type Pit, type Terrain } from "./terrain"
+import { flipY, GROUND_Y, LAVA_Y, type Pit, type Terrain } from "./terrain"
 
 export const HALF_WIDTH = 14
 const HEIGHT = 80
@@ -25,6 +25,7 @@ const JUMP_BUFFER = 7
 /** Where nothing pulls it down it goes up by itself, faster or slower, and swims. */
 const AFLOAT = { up: 4.6, faster: 2.2, slower: 2.8, ease: 0.07, side: 0.12 }
 const KICK = 6
+const SWIM = 6.2
 
 const LAVA_BOUNCE = 21
 export const MAX_HP = 3
@@ -47,6 +48,8 @@ export type Player = Readonly<{
   dashRest: number
   /** It dashes once in the air, and again after landing. */
   canDash: boolean
+  /** Its feet are on the ceiling, and its head is below them. */
+  isUpside: boolean
   hp: number
   /** Steps for which nothing hurts it. */
   safe: number
@@ -68,16 +71,17 @@ export const createPlayer = (x: number): Player => ({
   dashLeft: 0,
   dashRest: 0,
   canDash: true,
+  isUpside: false,
   hp: MAX_HP,
   safe: 0,
   last: NO_INPUT,
 })
 
-export const playerBox = ({ x, y, ducking }: Player): Box => {
+export const playerBox = ({ x, y, ducking, isUpside }: Player): Box => {
   const height = ducking ? DUCKED_HEIGHT : HEIGHT
   return {
     left: x - HALF_WIDTH,
-    top: y - height,
+    top: isUpside ? y : y - height,
     width: HALF_WIDTH * 2,
     height,
   }
@@ -144,11 +148,15 @@ const floatOn = (before: Player, input: Input, terrain: Terrain): Player => {
     dashRest = DASH_REST
   }
   const isStill = input.lock
-  const { up, faster, slower, ease, side } = AFLOAT
+  const { swim } = terrain
+  const { ease, side } = AFLOAT
+  const { up, faster, slower } = swim
+    ? { up: 0, faster: SWIM, slower: SWIM }
+    : AFLOAT
   const wanted =
     -up +
     (isStill ? 0 : Number(input.down) * slower - Number(input.up) * faster)
-  vy += (wanted - vy) * ease
+  vy += (wanted - vy) * (swim ? side : ease)
   if (pressed("jump")) vy = Math.min(vy, -up) - KICK
   vx += ((isStill ? 0 : direction * RUN_SPEED) - vx) * side
   if (dashLeft > 0) vx = facing * DASH_SPEED
@@ -159,7 +167,7 @@ const floatOn = (before: Player, input: Input, terrain: Terrain): Player => {
       terrain.left + HALF_WIDTH,
       terrain.right - HALF_WIDTH,
     ),
-    y: before.y + vy,
+    y: clamp(before.y + vy, swim?.top ?? -Infinity, swim?.bottom ?? Infinity),
     vx,
     vy,
     facing,
@@ -177,7 +185,44 @@ const floatOn = (before: Player, input: Input, terrain: Terrain): Player => {
   }
 }
 
+/** As it would be if the ceiling were the ground, and the other way around. */
+export const turned = (player: Player): Player => ({
+  ...player,
+  y: flipY(player.y),
+  vy: -player.vy,
+  aim: { x: player.aim.x, y: -player.aim.y },
+  last: swapped(player.last),
+})
+const swapped = (input: Input): Input => ({
+  ...input,
+  up: input.down,
+  down: input.up,
+})
+
 export const stepPlayer = (
+  before: Player,
+  input: Input,
+  terrain: Terrain,
+): Player => {
+  const isUpside = terrain.isFlipped ?? false
+  // It turns over where it is, so that its feet are where its head was.
+  const player =
+    isUpside === before.isUpside
+      ? before
+      : {
+          ...before,
+          isUpside,
+          y: before.y + (isUpside ? -HEIGHT : HEIGHT),
+          grounded: false,
+          ducking: false,
+          coyote: 0,
+        }
+  return isUpside
+    ? turned(stepUpright(turned(player), swapped(input), terrain))
+    : stepUpright(player, input, terrain)
+}
+
+const stepUpright = (
   before: Player,
   input: Input,
   terrain: Terrain,

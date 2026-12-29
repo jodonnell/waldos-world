@@ -8,7 +8,13 @@ import {
   stepPlayer,
   type Player,
 } from "@/src/sim/player"
-import { GROUND_Y, LAVA_Y, type Terrain } from "@/src/sim/terrain"
+import {
+  CEILING_Y,
+  GROUND_Y,
+  LAVA_Y,
+  ROOM_TO_SWIM,
+  type Terrain,
+} from "@/src/sim/terrain"
 
 const FLAT: Terrain = { left: 0, right: 10_000, pits: [], platforms: [] }
 const START = 1000
@@ -168,5 +174,67 @@ describe("terrain", () => {
     const on = run(path[path.length - 1], NO_INPUT, 5, terrain)
     const dropped = run(on, hold("down", "jump"), 100, terrain)
     expect(dropped.y).toBe(GROUND_Y)
+  })
+})
+
+describe("with the ceiling as the floor", () => {
+  const TURNED: Terrain = { ...FLAT, isFlipped: true }
+  const upThere = () => run(createPlayer(START), NO_INPUT, 200, TURNED)
+
+  it("falls up, and stands there on its feet, all of it on the page", () => {
+    const player = upThere()
+    expect(player.grounded).toBe(true)
+    expect(player.y).toBe(CEILING_Y)
+    expect(playerBox(player).top).toBeGreaterThanOrEqual(CEILING_Y)
+  })
+
+  it("doesn't move as all turns over", () => {
+    const before = createPlayer(START)
+    const middle = (player: Player) => {
+      const { top, height } = playerBox(player)
+      return top + height / 2
+    }
+    const after = stepPlayer(before, NO_INPUT, TURNED)
+    expect(Math.abs(middle(after) - middle(before))).toBeLessThan(5)
+  })
+
+  it("jumps down, and lands up there again", () => {
+    const jumped = run(upThere(), hold("jump"), 10, TURNED)
+    expect(jumped.y).toBeGreaterThan(CEILING_Y)
+    expect(run(jumped, NO_INPUT, 200, TURNED).y).toBe(CEILING_Y)
+  })
+
+  it("still aims and runs to where one points", () => {
+    const player = upThere()
+    expect(run(player, hold("down"), 1, TURNED).aim.y).toBeGreaterThan(0)
+    expect(run(player, hold("right"), 10, TURNED).x).toBeGreaterThan(START)
+    expect(run(player, hold("up"), 1, TURNED).ducking).toBe(true)
+  })
+
+  it("stands on what is up there", () => {
+    const y = GROUND_Y - 80
+    const platforms = [{ left: START - 90, right: START + 90, y }]
+    const terrain = { ...TURNED, platforms }
+    const high = { ...upThere(), y: CEILING_Y + 200 }
+    const player = run(high, NO_INPUT, 200, terrain)
+    expect(player.y).toBe(CEILING_Y + 80)
+  })
+})
+
+describe("where one swims", () => {
+  const SPACE: Terrain = { ...FLAT, pull: 0, swim: ROOM_TO_SWIM }
+
+  it("stays where it is, until something is held", () => {
+    const start = { ...createPlayer(START), y: 300, grounded: false }
+    expect(run(start, NO_INPUT, 100, SPACE).y).toBeCloseTo(300)
+    expect(run(start, hold("up"), 10, SPACE).y).toBeLessThan(300)
+    expect(run(start, hold("down"), 10, SPACE).y).toBeGreaterThan(300)
+  })
+
+  it("doesn't leave the page", () => {
+    const start = { ...createPlayer(START), y: 300, grounded: false }
+    const { top, bottom } = ROOM_TO_SWIM
+    expect(run(start, hold("up"), 300, SPACE).y).toBe(top)
+    expect(run(start, hold("down"), 300, SPACE).y).toBe(bottom)
   })
 })
