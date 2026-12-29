@@ -1,20 +1,15 @@
-import {
-  CanvasSource,
-  Container,
-  Graphics,
-  MeshPlane,
-  Sprite,
-  Texture,
-  TilingSprite,
-} from "pixi.js"
+import { CanvasSource, Container, Sprite, Texture } from "pixi.js"
 import type { Game } from "@/src/sim/game"
 import { LEVEL } from "@/src/sim/level"
-import { GROUND_Y, LAVA_Y, PAGE_WIDTH } from "@/src/sim/terrain"
+import { LAVA_Y, PAGE_WIDTH } from "@/src/sim/terrain"
 import { SCENERY } from "../doodle/scenery"
 import { spread } from "../doodle/strokes"
 import { turnOf } from "../artists"
 import type { Drawings } from "../drawings"
 import type { Context } from "./brush"
+import { createGrounds } from "./grounds"
+import { createStanding } from "./standing"
+import { createTufts } from "./tufts"
 import {
   DIRT_SIZE,
   FAR_SIZE,
@@ -34,7 +29,6 @@ import {
 
 type Size = Readonly<{ width: number; height: number }>
 type View = Readonly<{ left: number; right: number }>
-type Place = Readonly<{ x: number; y: number }>
 
 /** Paintings are this much finer than the page, as the page is seen from near. */
 const FINE = 2
@@ -160,44 +154,22 @@ const createWoods = (): Far[] => {
   })
 }
 
-const MESH = 11
-/** How far the wobble moves a part of a painting. */
-const LOOSE = 1.5
-
 const createTrees = () => {
   const paintings = several(TREES, TREE_SIZE, paintTree)
-  return SCENERY.flatMap(({ at: [x, y], tree }) => {
-    if (tree === undefined) return []
-    const mesh = new MeshPlane({
-      texture: paintings[tree % TREES],
-      verticesX: MESH,
-      verticesY: MESH,
-    })
-    mesh.scale.set(1 / FINE)
-    mesh.position.set(x - TREE_SIZE.width / 2, y - TREE_SIZE.foot)
-    const buffer = mesh.geometry.getAttribute("aPosition").buffer
-    return [{ x, mesh, buffer, flat: Float32Array.from(buffer.data) }]
-  })
-}
-
-/** So many tufts belong together, and change hands together. */
-const PATCH = 4
-const GRASS_PACE = { wait: 60, every: 300 }
-
-const createGrass = () => {
-  const paintings = several(GRASSES, GRASS_SIZE, paintGrass)
-  const every = 24
-  const count = Math.floor((LEVEL.arena.right - LEVEL.left) / every)
-  return Array.from({ length: count }, (_, index) => {
-    const sprite = new Sprite(paintings[(index * 5) % GRASSES])
-    // It grows in patches.
-    const size = 0.35 + spread(Math.floor(index / PATCH)) * 0.6
-    const x = LEVEL.left + index * every + spread(index + 7) * 20
-    sprite.anchor.set(0.5, 1 - 4 / GRASS_SIZE.height)
-    sprite.scale.set(size / FINE)
-    sprite.position.set(x, GROUND_Y + 1)
-    return { sprite, x, size, since: null as number | null, look: "" }
-  })
+  const { width, foot } = TREE_SIZE
+  return createStanding(
+    SCENERY.flatMap(({ at: [x, y], tree }) =>
+      tree === undefined
+        ? []
+        : {
+            x,
+            y,
+            texture: paintings[tree % TREES],
+            ratio: FINE,
+            foot: [width / 2, foot],
+          },
+    ),
+  )
 }
 
 /** The painted world, which stands still while all else goes on in it. */
@@ -205,24 +177,26 @@ export const createWorld = (drawings: Drawings) => {
   const behind = new Container()
   /** What the kids' trees stand behind. */
   const front = new Container()
-  const shadows = new Graphics()
   const sky = createSky()
   const woods = createWoods()
   const far = [...sky, ...woods]
   const trees = createTrees()
-  const grass = createGrass()
-  const dirt = painting(DIRT_SIZE, paintDirt, 1.5)
-  const grounds = Array.from({ length: LEVEL.pits.length + 2 }, () => {
-    const ground = new TilingSprite({ texture: dirt, height: DIRT_SIZE.height })
-    ground.tileScale.set(1 / 1.5)
-    ground.y = GROUND_Y
-    return ground
-  })
-  behind.addChild(
-    ...far.map(({ sprite }) => sprite),
-    ...trees.map(({ mesh }) => mesh),
+  const ends = { left: LEVEL.left, right: LEVEL.arena.right }
+  const grass = createTufts(
+    drawings,
+    several(GRASSES, GRASS_SIZE, paintGrass),
+    { ratio: FINE, foot: 1 - 4 / GRASS_SIZE.height },
+    ends,
   )
-  front.addChild(...grounds, ...grass.map(({ sprite }) => sprite), shadows)
+  const dirt = painting(DIRT_SIZE, paintDirt, 1.5)
+  const grounds = createGrounds(
+    dirt,
+    { height: DIRT_SIZE.height, ratio: 1.5 },
+    LEVEL.pits.length + 1,
+    ends,
+  )
+  behind.addChild(...far.map(({ sprite }) => sprite), ...trees.views)
+  front.addChild(...grounds.views, ...grass.views)
   let wobbled = -1
 
   return {
@@ -231,7 +205,7 @@ export const createWorld = (drawings: Drawings) => {
     /** The page is empty again. */
     clear() {
       for (const each of far) each.since = null
-      for (const each of grass) each.since = null
+      grass.clear()
     },
     /** `treeAt` is how much of the tree at a place is drawn, from 0 to 1. */
     draw(
@@ -274,73 +248,9 @@ export const createWorld = (drawings: Drawings) => {
 
       const isNew = seed !== wobbled
       wobbled = seed
-      trees.forEach(({ x, mesh, buffer, flat }, index) => {
-        const part = treeAt(x)
-        const half = TREE_SIZE.width / 2
-        mesh.visible = part > 0.35 && x > left - half && x < right + half
-        if (!mesh.visible) return
-        mesh.alpha = Math.min(1, (part - 0.35) / 0.65)
-        if (!isNew) return
-        const { data } = buffer
-        for (let i = 0; i < flat.length; i += 1) {
-          const off = spread(seed + i * 0.37 + index) * 2 - 1
-          data[i] = flat[i] + off * LOOSE * FINE
-        }
-        buffer.update()
-      })
-
-      const { pits } = terrain
-      grounds.forEach((ground, index) => {
-        const from = index === 0 ? LEVEL.left - 60 : pits[index - 1]?.right
-        ground.visible = from !== undefined && index <= pits.length
-        if (!ground.visible) return
-        ground.x = from
-        ground.width = (pits[index]?.left ?? LEVEL.arena.right + 60) - from
-        // So that the paint stays where it is as a pit gets wider.
-        ground.tilePosition.x = -from
-      })
-
-      grass.forEach((each, index) => {
-        const { sprite, x, size } = each
-        sprite.visible =
-          x > left - 40 &&
-          x < right + 40 &&
-          !pits.some((pit) => x > pit.left - 10 && x < pit.right + 10)
-        if (!isNew || !sprite.visible) return
-        sprite.skew.x = (spread(seed + index) - 0.5) * 0.16
-        each.since ??= time
-        const patch = `grass ${Math.floor(index / PATCH)}`
-        const turn = turnOf(patch, time - each.since, GRASS_PACE)
-        if (turn === 0) return
-        const kid = drawings.artistOf(patch, turn)
-        const look = drawings.lookOf(kid)
-        if (look === each.look) return
-        each.look = look
-        drawings.dress(sprite, kid, "grass")
-        sprite.anchor.set(0)
-        // One of theirs is as wide as two of the painted ones.
-        const wide = index % 2 ? 0 : size
-        sprite.scale.set(sprite.scale.x * wide, sprite.scale.y * wide)
-      })
-    },
-    /** Under everyone, on the ground below them, less the higher they are. */
-    shade(
-      { terrain }: Game,
-      all: readonly Readonly<{ at: Place; wide: number }>[],
-    ) {
-      shadows.clear()
-      for (const { at, wide } of all) {
-        const isOver = terrain.pits.some(
-          ({ left, right }) => at.x > left && at.x < right,
-        )
-        if (isOver) continue
-        const near = Math.max(0.35, 1 - Math.max(0, GROUND_Y - at.y) / 420)
-        for (const part of [1, 0.75]) {
-          shadows
-            .ellipse(at.x, GROUND_Y + 9, wide * near * part, 7 * near * part)
-            .fill({ color: "#2c2638", alpha: 0.3 * near })
-        }
-      }
+      trees.draw(view, seed, isNew, treeAt)
+      grounds.draw(terrain.pits)
+      grass.draw(view, terrain.pits, time, seed, isNew)
     },
   }
 }

@@ -31,6 +31,7 @@ import { warmUp } from "./warmUp"
 import { createArsenal } from "./arsenal"
 import { createBackground } from "./background"
 import { createCamera } from "./camera"
+import { createShadows } from "./shadows"
 import { createFeelings } from "./feelings"
 import { createEffects } from "./effects"
 import { createWorld } from "./paint/world"
@@ -169,10 +170,12 @@ export const createPixiView = async (): Promise<View> => {
   const moving = new Graphics()
   const drawings = await loadDrawings()
   const painted = createWorld(drawings)
+  const shadows = createShadows()
   const gallery = createGallery(drawings)
   const creatures = createCreatures(drawings)
   const arsenal = createArsenal(drawings)
-  world.addChild(paper, painted.behind, gallery.behind, painted.front, still)
+  world.addChild(paper, painted.behind, gallery.behind)
+  world.addChild(painted.front, shadows.view, still)
   for (const { at, text, size } of NOTES) {
     const note = new Text({
       text,
@@ -426,7 +429,7 @@ export const createPixiView = async (): Promise<View> => {
       gallery.showSpots(background.done(), view, time, seed)
       if (rocksDrawn(game) === 1) gallery.showRocks(time)
       painted.draw(game, view, time, seed, (x) => drawn.get(x) ?? 0)
-      painted.shade(game, [
+      shadows.draw(game.terrain, [
         { at, wide: 24 },
         ...game.goons.map((goon) => ({
           at: goon,
