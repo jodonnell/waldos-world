@@ -3,7 +3,8 @@
   "entry": [
     "electron/main.cjs",
     "scripts/tigers/make.mjs",
-    "scripts/drawings/make.mjs"
+    "scripts/drawings/make.mjs",
+    "scripts/duels/make.mjs"
   ],
   "ignoreBinaries": ["tailscale"]
 }
