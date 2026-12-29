@@ -66,6 +66,16 @@ it("reads the gamepad: its buttons, its stick and its D-pad", () => {
   })
 })
 
+it("swaps the look once for each press, of Tab or of View", () => {
+  expect(controls.swapped()).toBe(false)
+  key("keydown", "Tab")
+  expect(controls.swapped()).toBe(true)
+  expect(controls.swapped()).toBe(false)
+  buttons = new Set([8])
+  expect(controls.swapped()).toBe(true)
+  expect(controls.swapped()).toBe(false)
+})
+
 it("doesn't miss a tap that is over before the next step", () => {
   key("keydown", "KeyZ")
   key("keyup", "KeyZ")

@@ -11,6 +11,6 @@ test("the game starts without errors", async ({ page }) => {
 
   // main.ts sets this once everything is loaded and shown.
   await expect(page.locator("html[data-started]")).toBeAttached()
-  await expect(page.locator("canvas")).toBeVisible()
+  await expect(page.locator("canvas").first()).toBeVisible()
   expect(errors).toEqual([])
 })

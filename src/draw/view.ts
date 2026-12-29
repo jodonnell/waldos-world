@@ -1,11 +1,13 @@
 import { lettersSaid } from "@/src/sim/talk"
-import { DRAWN_STEPS } from "@/src/sim/beast"
 import { TELL_STEPS, type Game } from "@/src/sim/game"
+import type { Goon } from "@/src/sim/goon"
 import { LEVEL } from "@/src/sim/level"
-import { PAGE_WIDTH } from "@/src/sim/terrain"
+import { STEPS_PER_SECOND } from "@/src/sim/pace"
+import { GROUND_Y, PAGE_WIDTH } from "@/src/sim/terrain"
 
 /** One way to show the game. All of them show the same game. */
 export type View = Readonly<{
+  canvas: HTMLCanvasElement
   /** Shows it between two steps: at the first for 0, and at the second for 1. */
   draw: (before: Game, game: Game, alpha: number) => void
 }>
@@ -42,24 +44,51 @@ export const createCamera = () => {
   }
 }
 
-/** Where Waldo's pencil is, and how far he is with what he draws, from 0 to 1. */
-export const pencil = (game: Game): (Place & { part: number }) | null => {
-  const { step, player, beast, rocksAt, waterAt, trick } = game
-  if (beast?.mood === "drawn") {
-    return { x: beast.x, y: beast.y, part: beast.since / DRAWN_STEPS }
-  }
+/** Doodles are drawn anew this many times a second, so that they are alive. */
+const BOILS = 8
+
+/** The seed for the drawing that is seen at a time, in steps. */
+export const boil = (time: number): number =>
+  Math.floor((time * BOILS) / STEPS_PER_SECOND) * 13
+
+/** Waldo says that the last one is the strong one. */
+export const isStrong = ({ min }: Goon): boolean =>
+  min === LEVEL.goons[LEVEL.goons.length - 1].min
+
+const SHAKE_STEPS = 20
+
+/** How much the page shakes as Waldo changes something, from 1 down to 0. */
+export const shaking = (game: Game, time: number): number =>
+  Math.max(0, 1 - (time - game.changedAt) / SHAKE_STEPS)
+
+/** How much of the rocks he has drawn, from 0 to 1. */
+export const rocksDrawn = ({ rocksAt, step }: Game): number =>
+  rocksAt === null
+    ? 0
+    : Math.max(0, Math.min(1, 1 - (rocksAt - step) / TELL_STEPS))
+
+/** Where the tip of Waldo's pencil is, if it is there. Nobody ever sees him. */
+export const pencil = (game: Game, time: number): Place | null => {
+  const { player, beast, waterAt, trick, step } = game
+  /** Goes back and forth over what he draws. */
+  const scribble = (x: number, y: number, width: number, height: number) => ({
+    x: x + Math.sin(time * 0.55) * width,
+    y: y + Math.sin(time * 0.37) * height,
+  })
+  if (beast?.mood === "drawn") return scribble(beast.x, beast.y, 80, 45)
   if (waterAt !== null && step < waterAt) {
-    const part = 1 - (waterAt - step) / TELL_STEPS
-    return { x: player.x + player.facing * 40, y: player.y - 50, part }
+    return scribble(player.x + player.facing * 34, player.y - 54, 14, 8)
   }
-  if (rocksAt !== null && step < rocksAt && rocksAt - step < TELL_STEPS) {
-    const part = 1 - (rocksAt - step) / TELL_STEPS
+  const part = rocksDrawn(game)
+  if (part > 0 && part < 1) {
     const rock = LEVEL.rocks[Math.floor(part * LEVEL.rocks.length)]
-    return { x: (rock.left + rock.right) / 2, y: rock.y, part }
+    return scribble((rock.left + rock.right) / 2, rock.y + 15, 65, 14)
   }
   const { left, right } = trick.pit
   if (trick.growth > 0 && player.x > left - 600 && player.x < right) {
-    return { x: right, y: LEVEL.rocks[0].y, part: 0 }
+    return trick.sprung
+      ? scribble(right, GROUND_Y, 10, 30)
+      : { x: right + 10, y: GROUND_Y - 50 + Math.sin(time * 0.1) * 8 }
   }
   return null
 }

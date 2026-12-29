@@ -37,6 +37,10 @@ const BUTTONS: readonly (readonly [number, Action])[] = [
 ]
 const STICK_REACH = 0.4
 
+/** Tab, and View on the gamepad, which is Back on an older one. */
+const SWAP_KEY = "Tab"
+const SWAP_BUTTON = 8
+
 type Pad = Readonly<{
   connected: boolean
   axes: readonly number[]
@@ -46,6 +50,8 @@ type Pad = Readonly<{
 export type Controls = Readonly<{
   /** What is held now, or was tapped since it was last read. */
   read: () => Input
+  /** If the button for the other look was pressed since this was last asked. */
+  swapped: () => boolean
   stop: () => void
 }>
 
@@ -56,7 +62,15 @@ export const createControls = (
   const clicked = new Set<Action>()
   const tapped = new Set<Action>()
 
+  let wantsSwap = false
+  let heldSwap = false
+
   const down = (event: KeyboardEvent) => {
+    if (event.code === SWAP_KEY) {
+      event.preventDefault()
+      if (!event.repeat) wantsSwap = true
+      return
+    }
     const action = KEYS[event.code]
     if (!action || event.metaKey || event.ctrlKey) return
     event.preventDefault()
@@ -110,6 +124,13 @@ export const createControls = (
         dash: is("dash"),
         lock: is("lock"),
       }
+    },
+    swapped() {
+      const isHeld = pads().some((pad) => pad?.buttons[SWAP_BUTTON]?.pressed)
+      const result = wantsSwap || (isHeld && !heldSwap)
+      wantsSwap = false
+      heldSwap = isHeld
+      return result
     },
     stop() {
       window.removeEventListener("mousedown", mouseDown)

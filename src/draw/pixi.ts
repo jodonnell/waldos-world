@@ -1,0 +1,326 @@
+import { Application, Container, Graphics, Text } from "pixi.js"
+import type { Game } from "@/src/sim/game"
+import { LEVEL } from "@/src/sim/level"
+import { STEPS_PER_SECOND } from "@/src/sim/pace"
+import { FIRE_SIZE } from "@/src/sim/shots"
+import { GROUND_Y, LAVA_Y, PAGE_HEIGHT, PAGE_WIDTH } from "@/src/sim/terrain"
+import { badGuy, beastDoodle, flame, kid } from "./doodle/figures"
+import {
+  FONT,
+  groundLine,
+  NOTE_COLOR,
+  NOTES,
+  rockDoodle,
+  SCENERY,
+} from "./doodle/scenery"
+import {
+  crayon,
+  drawnSoFar,
+  INK,
+  line,
+  place,
+  ring,
+  trace,
+  type Point,
+  type Stroke,
+} from "./doodle/strokes"
+import { fitPage } from "./fit"
+import {
+  between,
+  boil,
+  createCamera,
+  isStrong,
+  pencil,
+  rocksDrawn,
+  shaking,
+  type View,
+} from "./view"
+
+const DEEP = PAGE_HEIGHT - GROUND_Y
+
+const pencilDoodle = (): Stroke[] => [
+  line(
+    [
+      [0, 0],
+      [12, -30],
+      [30, -20],
+      [0, 0],
+    ],
+    INK,
+    3,
+    "#f0d2a0",
+  ),
+  line(
+    [
+      [0, 0],
+      [4, -10],
+      [10, -7],
+      [0, 0],
+    ],
+    INK,
+    3,
+    INK,
+  ),
+  line(
+    [
+      [12, -30],
+      [92, -168],
+      [110, -158],
+      [30, -20],
+      [12, -30],
+    ],
+    INK,
+    3.5,
+    "#f7c325",
+  ),
+  line(
+    [
+      [21, -25],
+      [101, -163],
+    ],
+    "#c9930f",
+    3,
+  ),
+  line(
+    [
+      [92, -168],
+      [101, -184],
+      [119, -174],
+      [110, -158],
+      [92, -168],
+    ],
+    INK,
+    3.5,
+    "#ee9aa6",
+  ),
+]
+
+/** The game as a drawing on a page of a notebook. */
+export const createPixiView = async (): Promise<View> => {
+  const app = new Application()
+  await app.init({
+    background: "#fbf9f1",
+    antialias: true,
+    autoStart: false,
+    width: PAGE_WIDTH,
+    height: PAGE_HEIGHT,
+  })
+  document.body.appendChild(app.canvas)
+
+  const page = new Container()
+  const world = new Container()
+  const paper = new Graphics()
+  const still = new Graphics()
+  const moving = new Graphics()
+  world.addChild(paper, still)
+  for (const { at, text, size } of NOTES) {
+    const note = new Text({
+      text,
+      resolution: 2,
+      style: {
+        fontFamily: FONT,
+        fontSize: size,
+        fill: NOTE_COLOR,
+        align: "center",
+      },
+    })
+    note.anchor.set(0.5)
+    note.position.set(...at)
+    world.addChild(note)
+  }
+  world.addChild(moving)
+  page.addChild(world)
+  app.stage.addChild(page)
+
+  for (let y = 40; y < PAGE_HEIGHT; y += 36) {
+    paper
+      .moveTo(LEVEL.left - 50, y)
+      .lineTo(LEVEL.arena.right + 50, y)
+      .stroke({ width: 1.5, color: "#cfe0ee" })
+  }
+  for (let x = LEVEL.left; x < LEVEL.arena.right; x += PAGE_WIDTH) {
+    paper
+      .moveTo(x + 90, 0)
+      .lineTo(x + 90, PAGE_HEIGHT)
+      .stroke({ width: 2, color: "#f0b5b5" })
+  }
+
+  const draw = (pen: Graphics, strokes: readonly Stroke[], seed: number) =>
+    strokes.forEach((stroke, index) => {
+      const { color, width, fill } = stroke
+      trace(pen, stroke, seed + index)
+      if (fill) pen.fill(fill)
+      if (fill) trace(pen, stroke, seed + index)
+      pen.stroke({ color, width, cap: "round", join: "round" })
+    })
+
+  const lava = (left: number, right: number, time: number): Stroke[] => {
+    const wave = (y: number, shift: number): Point[] => {
+      const points: Point[] = []
+      for (let x = left; x < right; x += 22) {
+        points.push([x, y + Math.sin(x / 26 + time / 14 + shift) * 5])
+      }
+      return [...points, [right, y]]
+    }
+    const top = wave(LAVA_Y - 22, 0)
+    const shape: Point[] = [
+      ...top,
+      [right, PAGE_HEIGHT + 10],
+      [left, PAGE_HEIGHT + 10],
+      top[0],
+    ]
+    return [
+      line(shape, "#e8481c", 4, "#ffb066"),
+      ...crayon(shape, "#f0602c", 15, 7),
+      line(wave(LAVA_Y + 14, 2), "#ffe08a", 4),
+      line(
+        [
+          [left, GROUND_Y],
+          [left, PAGE_HEIGHT],
+        ],
+        INK,
+        4,
+      ),
+      line(
+        [
+          [right, GROUND_Y],
+          [right, PAGE_HEIGHT],
+        ],
+        INK,
+        4,
+      ),
+    ]
+  }
+
+  const drawStill = (game: Game, left: number, seed: number) => {
+    still.clear()
+    const isSeen = (from: number, to: number) =>
+      to > left - 200 && from < left + PAGE_WIDTH + 200
+    for (const { at, doodle } of SCENERY) {
+      if (isSeen(at[0] - 100, at[0] + 100)) {
+        draw(still, place(doodle(game.step), at), seed + at[0])
+      }
+    }
+    let from: number = LEVEL.left
+    const solid = (to: number) => {
+      const start = Math.max(from, left - 100)
+      const end = Math.min(to, left + PAGE_WIDTH + 100)
+      if (start >= end) return
+      // The crayon lines stay where they are, whatever part of them is seen.
+      const snapped = Math.max(from, Math.floor(start / 90) * 90)
+      still.rect(snapped, GROUND_Y, end - snapped, DEEP).fill("#efe3cf")
+      const shape: Point[] = [
+        [from, GROUND_Y + 6],
+        [to, GROUND_Y + 6],
+        [to, PAGE_HEIGHT + 6],
+        [from, PAGE_HEIGHT + 6],
+      ]
+      const lines = crayon(shape, "#d9bd98", 24, 5).filter(({ points }) =>
+        isSeen(
+          Math.min(points[0][0], points[1][0]),
+          Math.max(points[0][0], points[1][0]),
+        ),
+      )
+      draw(still, lines, 3)
+      const top = groundLine(from, to)
+      draw(still, top.slice(0, 1), seed)
+      draw(
+        still,
+        top.slice(1).filter(({ points: [[x]] }) => isSeen(x, x)),
+        seed,
+      )
+    }
+    for (const pit of game.terrain.pits) {
+      solid(pit.left)
+      if (isSeen(pit.left, pit.right)) {
+        draw(still, lava(pit.left, pit.right, game.step), seed)
+      }
+      from = pit.right
+    }
+    solid(LEVEL.arena.right)
+    LEVEL.rocks.forEach(({ left: x, right, y }, index) => {
+      const part = rocksDrawn(game) * LEVEL.rocks.length - index
+      if (part > 0) {
+        draw(
+          still,
+          place(drawnSoFar(rockDoodle(right - x), part), [x, y]),
+          seed,
+        )
+      }
+    })
+  }
+
+  const camera = createCamera()
+  let stillKey = ""
+
+  return {
+    canvas: app.canvas,
+    draw(before, game, alpha) {
+      const { width, height, scale, pixels } = fitPage(app.canvas)
+      if (
+        app.renderer.width !== width * pixels ||
+        app.renderer.height !== height * pixels
+      ) {
+        app.renderer.resize(width * pixels, height * pixels)
+        fitPage(app.canvas)
+      }
+      page.scale.set(scale * pixels)
+
+      const time = game.step - 1 + alpha
+      const seed = boil(time)
+      const { player } = game
+      const at = between(before.player, player, alpha)
+      const left = camera(at.x, time / STEPS_PER_SECOND)
+      const shake = shaking(game, time)
+      world.position.set(
+        -left + Math.sin(time * 1.9) * shake * 8,
+        Math.cos(time * 2.3) * shake * 5,
+      )
+
+      const key = [seed, Math.floor(left / 90), game.trick.pit.right].join()
+      if (key !== stillKey) {
+        stillKey = key
+        drawStill(game, left, seed)
+      }
+
+      moving.clear()
+      for (const goon of game.goons) {
+        const doodle = badGuy(goon, isStrong(goon))
+        const flip = goon.facing < 0
+        draw(moving, place(doodle, [goon.x, GROUND_Y], { flip }), seed)
+      }
+      if (game.beast) {
+        const { beast } = game
+        const { x, y } = between(before.beast, beast, alpha)
+        const doodle = beastDoodle(beast, time)
+        draw(moving, place(doodle, [x, y], { flip: beast.facing < 0 }), seed)
+      }
+      if (player.safe % 10 <= 5 || game.phase === "dead") {
+        const isDead = game.phase === "dead"
+        const doodle = kid({ ...player, ...at }, game.weapon, isDead, time)
+        draw(
+          moving,
+          place(doodle, [at.x, at.y], { flip: player.facing < 0 }),
+          seed,
+        )
+      }
+      const back = 1 - alpha
+      for (const { kind, x, y, vx, vy } of game.shots) {
+        const spot: Point = [x - vx * back, y - vy * back]
+        const drop =
+          kind === "water"
+            ? ring(spot, 9, 8, "#2aa9e0", 3, "#a8e0f7")
+            : ring(spot, 6, 5, INK, 3, "#8a8a99")
+        draw(moving, [drop], seed)
+      }
+      for (const { kind, x, y, vx, vy } of game.fires) {
+        const spot: Point = [x - vx * back, y - vy * back]
+        draw(moving, place(flame(FIRE_SIZE[kind] * 1.1, time + x), spot), seed)
+      }
+      const tip = pencil(game, time)
+      if (tip)
+        draw(moving, place(pencilDoodle(), [tip.x, tip.y], { scale: 1.3 }), 1)
+      app.render()
+    },
+  }
+}

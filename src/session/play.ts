@@ -3,8 +3,10 @@ import { createGame, stepGame, type Game } from "@/src/sim/game"
 import { createControls } from "./controls"
 import { createLoop } from "./loop"
 
+type Looks = Readonly<{ draw: View["draw"]; swap: () => void }>
+
 /** Plays the game: reads the controls, runs the steps and shows them. */
-export const play = (view: View, hear: (game: Game) => void): void => {
+export const play = (looks: Looks, hear: (game: Game) => void): void => {
   const controls = createControls()
   let game = createGame(Date.now())
   let before = game
@@ -17,8 +19,9 @@ export const play = (view: View, hear: (game: Game) => void): void => {
   })
   loop.start()
   const draw = () => {
+    if (controls.swapped()) looks.swap()
     loop.advance()
-    view.draw(before, game, loop.alpha())
+    looks.draw(before, game, loop.alpha())
     requestAnimationFrame(draw)
   }
   draw()
