@@ -9,6 +9,7 @@
 import { mkdirSync, writeFileSync } from "node:fs"
 import { chromium } from "@playwright/test"
 import { eater } from "./eater.mjs"
+import { toppler } from "./toppler.mjs"
 
 const OUT = new URL("../../assets/duels/", import.meta.url)
 const WIDTH = 2048
@@ -47,7 +48,7 @@ const pack = (pieces) => {
 const browser = await chromium.launch()
 const page = await browser.newPage()
 mkdirSync(OUT, { recursive: true })
-for (const [name, { defs, pieces }] of Object.entries({ eater })) {
+for (const [name, { defs, pieces }] of Object.entries({ eater, toppler })) {
   const { sized, height } = pack(pieces)
   const url = await page.evaluate(
     async ({ sized: all, width, height: high, defs: shared }) => {
