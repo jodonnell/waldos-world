@@ -1,4 +1,5 @@
 import { boxAround, type Box } from "./box"
+import { powerOf } from "./evolve"
 import { randomBelow } from "./random"
 import { spit, type Fire, type Weapon } from "./shots"
 import { GROUND_Y, PAGE_WIDTH } from "./terrain"
@@ -31,6 +32,7 @@ const HEAT = 16
 
 export const DRAWN_STEPS = 110
 const PROWL_STEPS = 48
+const AGAIN_STEPS = 26
 const REST_STEPS = 40
 const POUNCE_STEPS = 46
 const POUNCE_GRAVITY = 0.8
@@ -42,6 +44,8 @@ const SWOOP_Y = GROUND_Y - 120
 const SWOOP_STEPS = 75
 const SPIT_EVERY = 75
 const SPITS = 4
+/** Where they come down, there is room between them. */
+const BALLS_APART = 190
 const RISE_STEPS = 60
 const DOUSED_STEPS = 240
 /** How far it stays from the walls. */
@@ -86,6 +90,8 @@ export type Beast = Readonly<{
   /** It hasn't shown the last of them yet. */
   isEager: boolean
   bounces: number
+  /** It charges for the second time in a row. */
+  isAgain: boolean
   /** The middle. */
   x: number
   y: number
@@ -99,6 +105,8 @@ export type Beast = Readonly<{
   hurt: number
   /** Hits that it still takes before it reels. */
   nerve: number
+  /** How often it has changed already, which makes it stronger. */
+  form: number
 }>
 
 type Place = Readonly<{ x: number; y: number }>
@@ -116,6 +124,7 @@ export const createTiger = (x: number): Beast => {
     cheats: 0,
     isEager: false,
     bounces: 0,
+    isAgain: false,
     x,
     y,
     vx: 0,
@@ -126,6 +135,7 @@ export const createTiger = (x: number): Beast => {
     heat: 0,
     hurt: 0,
     nerve: NERVE,
+    form: 0,
   }
 }
 
@@ -212,6 +222,7 @@ export const stepBeast = (
     hurt: Math.max(0, before.hurt - 1),
   }
   const { since } = beast
+  const power = powerOf(beast.form)
   const same = (next: Beast, fires: Fire[] = []) => ({
     beast: next,
     fires,
@@ -221,6 +232,15 @@ export const stepBeast = (
   const half = SIZE[beast.kind].width / 2
   const inside = (x: number) =>
     Math.max(arena.left + half + 1, Math.min(arena.right - half - 1, x))
+
+  /** From a wall, the other way. */
+  const back = (x: number): Beast => ({
+    ...beast,
+    x,
+    vx: -beast.vx,
+    facing: beast.vx > 0 ? -1 : 1,
+    bounces: beast.bounces - 1,
+  })
 
   switch (beast.mood) {
     case "drawn":
@@ -243,10 +263,13 @@ export const stepBeast = (
       if (beast.plan === "stripes") return same(ready)
       if (beast.plan === "skate") {
         const vx = beast.facing * SKATE_SPEED
-        return same({ ...ready, vx, bounces: BOUNCES })
+        return same({ ...ready, vx, bounces: BOUNCES + (power > 1 ? 1 : 0) })
       }
       if (beast.plan === "charge") {
-        return same({ ...ready, vx: beast.facing * CHARGE_SPEED })
+        return same({
+          ...ready,
+          vx: beast.facing * CHARGE_SPEED,
+        })
       }
       return same({
         ...ready,
@@ -273,7 +296,13 @@ export const stepBeast = (
     case "charge": {
       const to = beast.x + beast.vx
       const x = inside(to)
-      return same(x === to ? { ...beast, x } : turn({ ...beast, x }, "rest"))
+      if (x === to) return same({ ...beast, x })
+      if (power === 0 || beast.isAgain) {
+        return same({ ...turn({ ...beast, x }, "rest"), isAgain: false })
+      }
+      // It gets ready again, so that this can be seen, but not for as long.
+      const again = { ...turn({ ...beast, x }, "prowl"), isAgain: true }
+      return same({ ...again, since: PROWL_STEPS - AGAIN_STEPS })
     }
 
     case "reeling": {
@@ -293,15 +322,9 @@ export const stepBeast = (
     case "skate": {
       const to = beast.x + beast.vx
       const x = inside(to)
-      const next = { ...beast, x }
-      if (x === to) return same(next)
-      if (beast.bounces === 0) return same(turn(next, "dizzy"))
-      return same({
-        ...next,
-        vx: -beast.vx,
-        facing: beast.vx > 0 ? -1 : 1,
-        bounces: beast.bounces - 1,
-      })
+      if (x === to) return same({ ...beast, x })
+      if (beast.bounces === 0) return same(turn({ ...beast, x }, "dizzy"))
+      return same(back(x))
     }
 
     case "dizzy":
@@ -312,11 +335,11 @@ export const stepBeast = (
         return same(turn(beast, "bald"))
       }
       if (!THROWS_AT.includes(since)) return same({ ...beast, facing: towards })
-      const back = { x: beast.x, y: beast.y - 30 }
+      const spine = { x: beast.x, y: beast.y - 30 }
       const reach = Math.abs(player.x - beast.x)
       // One at the player, and one over the head of who doesn't jump.
       const stripes = [40, 40 + reach * 0.4].map((above) =>
-        spit("stripe", back, { x: player.x, y: player.y - above }),
+        spit("stripe", spine, { x: player.x, y: player.y - above }),
       )
       return same({ ...beast, facing: towards }, stripes)
     }
@@ -352,7 +375,12 @@ export const stepBeast = (
       const mouth = { x: beast.x + towards * half * 0.8, y: y - 20 }
       const chest = { x: player.x, y: player.y - 40 }
       const kind = spits % 2 === 0 ? "ground" : "ball"
-      return same(next, [spit(kind, mouth, chest)])
+      if (kind === "ground") return same(next, [spit(kind, mouth, chest)])
+      const balls = Array.from({ length: 1 + power }, (_, index) => {
+        const x = chest.x + (index - power / 2) * BALLS_APART
+        return spit(kind, mouth, { ...chest, x })
+      })
+      return same(next, balls)
     }
 
     case "swoop": {

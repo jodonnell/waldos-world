@@ -1,4 +1,5 @@
 import { boxAround, type Box } from "./box"
+import { powerOf, sizeOf } from "./evolve"
 import { spit, throwAt, type Fire } from "./shots"
 import { GROUND_Y } from "./terrain"
 
@@ -19,7 +20,14 @@ const KINDS: Readonly<
 }
 
 const HOP = { rest: 16, ready: 14, up: 10.5, along: 5.5 }
-const THROW = { rest: 50, ready: 30, flight: 48, afraid: 190, run: 4.2 }
+const THROW = {
+  rest: 50,
+  ready: 30,
+  flight: 48,
+  afraid: 190,
+  run: 4.2,
+  apart: 130,
+}
 const SLAM = { walk: 45, ready: 34, up: 15, stuck: 50, speed: 1.8 }
 const BIRD = { high: GROUND_Y - 270, wait: 85, ready: 26, dive: 62 }
 
@@ -42,26 +50,41 @@ export type Goon = Readonly<{
   /** Steps for which it still feels that it was hit. */
   hurt: number
   facing: 1 | -1
+  /** How often it has changed already, which makes it stronger. */
+  form: number
+  /** How often it has done the same again at once. */
+  again: number
 }>
 
 export const createGoon = (
   place: Readonly<{ kind: Kind; x: number; min: number; max: number }>,
+  form = 0,
 ): Goon => ({
   ...place,
   y: place.kind === "bird" ? BIRD.high : GROUND_Y,
   vx: 0,
   vy: 0,
-  hp: KINDS[place.kind].hp,
+  hp: KINDS[place.kind].hp + powerOf(form),
   mood: "rest",
   since: 0,
   from: place.x,
   to: place.x,
   hurt: 0,
   facing: -1,
+  form,
+  again: 0,
 })
 
-export const goonBox = ({ kind, x, y }: Goon): Box => {
-  const { width, height } = KINDS[kind]
+/** Changes while it lives. */
+export const evolve = (goon: Goon, form: number): Goon => ({
+  ...goon,
+  form,
+  hp: goon.hp + powerOf(form) - powerOf(goon.form),
+})
+
+export const goonBox = ({ kind, x, y, form }: Goon): Box => {
+  const size = sizeOf(form)
+  const [width, height] = [KINDS[kind].width * size, KINDS[kind].height * size]
   return boxAround(x, y - height / 2, width, height)
 }
 
@@ -95,6 +118,10 @@ const fly = (goon: Goon): Goon => {
   }
 }
 
+/** The ground shakes both ways from where it lands. */
+const shake = ({ x, y }: Goon): Fire[] =>
+  [-1, 1].map((way) => spit("wave", { x, y }, { x: x + way, y }))
+
 export const stepGoon = (
   before: Goon,
   player: Readonly<{ x: number; y: number }>,
@@ -118,11 +145,13 @@ export const stepGoon = (
     facing: before.mood === "act" ? before.facing : side,
   }
   const { since, mood } = goon
+  const power = powerOf(goon.form)
 
   switch (goon.kind) {
     case "hopper": {
       if (mood === "rest") {
-        return only(since < HOP.rest ? goon : turn(goon, "ready"))
+        const rest = power > 0 ? HOP.rest / 2 : HOP.rest
+        return only(since < rest ? goon : turn(goon, "ready"))
       }
       if (mood === "ready") {
         return only(
@@ -132,7 +161,14 @@ export const stepGoon = (
         )
       }
       const next = fly(goon)
-      return only(next.y === GROUND_Y ? turn(next, "rest") : next)
+      if (next.y === GROUND_Y) {
+        return { goon: turn(next, "rest"), fires: power > 1 ? shake(next) : [] }
+      }
+      const isHighest = goon.vy < 0 && next.vy >= 0
+      if (power < 3 || !isHighest) return only(next)
+      const mouth = { x: next.x, y: next.y - 30 }
+      const fire = throwAt(mouth, { x: player.x, y: GROUND_Y }, THROW.flight)
+      return { goon: next, fires: [fire] }
     }
 
     case "thrower": {
@@ -151,7 +187,11 @@ export const stepGoon = (
       const hand = { x: goon.x, y: goon.y - 66 }
       return {
         goon: turn(goon, "rest"),
-        fires: [throwAt(hand, { x: player.x, y: GROUND_Y }, THROW.flight)],
+        // Between two of them there is room enough to stand.
+        fires: Array.from({ length: 1 + power }, (_, index) => {
+          const x = player.x + (index - power / 2) * THROW.apart
+          return throwAt(hand, { x, y: GROUND_Y }, THROW.flight)
+        }),
       }
     }
 
@@ -167,22 +207,31 @@ export const stepGoon = (
         return only({ ...turn(goon, "act"), vx, vy: -SLAM.up })
       }
       if (goon.y === GROUND_Y && since > 1) {
-        return only(since < SLAM.stuck ? goon : turn(goon, "rest"))
+        if (goon.again < Math.min(2, power)) {
+          return only({ ...turn(goon, "ready"), again: goon.again + 1 })
+        }
+        if (since < SLAM.stuck) return only(goon)
+        return only({ ...turn(goon, "rest"), again: 0 })
       }
       const next = fly(goon)
       if (next.y < GROUND_Y) return only(next)
       return {
         goon: { ...next, since: 1, vx: 0, vy: 0 },
-        fires: ([-1, 1] as const).map((way) =>
-          spit("wave", next, { x: next.x + way, y: GROUND_Y }),
-        ),
+        fires: shake(next),
       }
     }
 
     case "bird": {
       if (mood === "act") {
         const part = since / BIRD.dive
-        if (part >= 1) return only({ ...turn(goon, "rest"), y: BIRD.high })
+        if (part >= 1) {
+          const isAgain = power > 1 && goon.again === 0
+          return only({
+            ...turn(goon, isAgain ? "ready" : "rest"),
+            y: BIRD.high,
+            again: isAgain ? 1 : 0,
+          })
+        }
         const low = GROUND_Y - 30
         return only({
           ...goon,
@@ -196,16 +245,17 @@ export const stepGoon = (
         const to = goon.x + (player.x - goon.x) * 2
         return only({ ...turn(goon, "act"), from: goon.x, to })
       }
+      if (since >= BIRD.wait) return only(turn(goon, "ready"))
       const ahead = player.x - side * 170
-      return only(
-        since < BIRD.wait
-          ? {
-              ...goon,
-              x: inside(goon, goon.x + (ahead - goon.x) * 0.03),
-              y: BIRD.high + Math.sin(since / 9) * 12,
-            }
-          : turn(goon, "ready"),
-      )
+      const next = {
+        ...goon,
+        x: inside(goon, goon.x + (ahead - goon.x) * 0.03),
+        y: BIRD.high + Math.sin(since / 9) * 12,
+      }
+      const drops = [30, 55].slice(0, power > 2 ? 2 : power)
+      if (!drops.includes(since)) return only(next)
+      const fire = throwAt(next, { x: player.x, y: GROUND_Y }, THROW.flight)
+      return { goon: next, fires: [fire] }
     }
   }
 }

@@ -9,7 +9,15 @@ import {
   type Beast,
 } from "./beast"
 import { overlap } from "./box"
-import { createGoon, goonBox, hitGoon, stepGoon, type Goon } from "./goon"
+import { formOf, NOTHING_SEEN, type Kind, type Seen } from "./evolve"
+import {
+  createGoon,
+  evolve,
+  goonBox,
+  hitGoon,
+  stepGoon,
+  type Goon,
+} from "./goon"
 import type { Input } from "./input"
 import { LEVEL } from "./level"
 import { REMARKS, SCRIPT } from "./lines"
@@ -43,6 +51,9 @@ const FIREPROOF_STEPS = 230
 
 /** Shots go about as far as is seen, so that nobody is hit out of sight. */
 const SHOT_REACH = 640
+
+/** Whoever is this near is seen. */
+const IN_SIGHT = 600
 
 /** For how many steps everything holds still, so that a hit is felt. */
 const FREEZE = { goon: 4, reel: 6, hurt: 7, turn: 12, win: 16 }
@@ -80,6 +91,7 @@ export type GameEvent =
   | "crash"
   | "sizzle"
   | "scribble"
+  | "evolve"
   | "win"
 
 /** Where a shot ended, and how it flew. */
@@ -104,6 +116,7 @@ export type Game = Readonly<{
   terrain: Terrain
   trick: Trick
   goons: readonly Goon[]
+  seen: Seen
   shots: readonly Shot[]
   fires: readonly Fire[]
   beast: Beast | null
@@ -142,7 +155,10 @@ const terrainOf = (
   platforms: hasRocks ? LEVEL.rocks : [],
 })
 
-export const createGame = (seed: number): Game => {
+const createGoons = (seen: Seen): Goon[] =>
+  LEVEL.goons.map((goon) => createGoon(goon, formOf(seen, goon.kind)))
+
+export const createGame = (seed: number, seen = NOTHING_SEEN): Game => {
   const trick = createTrick(LEVEL.trick)
   return {
     step: 0,
@@ -152,7 +168,8 @@ export const createGame = (seed: number): Game => {
     player: createPlayer(LEVEL.start),
     terrain: terrainOf(trick, false, false),
     trick,
-    goons: LEVEL.goons.map(createGoon),
+    goons: createGoons(seen),
+    seen,
     shots: [],
     fires: [],
     beast: null,
@@ -221,7 +238,7 @@ const respawn = (game: Game): Game => {
     phaseSince: game.step,
     player: createPlayer(start),
     terrain: terrainOf(game.trick, game.terrain.platforms.length > 0, isDragon),
-    goons: LEVEL.goons.map(createGoon),
+    goons: createGoons(game.seen),
     shots: [],
     fires: [],
     beast: isDragon ? createDragon(LEVEL.arena.right - 300) : null,
@@ -360,6 +377,33 @@ const moveEnemies = (game: Game): Game => {
   return heard(next, moved.fires)
 }
 
+/** Whoever is seen changes more and more, however often it comes back. */
+const watch = (game: Game): Game => {
+  const { beast, player } = game
+  const kinds = new Set<Kind>(
+    game.goons
+      .filter(({ x }) => Math.abs(x - player.x) < IN_SIGHT)
+      .map(({ kind }) => kind),
+  )
+  if (beast && beast.mood !== "drawn") kinds.add(beast.kind)
+  const seen = { ...game.seen }
+  for (const kind of kinds) seen[kind] += 1
+  const goons = game.goons.map((goon) => {
+    const form = formOf(seen, goon.kind)
+    return form === goon.form ? goon : evolve(goon, form)
+  })
+  const next: Game = {
+    ...game,
+    seen,
+    goons,
+    beast: beast && { ...beast, form: formOf(seen, beast.kind) },
+  }
+  const isNew = [...kinds].some(
+    (kind) => formOf(seen, kind) > formOf(game.seen, kind),
+  )
+  return isNew ? event(next, "evolve") : next
+}
+
 const hurtPlayer = (game: Game): Game => {
   const { player, beast } = game
   const box = playerBox(player)
@@ -491,7 +535,7 @@ export const stepGame = (before: Game, input: Input): Game => {
   }
   const isNewPress = input.jump && !before.player.last.jump
   if (game.phase === "won" && !game.talk.said && isNewPress) {
-    return createGame(game.random)
+    return createGame(game.random, game.seen)
   }
 
   game = movePlayer(game, input)
@@ -499,7 +543,7 @@ export const stepGame = (before: Game, input: Input): Game => {
   const hasRocks = game.rocksAt !== null && step >= game.rocksAt
   game = { ...game, trick }
   game = moveShots(shoot(game, input))
-  game = moveEnemies(game)
+  game = watch(moveEnemies(game))
   if (game.phase === "playing") game = hurtPlayer(game)
   game = tell(before, game)
 
