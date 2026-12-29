@@ -4,6 +4,7 @@ import {
   beamBox,
   biteBox,
   breathBoxes,
+  createDragon,
   createTiger,
   hitBeast,
   isDangerous,
@@ -92,12 +93,8 @@ const cheated = (artist: Artist) =>
     ({ mood }) => mood === "prowl",
   ).beast
 
-const LAST = ARTISTS[ARTISTS.length - 1]
 const dragon = () =>
-  until(
-    beaten(drawnBy(LAST), ({ kind }) => kind === "dragon"),
-    ({ mood }) => mood === "hover",
-  ).beast
+  until(createDragon(2000), ({ mood }) => mood === "hover").beast
 
 describe("the tiger", () => {
   it("can't hurt or be hurt while Waldo draws it", () => {
@@ -138,10 +135,9 @@ describe("the tiger", () => {
     }
   })
 
-  it("gets further as it is hit, up to the end", () => {
+  it("gets further as it is hit", () => {
     expect(progressOf(tiger())).toBe(0)
     expect(progressOf(hitBeast(tiger(), "bullet"))).toBeGreaterThan(0)
-    expect(progressOf(dragon())).toBe(ARTISTS.length)
   })
 
   it("reels when half of it is gone, and then Waldo draws something on it", () => {
@@ -166,9 +162,9 @@ describe("the tiger", () => {
         moods.push(now.artist)
       }
       last = now
-      return now.kind === "dragon"
+      return now.mood === "growing"
     })
-    expect(moods).toEqual(ARTISTS.slice(1))
+    expect(moods).toEqual(["anime", "real"])
   })
 
   it("shakes the ground both ways where it lands", () => {
@@ -211,10 +207,14 @@ describe("the tiger", () => {
     expect(until(hit, ({ hurt }) => hurt === 0).seen.length).toBeLessThan(20)
   })
 
-  it("turns into a dragon once the last of them is beaten", () => {
-    const end = beaten(drawnBy(LAST), ({ kind }) => kind === "dragon")
-    expect(end.mood).toBe("drawn")
-    expect(isDangerous(end)).toBe(false)
+  it("grows once somebody has it who wants it larger than the page", () => {
+    const last = ARTISTS[ARTISTS.length - 1]
+    let beast = drawnBy(ARTISTS[ARTISTS.length - 2])
+    beast = beaten(beast, ({ artist }) => artist === last)
+    beast = until(beast, ({ mood }) => mood !== "redrawn").beast
+    expect(beast.mood).toBe("growing")
+    expect(isDangerous(beast)).toBe(false)
+    expect(hitBeast(beast, "bullet")).toEqual(beast)
   })
 })
 

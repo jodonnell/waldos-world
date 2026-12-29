@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { createGame, stepGame, type Game } from "@/src/sim/game"
+import { DUELISTS, healthOf, hitDuel } from "@/src/sim/duels"
 import { NO_INPUT, type Input } from "@/src/sim/input"
 import { LEVEL } from "@/src/sim/level"
 import { REMARKS, SCRIPT } from "@/src/sim/lines"
@@ -57,6 +58,71 @@ describe("the first minute", () => {
     const again = stepGame(quiet, { ...NO_INPUT, jump: true })
     expect(again.phase).toBe("playing")
     expect(again.beast).toBeNull()
+  })
+})
+
+describe("a duel with a tiger as large as the page", () => {
+  const begun = () =>
+    until(createGame(1), botInput, ({ duel }) => duel !== null)
+  /** Nearly beaten, wherever it is. */
+  const tired = (game: Game): Game => {
+    let { duel } = game
+    for (let i = 0; i < 10_000; i += 1) duel = hitDuel(duel!, "belly")
+    return { ...game, duel }
+  }
+
+  it("comes once the last of the other tigers is beaten", () => {
+    const seen: Game[] = []
+    const game = until(createGame(1), botInput, (now) => {
+      seen.push(now)
+      return now.duel !== null
+    })
+    expect(seen.at(-2)!.beast?.artist).toBe(DUELISTS[0])
+    expect(game.beast).toBeNull()
+    expect(game.phase).toBe("playing")
+  })
+
+  it("is hurt by shots, and hurts who stands still", () => {
+    const shoot = () => ({ ...NO_INPUT, up: true, shoot: true })
+    const start = begun()
+    const later = until(start, shoot, ({ events }) => events.includes("hit"))
+    expect(healthOf(later.duel!)).toBeLessThan(healthOf(start.duel!))
+    const hurt = ({ player }: Game) => player.hp < start.player.hp
+    until({ ...start, player: { ...start.player, safe: 0 } }, nothing, hurt)
+  })
+
+  it("begins again where it began for who dies in it", () => {
+    const start = begun()
+    const back = until(
+      weak(tired(start)),
+      nothing,
+      ({ phase, step, phaseSince }) =>
+        phase === "playing" && step === phaseSince && step > start.step,
+    )
+    expect(back.player.hp).toBe(MAX_HP)
+    expect(back.beast).toBeNull()
+    expect(healthOf(back.duel!)).toBe(1)
+    expect(back.player.x).toBeGreaterThan(LEVEL.arena.left)
+  })
+
+  it("can take away the ground, and give other things to stand on", () => {
+    const flooded = until(
+      tired(begun()),
+      botInput,
+      ({ terrain }) =>
+        terrain.platforms.some(({ left }) => left > LEVEL.arena.left) &&
+        terrain.pits.some(
+          ({ left }) =>
+            left > LEVEL.arena.left - PAGE_WIDTH / 2 && left < LEVEL.arena.left,
+        ),
+    )
+    expect(flooded.duel).not.toBeNull()
+  })
+
+  it("ends with the dragon", () => {
+    const after = until(tired(begun()), botInput, ({ beast }) => beast !== null)
+    expect(after.beast?.kind).toBe("dragon")
+    expect(after.duel).toBeNull()
   })
 })
 

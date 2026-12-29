@@ -4,7 +4,10 @@ import { LEVEL } from "@/src/sim/level"
 import { PAGE_WIDTH } from "@/src/sim/terrain"
 
 /** What is seen once the camera has come to rest. */
-const settled = (player: number, beast: number | null) => {
+const settled = (
+  player: number,
+  beast: Parameters<ReturnType<typeof createCamera>>[1],
+) => {
   const camera = createCamera()
   let view = camera(player, beast, 0)
   for (let second = 0; second < 20; second += 0.1) {
@@ -30,6 +33,12 @@ it.each([
     expect(x).toBeGreaterThanOrEqual(view.left - 1)
     expect(x).toBeLessThanOrEqual(view.right + 1)
   }
+})
+
+it("shows all of the arena for a fight that is as large as that", () => {
+  const view = settled(left + 100, "everywhere")
+  expect(view.left).toBeCloseTo(left, 0)
+  expect(view.right).toBeCloseTo(right, 0)
 })
 
 it("comes nearer when they are near each other", () => {

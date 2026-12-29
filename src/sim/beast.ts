@@ -23,12 +23,14 @@ const BALD_STEPS = 110
 const REEL_SPEED = 7
 
 /** Who draws the tiger. Once it is beaten, the next one takes it over. */
-export const ARTISTS = ["waldo", "anime", "real"] as const
+export const ARTISTS = ["waldo", "anime", "real", "weird"] as const
 export type Artist = (typeof ARTISTS)[number]
 const TIGER_HP: Readonly<Record<Artist, number>> = {
   waldo: 16,
   anime: 80,
   real: 56,
+  // It isn't one that is hit any more: see duels/.
+  weird: 1,
 }
 
 /** The anime one shows for so long where it zips next, so many times in a row. */
@@ -93,6 +95,7 @@ const MARGIN = 190
 type Mood =
   | "drawn"
   | "redrawn"
+  | "growing"
   | "prowl"
   | "pounce"
   | "charge"
@@ -139,6 +142,7 @@ const CHEATS: Readonly<Record<Artist, Plan | null>> = {
   waldo: null,
   anime: "skate",
   real: "stripes",
+  weird: null,
 }
 
 export type Beast = Readonly<{
@@ -211,11 +215,10 @@ export const createTiger = (x: number): Beast => {
   }
 }
 
-export const createDragon = (x: number, facing: 1 | -1 = -1): Beast => ({
+export const createDragon = (x: number): Beast => ({
   ...createTiger(x),
   kind: "dragon",
   y: standingY("dragon"),
-  facing,
   hp: DRAGON_HP,
   heat: HEAT,
 })
@@ -285,6 +288,7 @@ export const isDangerous = ({ mood }: Beast): boolean =>
   ![
     "drawn",
     "redrawn",
+    "growing",
     "reeling",
     "cheated",
     "dizzy",
@@ -307,7 +311,7 @@ const turn = (beast: Beast, mood: Mood): Beast => ({
 })
 
 export const hitBeast = (beast: Beast, kind: Weapon): Beast => {
-  if (["drawn", "redrawn", "cheated", "beaten"].includes(beast.mood))
+  if (["drawn", "redrawn", "growing", "cheated", "beaten"].includes(beast.mood))
     return beast
   if (isHidden(beast)) return beast
   if (beast.kind === "dragon" && beast.mood !== "doused") {
@@ -331,7 +335,6 @@ export const hitBeast = (beast: Beast, kind: Weapon): Beast => {
   }
   if (beast.kind === "tiger") {
     const artist = ARTISTS[ARTISTS.indexOf(beast.artist) + 1]
-    if (!artist) return createDragon(beast.x, beast.facing)
     return {
       ...turn(hit, "redrawn"),
       artist,
@@ -343,10 +346,8 @@ export const hitBeast = (beast: Beast, kind: Weapon): Beast => {
 }
 
 /** How far the player got with it: 1 for each that is beaten, and the part of this one. */
-export const progressOf = ({ kind, artist, hp }: Beast): number =>
-  kind === "dragon"
-    ? ARTISTS.length
-    : ARTISTS.indexOf(artist) + 1 - hp / TIGER_HP[artist]
+export const progressOf = ({ artist, hp }: Beast): number =>
+  ARTISTS.indexOf(artist) + 1 - hp / TIGER_HP[artist]
 
 const mix = (from: number, to: number, part: number) =>
   from + (to - from) * Math.min(1, part)
@@ -505,8 +506,14 @@ export const stepBeast = (
       // It may have been in the air.
       const y = Math.min(standingY("tiger"), beast.y + since * 0.8)
       const fallen = { ...beast, y }
-      return same(since < REDRAWN_STEPS ? fallen : next(fallen))
+      if (since < REDRAWN_STEPS) return same(fallen)
+      return same(
+        fallen.artist === "weird" ? turn(fallen, "growing") : next(fallen),
+      )
     }
+
+    case "growing":
+      return same(beast)
 
     case "prowl": {
       if (since === 1) {

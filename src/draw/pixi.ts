@@ -4,6 +4,7 @@ import type { Goon } from "@/src/sim/goon"
 import { SHOOT_EVERY, type Game } from "@/src/sim/game"
 import { grown } from "@/src/sim/evolve"
 import { LEVEL } from "@/src/sim/level"
+import { DUEL_LEFT } from "@/src/sim/duels"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
 import type { Weapon } from "@/src/sim/shots"
 import { GROUND_Y, LAVA_Y, PAGE_HEIGHT, PAGE_WIDTH } from "@/src/sim/terrain"
@@ -42,6 +43,7 @@ import { createCreatures, turnsOf } from "./creatures"
 import { loadDrawings } from "./drawings"
 import { createGallery } from "./gallery"
 import { createFlames } from "./flames"
+import { createEaterArt } from "./duels/eater"
 import { fitPage } from "./fit"
 import {
   between,
@@ -116,6 +118,16 @@ const pencilDoodle = (): Stroke[] => [
   ),
 ]
 
+const PAPER = "#fffef8"
+/** The same line cut out of paper, a little wider. */
+const paperOf = (stroke: Stroke): Stroke => ({
+  ...stroke,
+  color: PAPER,
+  width: stroke.width + 8,
+  isBrushed: false,
+  ...(stroke.fill && { fill: PAPER }),
+})
+
 /** A shot that flies to the right, with what it leaves behind it. */
 const shotDoodle = (kind: Weapon): Stroke[] => {
   const color = kind === "water" ? "#2aa9e0" : INK
@@ -185,13 +197,14 @@ export const createPixiView = async (): Promise<View> => {
   }
   const foePens = new Container()
   const front = new Graphics()
-  const tiger = await createTigerArt()
+  const [tiger, eater] = await Promise.all([createTigerArt(), createEaterArt()])
+  for (const each of [eater.behind, eater.front]) each.x = DUEL_LEFT
   const anime = createAnime(tiger.view)
   const grass = createGrass()
   world.addChild(anime.behind, grass.behind, moving, tiger.view, foePens)
-  world.addChild(creatures.view, flames.view, gallery.front)
+  world.addChild(creatures.view, flames.view, gallery.front, eater.behind)
   world.addChild(grass.front, arsenal.behind, front, arsenal.front)
-  world.addChild(anime.front)
+  world.addChild(anime.front, eater.front)
   page.addChild(world)
   app.stage.addChild(page)
 
@@ -339,7 +352,11 @@ export const createPixiView = async (): Promise<View> => {
     draw(pen, doodle(), seed)
   }
 
-  warmUp(app.renderer, app.stage, [...drawings.textures, ...tiger.textures])
+  warmUp(app.renderer, app.stage, [
+    ...drawings.textures,
+    ...tiger.textures,
+    ...eater.textures,
+  ])
 
   const camera = createCamera()
   const effects = createEffects()
@@ -369,7 +386,9 @@ export const createPixiView = async (): Promise<View> => {
       const seed = boil(time)
       const { player } = game
       const at = between(before.player, player, alpha)
-      const foe = game.beast && between(before.beast, game.beast, alpha).x
+      const foe = game.duel
+        ? "everywhere"
+        : game.beast && between(before.beast, game.beast, alpha).x
       const seen = camera(at.x, foe, time / STEPS_PER_SECOND)
       const { left, zoom } = seen
       const jolt = shaking(game, time) * 8 + effects.shake() + flames.shake()
@@ -491,6 +510,8 @@ export const createPixiView = async (): Promise<View> => {
       }
       creatures.sweep()
       anime.show(game.beast, tiger.view, time)
+      const was = before.duel?.state ?? null
+      eater.show(was, game.duel?.state ?? null, alpha, time)
       grass.show(game.beast, tiger.view, time)
       for (const [name, { pen }] of figures) {
         if (shown.has(name)) continue
@@ -511,11 +532,10 @@ export const createPixiView = async (): Promise<View> => {
           const hand = { x: at.x + x, y: at.y + y }
           arsenal.showGun(posed, game.weapon, hand, kick, time)
         }
-        draw(
-          front,
-          place(doodle, [at.x, at.y], { flip: player.facing < 0 }),
-          seed,
-        )
+        const placed = place(doodle, [at.x, at.y], { flip: player.facing < 0 })
+        // Its thin lines would be lost in a mouth, so there is paper around them.
+        if (game.duel) draw(front, placed.map(paperOf), seed)
+        draw(front, placed, seed)
       }
       // They fly straight on, but not while all holds still.
       const back = before.freeze > 0 ? 0 : 1 - alpha

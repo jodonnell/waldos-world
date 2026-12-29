@@ -13,6 +13,16 @@ import {
 } from "./beast"
 import { around, overlap, type Box } from "./box"
 import { NEW_CREW, practise, type Crew, type LevelUp } from "./crew"
+import {
+  beginDuel,
+  hazardsOf,
+  healthOf,
+  hitDuel,
+  landOf,
+  stepDuel,
+  targetsOf,
+  type Fight,
+} from "./duels"
 import { formOf, NOTHING_SEEN, type Kind, type Seen } from "./evolve"
 import {
   createGoon,
@@ -78,6 +88,8 @@ const BEATS: readonly (readonly [number, Beat])[] = [
 
 /** So near, something nearly has the player. */
 const CLOSE = 26
+/** Where the dragon stands at first. */
+const DRAGON_X = LEVEL.arena.right - 300
 const LAKE = BEATS.findIndex(([, name]) => name === "lake")
 
 /** What happened in a step, for whoever shows it or makes it heard. */
@@ -154,6 +166,8 @@ export type Game = Readonly<{
   shots: readonly Shot[]
   fires: readonly Fire[]
   beast: Beast | null
+  /** Instead of a beast, a fight as large as the page. */
+  duel: Fight | null
   weapon: Weapon
   /** The step in which a change comes that Waldo has told of. */
   rocksAt: number | null
@@ -182,12 +196,16 @@ const terrainOf = (
   trick: Trick,
   hasRocks: boolean,
   isFighting: boolean,
-): Terrain => ({
-  left: isFighting ? LEVEL.arena.left : LEVEL.left,
-  right: LEVEL.arena.right,
-  pits: [...LEVEL.pits, trick.pit],
-  platforms: hasRocks ? LEVEL.rocks : [],
-})
+  duel: Fight | null = null,
+): Terrain => {
+  const land = duel && landOf(duel)
+  return {
+    left: isFighting ? LEVEL.arena.left : LEVEL.left,
+    right: LEVEL.arena.right,
+    pits: [...LEVEL.pits, trick.pit, ...(land?.pits ?? [])],
+    platforms: [...(hasRocks ? LEVEL.rocks : []), ...(land?.platforms ?? [])],
+  }
+}
 
 const createGoons = (seen: Seen): Goon[] =>
   LEVEL.goons.map((goon) => createGoon(goon, formOf(seen, goon.kind)))
@@ -217,6 +235,7 @@ export const createGame = (
     shots: [],
     fires: [],
     beast: null,
+    duel: null,
     weapon: "bullet",
     rocksAt: null,
     waterAt: null,
@@ -275,19 +294,26 @@ const change = (game: Game): Game =>
 
 const respawn = (game: Game): Game => {
   const isDragon = game.beast?.kind === "dragon"
-  const start = isDragon ? LEVEL.arena.left + 200 : game.checkpoint
+  // Who got that far doesn't have to beat all the tigers before it again.
+  const isLate = isDragon || game.duel !== null
+  const start = isLate ? LEVEL.arena.left + 200 : game.checkpoint
   return {
     ...game,
     phase: "playing",
     phaseSince: game.step,
     player: createPlayer(start),
-    terrain: terrainOf(game.trick, game.terrain.platforms.length > 0, isDragon),
+    terrain: terrainOf(
+      game.trick,
+      game.rocksAt !== null && game.step >= game.rocksAt,
+      isLate,
+    ),
     goons: createGoons(game.seen),
     furthest: start,
     isClose: false,
     shots: [],
     fires: [],
-    beast: isDragon ? createDragon(LEVEL.arena.right - 300) : null,
+    beast: isDragon ? createDragon(DRAGON_X) : null,
+    duel: game.duel && beginDuel(),
     burning: 0,
     waterAt: null,
     idle: 0,
@@ -327,7 +353,7 @@ const shoot = (game: Game, input: Input): Game => {
 
 const moveShots = (game: Game): Game => {
   let next = game
-  let { beast } = game
+  let { beast, duel } = game
   let goons = [...game.goons]
   let fires = [...game.fires]
   const shots: Shot[] = []
@@ -355,7 +381,7 @@ const moveShots = (game: Game): Game => {
     const box = shotBox(shot)
     // In a fight, all of the arena is seen.
     const isFar = Math.abs(shot.x - game.player.x) > SHOT_REACH
-    if (isFar && !beast) {
+    if (isFar && !beast && !duel) {
       misses += 1
       continue
     }
@@ -397,9 +423,17 @@ const moveShots = (game: Game): Game => {
       beast = hit
       continue
     }
+    const target =
+      duel && targetsOf(duel).find((each) => overlap(each.box, box))
+    if (duel && target) {
+      duel = hitDuel(duel, target.id)
+      next = event(next, "hit")
+      end("hit", shot, { who: "tiger" })
+      continue
+    }
     shots.push(shot)
   }
-  return { ...next, shots, goons, fires, beast, impacts, misses }
+  return { ...next, shots, goons, fires, beast, duel, impacts, misses }
 }
 
 const moveEnemies = (game: Game): Game => {
@@ -420,6 +454,11 @@ const moveEnemies = (game: Game): Game => {
     const waves = made.some(({ kind }) => kind === "wave")
     if (made.length === 0) return next
     return event(next, waves ? "slam" : isBrittle(made[0]) ? "throw" : "spit")
+  }
+  if (game.duel) {
+    const { duel, random, news } = stepDuel(game.duel, player, game.random)
+    const next = event({ ...game, goons, fires, duel, random }, ...news.events)
+    return news.beat ? once(next, news.beat) : next
   }
   if (!game.beast) return heard({ ...game, goons, fires }, thrown)
   const moved = stepBeast(game.beast, player, LEVEL.arena, game.random)
@@ -463,14 +502,15 @@ const watch = (game: Game): Game => {
 }
 
 /** Whether anything that hurts is at a place. */
-const isDangerAt = ({ goons, fires, beast }: Game, box: Box): boolean => {
+const isDangerAt = ({ goons, fires, beast, duel }: Game, box: Box): boolean => {
   const beam = beast && beamBox(beast)
   return (
     goons.some((goon) => overlap(goonBox(goon), box)) ||
     fires.some((fire) => overlap(fireBox(fire), box)) ||
     (beast !== null && isDangerous(beast) && overlap(biteBox(beast), box)) ||
     (beam !== null && overlap(beam, box)) ||
-    (beast !== null && breathBoxes(beast).some((fire) => overlap(fire, box)))
+    (beast !== null && breathBoxes(beast).some((fire) => overlap(fire, box))) ||
+    (duel !== null && hazardsOf(duel).some((each) => overlap(each, box)))
   )
 }
 
@@ -522,18 +562,27 @@ const tell = (before: Game, game: Game): Game => {
   }
 
   const { beast } = next
-  if (!beast && player.x > LEVEL.arena.left + 300) {
+  if (!beast && !next.duel && player.x > LEVEL.arena.left + 300) {
     next = change({
       ...exclaim(next, "tiger"),
       beast: createTiger(LEVEL.arena.right - 280),
       checkpoint: LEVEL.checkpoints[LEVEL.checkpoints.length - 1],
     })
   }
+  if (beast?.mood === "growing") {
+    const duel = beginDuel()
+    next = hold(change({ ...next, beast: null, duel, fires: [] }), FREEZE.turn)
+  }
+  if (next.duel && healthOf(next.duel) <= 0) {
+    next = change({
+      ...exclaim(next, "dragon"),
+      beast: createDragon(DRAGON_X),
+      duel: null,
+      fires: [],
+    })
+    next = hold(next, FREEZE.turn)
+  }
   if (beast && before.beast) {
-    if (beast.kind !== before.beast.kind) {
-      next = change({ ...exclaim(next, "dragon"), fires: [] })
-      next = hold(next, FREEZE.turn)
-    }
     if (beast.mood !== before.beast.mood) {
       if (beast.mood === "reeling") {
         next = hold(event(next, "reel"), FREEZE.reel)
@@ -696,7 +745,12 @@ export const stepGame = (before: Game, input: Input): Game => {
   const isIdle = Object.values(input).every((held) => !held)
   game = {
     ...game,
-    terrain: terrainOf(trick, hasRocks, game.beast !== null),
+    terrain: terrainOf(
+      trick,
+      hasRocks,
+      game.beast !== null || game.duel !== null,
+      game.duel,
+    ),
     checkpoint: Math.max(game.checkpoint, ...reached),
     idle: isIdle && !game.talk.said ? game.idle + 1 : 0,
   }

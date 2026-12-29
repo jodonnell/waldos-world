@@ -1,12 +1,47 @@
-import type { Game } from "@/src/sim/game"
+import { stepGame, type Game } from "@/src/sim/game"
 import { beastBox, YELL_STEPS } from "@/src/sim/beast"
 import { NO_INPUT, type Input } from "@/src/sim/input"
 import { LEVEL } from "@/src/sim/level"
 import { RUN_SPEED } from "@/src/sim/player"
 
+/** What it can do in a duel. It holds on to one of these for a moment. */
+const DUEL_INPUTS: readonly Input[] = [
+  {},
+  { left: true },
+  { right: true },
+  { jump: true },
+  { jump: true, left: true },
+  { jump: true, right: true },
+  { down: true },
+].map((held) => ({ ...NO_INPUT, shoot: true, ...held }))
+const HOLDS = 8
+const AHEAD = 44
+
+/** What is lost of its hearts, if it does this now. */
+const losses = (game: Game, input: Input): number => {
+  let now = game
+  for (let i = 0; i < AHEAD && now.duel; i += 1) {
+    now = stepGame(now, i < HOLDS * 2 ? input : { ...input, jump: false })
+  }
+  return game.player.hp - now.player.hp
+}
+
+/** A duel is different each time, so it tries out what would come of each. */
+const duelInput = (game: Game): Input => {
+  if (game.step % HOLDS !== 0) return game.player.last
+  const aside = game.player.x - (LEVEL.arena.left + LEVEL.arena.right) / 2
+  // To the middle and shooting up, unless that hurts.
+  const home = { up: true, left: aside > 60, right: aside < -60 }
+  const wanted = { ...NO_INPUT, shoot: true, ...home }
+  if (losses(game, wanted) === 0) return wanted
+  const safe = DUEL_INPUTS.find((input) => losses(game, input) === 0)
+  return safe ?? wanted
+}
+
 /** Plays the game, not well, but well enough to get to the end of it. */
 export const botInput = (game: Game): Input => {
   const { player, beast, fires, goons } = game
+  if (game.duel) return duelInput(game)
   // Lets go of the buttons now and then, so that they can be pressed again.
   const press = game.step % 4 !== 0
   const input = { ...NO_INPUT, shoot: true }

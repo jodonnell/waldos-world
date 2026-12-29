@@ -1,6 +1,7 @@
 import type { Game } from "@/src/sim/game"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
-import { GROUND_Y } from "@/src/sim/terrain"
+import { DUEL_LEFT } from "@/src/sim/duels"
+import { GROUND_Y, PAGE_WIDTH } from "@/src/sim/terrain"
 
 /** How the kid feels, which is seen in its face and in how it stands. */
 export type Feeling = Readonly<{
@@ -39,13 +40,14 @@ const IN_SIGHT = 520
 
 /** What it feels all the while that something is as it is now. */
 const lasting = (game: Game, still: number): Kind => {
-  const { player, beast, terrain, phase } = game
+  const { player, beast, duel, terrain, phase } = game
   if (phase === "won") return "cheering"
   const isOverPit = terrain.pits.some(
     ({ left, right }) => player.x > left && player.x < right,
   )
   if (!player.grounded && isOverPit && player.vy > 6) return "panicking"
   if (player.y > GROUND_Y + 5) return "panicking"
+  if (duel?.state.mood === "eaten") return "panicking"
   switch (beast?.mood) {
     case "stalk":
     case "crouch":
@@ -62,11 +64,17 @@ const lasting = (game: Game, still: number): Kind => {
       if (beast.since > YELL_SCARES_AT) return "afraid"
   }
   if (player.last.shoot || player.dashLeft > 0) return "fierce"
-  return still > BORED_STEPS && !beast ? "bored" : "calm"
+  return still > BORED_STEPS && !beast && !duel ? "bored" : "calm"
 }
 
 /** Whatever is the most dangerous now, if it is near enough to be seen. */
-const watched = ({ player, beast, fires, goons }: Game) => {
+const watched = ({ player, beast, duel, fires, goons }: Game) => {
+  // Up at its head, or at what dangles in its mouth.
+  if (duel) {
+    const { isInside, head } = duel.state
+    const at = isInside ? { x: PAGE_WIDTH / 2, y: 250 } : head
+    return { x: at.x + DUEL_LEFT, y: at.y }
+  }
   const far = ({ x, y }: { x: number; y: number }) =>
     Math.hypot(x - player.x, y - player.y)
   const near = [...fires, ...goons]

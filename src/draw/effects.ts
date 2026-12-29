@@ -270,6 +270,9 @@ export const createEffects = () => {
       if (game.events.includes("reel")) shake = 9
       if (game.events.includes("slam")) shake = Math.max(shake, 9)
       if (game.events.includes("crash")) shake = 14
+      if (game.events.includes("smack")) shake = Math.max(shake, 7)
+      if (game.events.includes("chomp")) shake = 13
+      if (game.events.includes("bleugh")) shake = 16
       if (game.beast?.mood === "beam") shake = Math.max(shake, 6)
       if (game.events.includes("win")) shake = 16
     },

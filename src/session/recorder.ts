@@ -30,8 +30,12 @@ const KEYS: readonly (keyof Input)[] = [
 ]
 const SEND_EVERY = 20 * 60
 
-const whereOf = ({ beast }: Game) =>
-  beast ? `${beast.kind} ${beast.artist} ${beast.mood}` : "level"
+const whereOf = ({ beast, duel }: Game) =>
+  duel
+    ? `duel ${duel.name} ${duel.state.mood}`
+    : beast
+      ? `${beast.kind} ${beast.artist} ${beast.mood}`
+      : "level"
 
 /** Keeps how a game is played, so that it can be tuned by it. */
 export const createRecorder = (send: (recording: Recording) => void) => {

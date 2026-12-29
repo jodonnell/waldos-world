@@ -18,10 +18,22 @@ export const createCamera = () => {
   let seen: Seen | null = null
   let last = 0
 
-  return (player: number, beast: number | null, seconds: number): Seen => {
+  return (
+    player: number,
+    /** Where it is, if there is one. */
+    foe: number | "everywhere" | null,
+    seconds: number,
+  ): Seen => {
+    // One that is as large as the page is seen best from its middle, and from afar.
+    const isHuge = foe === "everywhere"
+    const beast = isHuge ? (LEVEL.arena.left + LEVEL.arena.right) / 2 : foe
     const apart = beast === null ? 0 : Math.abs(beast - player)
     const zoom =
-      beast === null ? NEAREST : clamp(PAGE_WIDTH / (apart + ROOM), 1, NEAREST)
+      beast === null
+        ? NEAREST
+        : isHuge
+          ? 1
+          : clamp(PAGE_WIDTH / (apart + ROOM), 1, NEAREST)
     const wide = PAGE_WIDTH / zoom
     const left =
       beast === null

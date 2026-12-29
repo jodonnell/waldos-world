@@ -1,6 +1,8 @@
 import animeHead from "@/assets/tigers/anime/head.webp"
 import realHead from "@/assets/tigers/real/head.webp"
+import weirdHead from "@/assets/tigers/weird/head.webp"
 import { ARTISTS, progressOf } from "@/src/sim/beast"
+import { DUELISTS, healthOf } from "@/src/sim/duels"
 import type { Game } from "@/src/sim/game"
 import { MAX_HP } from "@/src/sim/player"
 import { PAGE_WIDTH } from "@/src/sim/terrain"
@@ -32,7 +34,7 @@ const wrap = (context: CanvasRenderingContext2D, text: string): string[] => {
 }
 
 /** Whose tigers there are, on the way to the end of them. */
-const HEADS = { anime: animeHead, real: realHead } as const
+const HEADS = { anime: animeHead, real: realHead, weird: weirdHead } as const
 const WAY = { left: 330, right: 950, y: 330, size: 92 }
 /** It takes a moment to draw how far it was. */
 const WAY_STEPS = 45
@@ -52,15 +54,23 @@ export const createOverlay = () => {
   const context = canvas.getContext("2d")!
   let shown = ""
   const notices = createNotices()
-  const heads = { anime: pictureOf(HEADS.anime), real: pictureOf(HEADS.real) }
+  const heads = {
+    anime: pictureOf(HEADS.anime),
+    real: pictureOf(HEADS.real),
+    weird: pictureOf(HEADS.weird),
+  }
 
   /** How far it was to the end of the tiger, once it is over. */
   const drawWay = (game: Game, seed: number) => {
-    const { beast, phase, phaseSince, step } = game
-    if (phase !== "dead" || beast?.kind !== "tiger") return
+    const { beast, duel, phase, phaseSince, step } = game
+    if (phase !== "dead" || (!duel && beast?.kind !== "tiger")) return
+    const artist = duel ? DUELISTS[0] : beast!.artist
+    const got = duel
+      ? ARTISTS.indexOf(artist) + 1 - healthOf(duel)
+      : progressOf(beast!)
     const { left, right, y, size } = WAY
     const part = Math.min(1, (step - phaseSince) / WAY_STEPS)
-    const reached = (progressOf(beast) / ARTISTS.length) * part
+    const reached = (got / ARTISTS.length) * part
     const wide = right - left
     const paper: Point[] = [
       [left - 90, y - 96],
@@ -102,10 +112,10 @@ export const createOverlay = () => {
       seed,
       3,
     )
-    ARTISTS.forEach((artist, index) => {
+    ARTISTS.forEach((each, index) => {
       // Each stands where its own part begins.
       const x = left + (wide * index) / ARTISTS.length
-      if (artist === "waldo") {
+      if (each === "waldo") {
         const scribble = ring([x, y - 6], 20, 18, INK, 3, "#ffffff")
         const ears: Point[][] = [-1, 1].map((side) => [
           [x + side * 17, y - 16],
@@ -128,11 +138,11 @@ export const createOverlay = () => {
         paint(context, [...face, line(mouth, INK, 3)], seed, 3)
         return
       }
-      const image = heads[artist]
+      const image = heads[each]
       if (!image.complete || image.naturalWidth === 0) return
       const high = (size * image.naturalHeight) / image.naturalWidth
       // Those that weren't met yet are only a shadow.
-      const isMet = index <= ARTISTS.indexOf(beast.artist)
+      const isMet = index <= ARTISTS.indexOf(artist)
       context.save()
       context.filter = isMet ? "none" : "brightness(0) opacity(0.35)"
       context.drawImage(image, x - size / 2, y - high / 2 - 8, size, high)
@@ -161,7 +171,9 @@ export const createOverlay = () => {
     const said = words(game)
     const seed = boil(game.step)
     const { hp } = game.player
+    const isHuge = game.duel !== null
     const next = [
+      isHuge,
       said,
       hp,
       seed,
@@ -175,6 +187,28 @@ export const createOverlay = () => {
     canvas.width = width * pixels
     canvas.height = height * pixels
     context.scale(scale * pixels, scale * pixels)
+    // Nothing could be read on a tiger that is everywhere, so there is paper under it.
+    const scrap = (left: number, top: number, right: number, bottom: number) =>
+      paint(
+        context,
+        [
+          line(
+            [
+              [left, top + 4],
+              [right - 5, top],
+              [right, bottom - 5],
+              [left + 6, bottom],
+              [left, top + 4],
+            ],
+            INK,
+            3,
+            "#fffef8",
+          ),
+        ],
+        seed,
+        3,
+      )
+    if (isHuge) scrap(14, 14, 38 + MAX_HP * 46, 82)
     for (let index = 0; index < MAX_HP; index += 1) {
       const doodle = heart(index < game.player.hp)
       paint(context, place(doodle, [48 + index * 46, 48]), seed, 3)
@@ -184,9 +218,17 @@ export const createOverlay = () => {
     if (!said) return
     context.font = `${TEXT_SIZE}px "${FONT}"`
     context.lineJoin = "round"
+    const lines = wrap(context, game.talk.said?.text ?? "")
+    if (isHuge) {
+      const widths = lines.map((each) => context.measureText(each).width)
+      const half = Math.max(...widths) / 2 + 26
+      const middle = PAGE_WIDTH / 2
+      const bottom = 112 + (lines.length - 1) * LINE_HEIGHT
+      scrap(middle - half, 50, middle + half, bottom)
+    }
     // Broken up as the whole line will be, so that no word moves as it grows.
     let left = said.length
-    wrap(context, game.talk.said?.text ?? "").forEach((whole, index) => {
+    lines.forEach((whole, index) => {
       const part = whole.slice(0, Math.max(0, left))
       left -= whole.length + 1
       const x = (PAGE_WIDTH - context.measureText(whole).width) / 2

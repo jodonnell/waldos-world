@@ -1,7 +1,7 @@
 /* Which of the kids draws which part of the tiger: see docs/cast.md. */
 
-export type Style = "anime" | "real"
-export const STYLES: readonly Style[] = ["anime", "real"]
+export type Style = "anime" | "real" | "weird"
+export const STYLES: readonly Style[] = ["anime", "real", "weird"]
 
 export type Artists = Readonly<{
   head: Style
