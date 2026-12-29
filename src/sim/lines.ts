@@ -35,6 +35,9 @@ export const SCRIPT = {
   stripes: ["And its stripes come OFF. And they're KNIVES."],
   bald: ["Don't LOOK at it. It's naked."],
   tiger: ["PSYCH. It's a TIGER."],
+  // Drafts, which Jacob has read but not said yes to yet.
+  anime: ["DASH. Why does it have HAIR."],
+  real: ["Whoa. Juno. ...Juno, are you okay?"],
   dragon: [
     "No. No no no. It wasn't a tiger.",
     "It was a DRAGON. The whole time.",

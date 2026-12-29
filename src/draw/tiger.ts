@@ -1,14 +1,14 @@
-import {
-  Assets,
-  ColorMatrixFilter,
-  Container,
-  Graphics,
-  Sprite,
-  type Texture,
-} from "pixi.js"
+import { Assets, Container, Graphics, Sprite, type Texture } from "pixi.js"
 import art from "@/assets/tigers/parts.json"
-import { CHEAT_STEPS, THROWS_AT, type Beast } from "@/src/sim/beast"
-import { artistsOf, STYLES, type Artists, type Style } from "./artists"
+import {
+  ARTISTS,
+  CHEAT_STEPS,
+  REDRAWN_STEPS,
+  THROWS_AT,
+  type Artist,
+  type Beast,
+} from "@/src/sim/beast"
+import { allBy, STYLES, type Artists, type Style } from "./artists"
 
 const FILES = import.meta.glob<string>("@/assets/tigers/*/*.webp", {
   eager: true,
@@ -30,6 +30,14 @@ const POP_STEPS = 16
 const OVER = 30
 const RED = 0xff8f80
 const SKATE = "#d8392b"
+
+/** Who is seen to have drawn it: for a while, it is torn between two of them. */
+const drawnBy = ({ mood, artist, since }: Beast): Artist => {
+  if (mood !== "redrawn") return artist
+  const part = since / REDRAWN_STEPS
+  const isNew = part > 0.8 || Math.floor(part * part * 22) % 2 === 1
+  return isNew ? artist : ARTISTS[ARTISTS.indexOf(artist) - 1]
+}
 
 /** How it holds itself. Angles are for a tiger that looks to the left, as they are drawn. */
 const poseOf = ({ mood, plan, since, vy, hurt }: Beast, time: number) => {
@@ -88,6 +96,14 @@ const poseOf = ({ mood, plan, since, vy, hurt }: Beast, time: number) => {
         legs: [0.3, -0.3, 0.2, -0.2],
         head: Math.sin(time * 0.5) * 0.12,
         tail: 0.5,
+      }
+    case "redrawn":
+      return {
+        ...still,
+        turn: Math.sin(time * 1.9) * 0.07,
+        squash: 1 + Math.sin(time * 1.3) * 0.12,
+        head: Math.sin(time * 1.1) * 0.25,
+        legs: swing(0.3, 2),
       }
     case "reeling":
       return {
@@ -157,7 +173,6 @@ export const createTigerArt = async () => {
   /** All are drawn looking to the left, and whoever shows it wants it to the right. */
   const rig = new Container({ scale: { x: -1, y: 1 } })
   view.addChild(rig)
-  const hue = new ColorMatrixFilter({ resolution: "inherit" })
 
   const jointOf = (style: Style, joint: Joint): readonly number[] =>
     art[style].joints[joint]
@@ -179,7 +194,6 @@ export const createTigerArt = async () => {
   }
 
   const build = (artists: Artists) => {
-    for (const child of rig.removeChildren()) child.destroy({ children: true })
     const { body } = artists
     const { scale } = art[body]
     const [head, tail] = [
@@ -218,38 +232,31 @@ export const createTigerArt = async () => {
     const order = HAS_SHOULDERS.includes(body)
       ? [tail, ...far, trunk, ...near, head]
       : [tail, ...far, ...near, trunk, head]
-    rig.addChild(...order)
-    return { head, tail, legs, whole, body }
+    const all = new Container()
+    all.addChild(...order)
+    rig.addChild(all)
+    return { all, head, tail, legs, whole, body }
   }
 
-  let shown: {
-    form: number
-    since: number
-    rig: ReturnType<typeof build>
-  } | null = null
+  const rigs = new Map(STYLES.map((style) => [style, build(allBy(style))]))
+  let shown: { style: Style; since: number } | null = null
 
   return {
     view,
-    /** Shows it, if any of the kids has drawn it yet. */
+    /** Shows it, if it isn't Waldo's own. */
     show(beast: Beast | null, time: number): boolean {
-      // As Waldo begins anew, it is his scribble again.
-      const canShow = beast?.kind === "tiger" && beast.mood !== "drawn"
-      const artists = canShow ? artistsOf(beast.form) : null
-      view.visible = artists !== null
-      if (!beast || !artists) {
+      const artist = beast?.kind === "tiger" ? drawnBy(beast) : "waldo"
+      view.visible = artist !== "waldo"
+      if (!beast || artist === "waldo") {
         shown = null
         return false
       }
-      if (shown?.form !== beast.form) {
-        shown = { form: beast.form, since: time, rig: build(artists) }
-        // Once each has had all of it, they go for other colors as well.
-        const round = Math.floor((beast.form - 1) / STYLES.length)
-        hue.hue(Math.max(0, round - 1) * 70, false)
-        rig.filters = round > 1 ? [hue] : []
-      }
-      const { head, tail, legs, whole, body } = shown.rig
+      if (shown?.style !== artist) shown = { style: artist, since: time }
+      const made = rigs.get(artist)!
+      for (const each of rigs.values()) each.all.visible = each === made
+      const { head, tail, legs, whole, body } = made
       const pose = poseOf(beast, time)
-      const { mood, cheats, since, hurt } = beast
+      const { mood, isCheating, since, hurt } = beast
       const age = Math.max(0, time - shown.since)
       const pop = 1 + 0.35 * Math.max(0, 1 - age / POP_STEPS)
 
@@ -267,13 +274,14 @@ export const createTigerArt = async () => {
       const end = onBody(body, "tail")
       tail.position.set(end.x, end.y)
       tail.rotation = pose.tail
-      const drawn = mood === "cheated" && cheats === 1 ? since / CHEAT_STEPS : 1
+      const drawn = mood === "cheated" ? since / CHEAT_STEPS : 1
+      const hasSkates = isCheating && beast.artist === "anime"
       const roll = mood === "skate" || isOver ? time * 0.9 : 0
       legs.forEach(({ holder, skate, at, long }, index) => {
         holder.position.set(at.x, at.y)
         holder.rotation = pose.legs[index]
         skate.clear()
-        if (cheats > 0 && index < drawn * legs.length) {
+        if (hasSkates && index < drawn * legs.length) {
           skateOn(skate, 0, long, roll)
         }
       })

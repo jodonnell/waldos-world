@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest"
 import {
+  ARTISTS,
   createTiger,
   hitBeast,
   isDangerous,
+  progressOf,
   stepBeast,
+  type Artist,
   type Beast,
 } from "@/src/sim/beast"
 import type { Fire } from "@/src/sim/shots"
@@ -42,9 +45,39 @@ const hitUntil = (
 }
 const tiger = () =>
   until(createTiger(2000), ({ mood }) => mood === "prowl").beast
+/** Beats each before it, until this one has it. */
+const drawnBy = (artist: Artist) => {
+  let beast = tiger()
+  while (beast.artist !== artist) {
+    const { artist: before } = beast
+    beast = beaten(beast, (now) => now.artist !== before)
+    beast = until(beast, ({ mood }) => mood !== "redrawn").beast
+  }
+  return beast
+}
+/** Goes on, and hits it whenever that does something. */
+const beaten = (beast: Beast, done: (beast: Beast) => boolean) => {
+  let now = beast
+  let random = seedRandom(1)
+  for (let i = 0; !done(now); i += 1) {
+    if (i > 20_000) throw new Error(`still ${now.mood}`)
+    const next = stepBeast(now, PLAYER, ARENA, random)
+    random = next.random
+    now = i % 8 === 0 ? hitBeast(next.beast, "bullet") : next.beast
+  }
+  return now
+}
+/** Beats it up until Waldo has drawn something on it. */
+const cheated = (artist: Artist) =>
+  until(
+    beaten(drawnBy(artist), ({ mood }) => mood === "cheated"),
+    ({ mood }) => mood === "prowl",
+  ).beast
+
+const LAST = ARTISTS[ARTISTS.length - 1]
 const dragon = () =>
   until(
-    hitUntil(tiger(), "bullet", ({ kind }) => kind === "dragon"),
+    beaten(drawnBy(LAST), ({ kind }) => kind === "dragon"),
     ({ mood }) => mood === "hover",
   ).beast
 
@@ -76,26 +109,45 @@ describe("the tiger", () => {
     expect([...moods].sort()).toEqual(["charge", "pounce", "prowl", "rest"])
   })
 
-  /** Beats it up until Waldo has drawn so many things on it. */
-  const cheated = (times: number) => {
-    let beast = tiger()
-    for (let i = 0; i < times; i += 1) {
-      beast = until(beast, ({ mood }) => mood === "rest").beast
-      beast = hitUntil(beast, "bullet", ({ mood }) => mood === "reeling")
-      beast = until(beast, ({ mood }) => mood === "prowl").beast
+  it("is somebody else's once it is beaten, and all well again", () => {
+    for (const [index, artist] of ARTISTS.slice(0, -1).entries()) {
+      const next = beaten(drawnBy(artist), (now) => now.artist !== artist)
+      expect(next.artist).toBe(ARTISTS[index + 1])
+      expect(next.mood).toBe("redrawn")
+      expect(isDangerous(next)).toBe(false)
+      expect(hitBeast(next, "bullet")).toEqual(next)
+      expect(progressOf(next)).toBe(index + 1)
     }
-    return beast
-  }
+  })
 
-  it("reels from many hits, and then Waldo draws something on it", () => {
-    const start = until(tiger(), ({ since }) => since > 2).beast
-    const reeling = hitUntil(start, "bullet", ({ mood }) => mood === "reeling")
+  it("gets further as it is hit, up to the end", () => {
+    expect(progressOf(tiger())).toBe(0)
+    expect(progressOf(hitBeast(tiger(), "bullet"))).toBeGreaterThan(0)
+    expect(progressOf(dragon())).toBe(ARTISTS.length)
+  })
+
+  it("reels when half of it is gone, and then Waldo draws something on it", () => {
+    const start = drawnBy("anime")
+    const reeling = beaten(start, ({ mood }) => mood === "reeling")
+    expect(reeling.hp).toBeLessThanOrEqual(start.hp / 2)
     expect(isDangerous(reeling)).toBe(false)
     const drawn = until(reeling, ({ mood }) => mood === "cheated").beast
     expect(Math.sign(drawn.x - reeling.x)).toBe(-reeling.facing)
-    expect(drawn.cheats).toBe(1)
     expect(isDangerous(drawn)).toBe(false)
     expect(hitBeast(drawn, "bullet")).toEqual(drawn)
+  })
+
+  it("is cheated for once by each, and not while it is Waldo's own", () => {
+    const moods: string[] = []
+    let last: Beast = tiger()
+    beaten(tiger(), (now) => {
+      if (now.mood === "cheated" && last.mood !== "cheated") {
+        moods.push(now.artist)
+      }
+      last = now
+      return now.kind === "dragon"
+    })
+    expect(moods).toEqual(ARTISTS.slice(1))
   })
 
   it("shakes the ground both ways where it lands", () => {
@@ -107,7 +159,10 @@ describe("the tiger", () => {
   })
 
   it("on skates, goes from wall to wall, and then crashes", () => {
-    const skating = until(cheated(1), ({ mood }) => mood === "skate").beast
+    const skating = until(
+      cheated("anime"),
+      ({ mood }) => mood === "skate",
+    ).beast
     const { seen, beast } = until(skating, ({ mood }) => mood === "dizzy")
     const ways = seen.map(({ vx }) => Math.sign(vx)).filter((way) => way !== 0)
     const turns = ways.filter(
@@ -118,7 +173,10 @@ describe("the tiger", () => {
   })
 
   it("throws its stripes, and is hurt twice as much without them", () => {
-    const throwing = until(cheated(2), ({ mood }) => mood === "stripes").beast
+    const throwing = until(
+      cheated("real"),
+      ({ mood }) => mood === "stripes",
+    ).beast
     const { fires, beast } = until(throwing, ({ mood }) => mood === "bald")
     expect(fires.every(({ kind }) => kind === "stripe")).toBe(true)
     expect(fires.length).toBeGreaterThan(3)
@@ -132,10 +190,10 @@ describe("the tiger", () => {
     expect(until(hit, ({ hurt }) => hurt === 0).seen.length).toBeLessThan(20)
   })
 
-  it("turns into a dragon once it is beaten", () => {
-    const beaten = hitUntil(tiger(), "bullet", ({ kind }) => kind === "dragon")
-    expect(beaten.mood).toBe("drawn")
-    expect(isDangerous(beaten)).toBe(false)
+  it("turns into a dragon once the last of them is beaten", () => {
+    const end = beaten(drawnBy(LAST), ({ kind }) => kind === "dragon")
+    expect(end.mood).toBe("drawn")
+    expect(isDangerous(end)).toBe(false)
   })
 })
 

@@ -1,5 +1,5 @@
 import { boxAround, type Box } from "./box"
-import { ARTISTS, powerOf } from "./evolve"
+import { powerOf } from "./evolve"
 import { randomBelow } from "./random"
 import { spit, type Fire, type Weapon } from "./shots"
 import { GROUND_Y, PAGE_WIDTH } from "./terrain"
@@ -10,12 +10,9 @@ const SIZE = {
 }
 /** Steps for which it still feels a hit. */
 export const HURT_STEPS = 7
-/** After so many hits, the tiger reels. */
-const NERVE = 22
 const REEL_STEPS = 38
 /** For how long Waldo draws something new on it. */
 export const CHEAT_STEPS = 80
-const MOST_CHEATS = 2
 
 const SKATE_SPEED = 14
 /** Walls that it bounces off before it crashes into one. */
@@ -25,14 +22,22 @@ export const THROWS_AT = [14, 34, 54]
 const BALD_STEPS = 110
 const REEL_SPEED = 7
 
-export const TIGER_HP = 72
+/** Who draws the tiger. Once it is beaten, the next one takes it over. */
+export const ARTISTS = ["waldo", "anime", "real"] as const
+export type Artist = (typeof ARTISTS)[number]
+const TIGER_HP: Readonly<Record<Artist, number>> = {
+  waldo: 16,
+  anime: 80,
+  real: 56,
+}
+/** For how long it is torn between the one and the other. */
+export const REDRAWN_STEPS = 100
 export const DRAGON_HP = 50
 /** How much water puts the dragon out. */
 const HEAT = 16
 
 export const DRAWN_STEPS = 110
 const PROWL_STEPS = 48
-const AGAIN_STEPS = 26
 const REST_STEPS = 40
 const POUNCE_STEPS = 46
 const POUNCE_GRAVITY = 0.8
@@ -53,6 +58,7 @@ const MARGIN = 190
 
 type Mood =
   | "drawn"
+  | "redrawn"
   | "prowl"
   | "pounce"
   | "charge"
@@ -69,14 +75,17 @@ type Mood =
   | "doused"
   | "beaten"
 
+/** While it stands on its feet, so that it can be thrown off them. */
+const FIRM: readonly Mood[] = ["prowl", "charge", "skate", "stripes", "rest"]
+
 type Plan = "pounce" | "charge" | "skate" | "stripes"
 
-/** What it does with each number of cheats. The last is what is new. */
-const PLANS: readonly (readonly Plan[])[] = [
-  ["pounce", "charge"],
-  ["pounce", "skate"],
-  ["pounce", "skate", "stripes"],
-]
+/** What it can do with what Waldo has drawn on it, to help it. */
+const CHEATS: Readonly<Record<Artist, Plan | null>> = {
+  waldo: null,
+  anime: "skate",
+  real: "stripes",
+}
 
 export type Beast = Readonly<{
   kind: "tiger" | "dragon"
@@ -85,13 +94,13 @@ export type Beast = Readonly<{
   since: number
   /** What the tiger is getting ready for, so that it can be seen. */
   plan: Plan
-  /** How many things Waldo has drawn on it: first skates, then loose stripes. */
-  cheats: number
+  /** Who has drawn it as it is now. */
+  artist: Artist
+  /** Waldo has drawn something on it. */
+  isCheating: boolean
   /** It hasn't shown the last of them yet. */
   isEager: boolean
   bounces: number
-  /** It charges for the second time in a row. */
-  isAgain: boolean
   /** The middle. */
   x: number
   y: number
@@ -103,8 +112,6 @@ export type Beast = Readonly<{
   hp: number
   heat: number
   hurt: number
-  /** Hits that it still takes before it reels. */
-  nerve: number
   /** How often it has changed already, which makes it stronger. */
   form: number
 }>
@@ -121,20 +128,19 @@ export const createTiger = (x: number): Beast => {
     mood: "drawn",
     since: 0,
     plan: "pounce",
-    cheats: 0,
+    artist: "waldo",
+    isCheating: false,
     isEager: false,
     bounces: 0,
-    isAgain: false,
     x,
     y,
     vx: 0,
     vy: 0,
     from: { x, y },
     facing: -1,
-    hp: TIGER_HP,
+    hp: TIGER_HP.waldo,
     heat: 0,
     hurt: 0,
-    nerve: NERVE,
     form: 0,
   }
 }
@@ -158,6 +164,7 @@ export const biteBox = ({ kind, x, y }: Beast): Box =>
 export const isDangerous = ({ mood }: Beast): boolean =>
   ![
     "drawn",
+    "redrawn",
     "reeling",
     "cheated",
     "dizzy",
@@ -177,32 +184,45 @@ const turn = (beast: Beast, mood: Mood): Beast => ({
 })
 
 export const hitBeast = (beast: Beast, kind: Weapon): Beast => {
-  if (["drawn", "cheated", "beaten"].includes(beast.mood)) return beast
+  if (["drawn", "redrawn", "cheated", "beaten"].includes(beast.mood))
+    return beast
   if (beast.kind === "dragon" && beast.mood !== "doused") {
     if (kind === "bullet" || beast.mood === "rising") return beast
     const wet = { ...beast, heat: beast.heat - 1, hurt: HURT_STEPS }
     return wet.heat > 0 ? wet : turn(wet, "doused")
   }
   const hp = beast.hp - (beast.mood === "bald" ? 2 : 1)
-  const nerve = Math.max(0, beast.nerve - 1)
-  const hit = { ...beast, hp, nerve, hurt: HURT_STEPS }
+  const hit = { ...beast, hp, hurt: HURT_STEPS }
   if (hp > 0) {
     // In the air it can't, so it does when it has landed and is hit again.
     const reels =
       beast.kind === "tiger" &&
-      nerve === 0 &&
-      beast.cheats < MOST_CHEATS &&
-      beast.mood !== "pounce"
+      CHEATS[beast.artist] !== null &&
+      !beast.isCheating &&
+      hp <= TIGER_HP[beast.artist] / 2 &&
+      FIRM.includes(beast.mood)
     return reels
-      ? {
-          ...turn({ ...hit, nerve: NERVE }, "reeling"),
-          vx: -beast.facing * REEL_SPEED,
-        }
+      ? { ...turn(hit, "reeling"), vx: -beast.facing * REEL_SPEED }
       : hit
   }
-  if (beast.kind === "tiger") return createDragon(beast.x, beast.facing)
+  if (beast.kind === "tiger") {
+    const artist = ARTISTS[ARTISTS.indexOf(beast.artist) + 1]
+    if (!artist) return createDragon(beast.x, beast.facing)
+    return {
+      ...turn(hit, "redrawn"),
+      artist,
+      hp: TIGER_HP[artist],
+      isCheating: false,
+    }
+  }
   return turn(hit, "beaten")
 }
+
+/** How far the player got with it: 1 for each that is beaten, and the part of this one. */
+export const progressOf = ({ kind, artist, hp }: Beast): number =>
+  kind === "dragon"
+    ? ARTISTS.length
+    : ARTISTS.indexOf(artist) + 1 - hp / TIGER_HP[artist]
 
 const mix = (from: number, to: number, part: number) =>
   from + (to - from) * Math.min(1, part)
@@ -222,7 +242,7 @@ export const stepBeast = (
     hurt: Math.max(0, before.hurt - 1),
   }
   const { since } = beast
-  const power = powerOf(beast.form, beast.kind === "tiger" ? ARTISTS : 1)
+  const power = powerOf(beast.form)
   const same = (next: Beast, fires: Fire[] = []) => ({
     beast: next,
     fires,
@@ -247,11 +267,19 @@ export const stepBeast = (
       if (since < DRAWN_STEPS) return same(beast)
       return same(turn(beast, beast.kind === "tiger" ? "prowl" : "rising"))
 
+    case "redrawn": {
+      // It may have been in the air.
+      const y = Math.min(standingY("tiger"), beast.y + since * 0.8)
+      const next = { ...beast, y }
+      return same(since < REDRAWN_STEPS ? next : turn(next, "prowl"))
+    }
+
     case "prowl": {
       if (since === 1) {
-        const plans = PLANS[beast.cheats]
-        const drawn = randomBelow(random, plans.length)
-        const plan = plans[beast.isEager ? plans.length - 1 : drawn.value]
+        const cheat = beast.isCheating ? CHEATS[beast.artist] : null
+        const other = cheat ?? "charge"
+        const drawn = randomBelow(random, 2)
+        const plan = beast.isEager || drawn.value === 1 ? other : "pounce"
         return {
           beast: { ...beast, plan, isEager: false, facing: towards },
           fires: [],
@@ -263,7 +291,7 @@ export const stepBeast = (
       if (beast.plan === "stripes") return same(ready)
       if (beast.plan === "skate") {
         const vx = beast.facing * SKATE_SPEED
-        return same({ ...ready, vx, bounces: BOUNCES + (power > 1 ? 1 : 0) })
+        return same({ ...ready, vx, bounces: BOUNCES })
       }
       if (beast.plan === "charge") {
         return same({
@@ -297,12 +325,7 @@ export const stepBeast = (
       const to = beast.x + beast.vx
       const x = inside(to)
       if (x === to) return same({ ...beast, x })
-      if (power === 0 || beast.isAgain) {
-        return same({ ...turn({ ...beast, x }, "rest"), isAgain: false })
-      }
-      // It gets ready again, so that this can be seen, but not for as long.
-      const again = { ...turn({ ...beast, x }, "prowl"), isAgain: true }
-      return same({ ...again, since: PROWL_STEPS - AGAIN_STEPS })
+      return same(turn({ ...beast, x }, "rest"))
     }
 
     case "reeling": {
@@ -312,8 +335,8 @@ export const stepBeast = (
         vx: beast.vx * 0.88,
       }
       if (since < REEL_STEPS) return same(next)
-      const cheats = beast.cheats + 1
-      return same({ ...turn(next, "cheated"), cheats, isEager: true })
+      const cheated = turn(next, "cheated")
+      return same({ ...cheated, isCheating: true, isEager: true })
     }
 
     case "cheated":

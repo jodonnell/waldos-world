@@ -55,9 +55,10 @@ export const pencil = (game: Game, time: number): Place | null => {
     x: x + Math.sin(time * 0.55) * width,
     y: y + Math.sin(time * 0.37) * height,
   })
-  if (beast?.mood === "drawn") return scribble(beast.x, beast.y, 80, 45)
+  if (beast?.mood === "drawn" || beast?.mood === "redrawn")
+    return scribble(beast.x, beast.y, 80, 45)
   if (beast?.mood === "cheated") {
-    return beast.cheats === 1
+    return beast.artist === "anime"
       ? scribble(beast.x, beast.y + 40, 60, 6)
       : scribble(beast.x - 10, beast.y - 14, 45, 16)
   }

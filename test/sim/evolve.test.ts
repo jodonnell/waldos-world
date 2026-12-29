@@ -1,17 +1,6 @@
 import { describe, expect, it } from "vitest"
-import {
-  createDragon,
-  createTiger,
-  stepBeast,
-  type Beast,
-} from "@/src/sim/beast"
-import {
-  ARTISTS,
-  formOf,
-  grown,
-  MOST_POWER,
-  NOTHING_SEEN,
-} from "@/src/sim/evolve"
+import { createDragon, stepBeast } from "@/src/sim/beast"
+import { formOf, grown, MOST_POWER, NOTHING_SEEN } from "@/src/sim/evolve"
 import { createGame, stepGame, type Game } from "@/src/sim/game"
 import { createGoon, goonBox, stepGoon } from "@/src/sim/goon"
 import { NO_INPUT } from "@/src/sim/input"
@@ -95,30 +84,6 @@ describe("the longer a kind is seen", () => {
   })
 })
 
-describe("the tiger", () => {
-  it("goes through all who draw it in a single fight", () => {
-    let game = createGame(1)
-    while (game.beast?.kind !== "dragon" && game.step < 30_000) {
-      game = stepGame(game, botInput(game))
-    }
-    expect(formOf(game.seen, "tiger")).toBeGreaterThanOrEqual(ARTISTS)
-  })
-
-  it("is no stronger until each of them has had it", () => {
-    const plansOf = (form: number) => {
-      let beast: Beast = { ...createTiger(LEVEL.arena.right - 300), form }
-      const moods: string[] = []
-      for (let i = 0; i < 2000; i += 1) {
-        beast = stepBeast(beast, near, LEVEL.arena, 1).beast
-        moods.push(`${beast.mood} ${beast.x}`)
-      }
-      return moods
-    }
-    expect(plansOf(ARTISTS - 1)).toEqual(plansOf(0))
-    expect(plansOf(ARTISTS)).not.toEqual(plansOf(0))
-  })
-})
-
 describe("what they learn", () => {
   it("all of them get larger, but not without end", () => {
     const wide = (form: number) =>
@@ -154,24 +119,6 @@ describe("what they learn", () => {
   it("is no more after some time, so that it can still be won", () => {
     const { fires } = all("thrower", MOST_POWER)
     expect(all("thrower", MOST_POWER * 100).fires).toEqual(fires)
-  })
-
-  it("the tiger charges twice in a row", () => {
-    const { arena } = LEVEL
-    const charges = (form: number) => {
-      const start = createTiger(arena.left + 400)
-      let beast: Beast = { ...start, form }
-      beast = { ...beast, mood: "prowl", plan: "charge", since: 1 }
-      let count = 0
-      while (beast.mood !== "rest") {
-        const { mood } = beast
-        beast = stepBeast(beast, { x: arena.left, y: 0 }, arena, 1).beast
-        if (beast.mood === "charge" && mood !== "charge") count += 1
-      }
-      return count
-    }
-    expect(charges(0)).toBe(1)
-    expect(charges(MOST_POWER * ARTISTS)).toBe(2)
   })
 
   it("the dragon spits more at a time", () => {

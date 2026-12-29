@@ -385,7 +385,9 @@ const watch = (game: Game): Game => {
       .filter(({ x }) => Math.abs(x - player.x) < IN_SIGHT)
       .map(({ kind }) => kind),
   )
-  if (beast && beast.mood !== "drawn") kinds.add(beast.kind)
+  // Whoever else draws the tiger is done with it at once.
+  const isWaldos = beast?.kind === "dragon" || beast?.artist === "waldo"
+  if (beast && isWaldos && beast.mood !== "drawn") kinds.add(beast.kind)
   const seen = { ...game.seen }
   for (const kind of kinds) seen[kind] += 1
   const goons = game.goons.map((goon) => {
@@ -466,8 +468,14 @@ const tell = (before: Game, game: Game): Game => {
       if (beast.mood === "reeling") {
         next = hold(event(next, "reel"), FREEZE.reel)
       }
+      if (beast.mood === "redrawn" && beast.artist !== "waldo") {
+        next = change({ ...exclaim(next, beast.artist), fires: [] })
+        next = hold(event(next, "evolve"), FREEZE.turn)
+      }
       if (beast.mood === "cheated") {
-        next = change(exclaim(next, beast.cheats === 1 ? "skates" : "stripes"))
+        next = change(
+          exclaim(next, beast.artist === "anime" ? "skates" : "stripes"),
+        )
       }
       if (beast.mood === "dizzy") {
         next = hold(event(once(next, "crash"), "crash"), FREEZE.reel)

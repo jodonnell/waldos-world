@@ -1,10 +1,8 @@
 import {
-  CHEAT_STEPS,
   DRAGON_HP,
   DRAWN_STEPS,
   HURT_STEPS,
-  THROWS_AT,
-  TIGER_HP,
+  progressOf,
   type Beast,
 } from "@/src/sim/beast"
 import type { Goon } from "@/src/sim/goon"
@@ -1933,10 +1931,8 @@ export const beastDoodle = (
   const isDown = mood === "doused" || mood === "beaten"
   const part = isDrawn ? since / DRAWN_STEPS : 1
 
-  const isBald = mood === "bald"
-  const crouch = (mood === "prowl" && plan === "pounce") || isBald ? 10 : 0
-  const headDown =
-    mood === "prowl" && (plan === "charge" || plan === "skate") ? 24 : 0
+  const crouch = mood === "prowl" && plan === "pounce" ? 10 : 0
+  const headDown = mood === "prowl" && plan === "charge" ? 24 : 0
   const isFlying = ["hover", "swoop", "rising"].includes(mood)
   const phase = time * 0.42
   const wag = Math.sin(time * (crouch ? 0.6 : 0.12)) * 10
@@ -1945,9 +1941,6 @@ export const beastDoodle = (
     if (mood === "charge") {
       const at = phase + index * 1.7
       return [x + Math.sin(at) * 22, 45 - Math.max(0, Math.cos(at)) * 14]
-    }
-    if (mood === "skate") {
-      return [x + (index < 2 ? -16 : 18) + Math.sin(phase + index) * 3, 41]
     }
     if (mood === "pounce") return [x + (x > 0 ? 30 : -30), 28]
     if (isFlying) return [x - 11 + Math.sin(phase / 3 + index) * 5, 38]
@@ -2013,7 +2006,7 @@ export const beastDoodle = (
       ? "gone"
       : beast.hurt > 0 || mood === "reeling" || mood === "dizzy"
         ? "ouch"
-        : mood === "doused" || isBald
+        : mood === "doused"
           ? "sorry"
           : "angry"
   const skin = isHit ? FLASH : "#ffffff"
@@ -2068,86 +2061,44 @@ export const beastDoodle = (
     ]),
   )
   // Some of them miss the tiger a little.
-  const lost =
-    mood === "stripes" ? 2 * THROWS_AT.filter((at) => at <= since).length : 0
-  const left = isBald ? 0 : 6 - lost
-  const stripes = [-46, -32, -19, -5, 9, 21]
-    .slice(0, left)
-    .flatMap((x, index) => {
-      const stripe = scrawl(
-        [
-          [x, -36 + (index % 3) * 3 + crouch],
-          [x + 6, -20 + crouch],
-          [x + (index % 2 ? -3 : 3), -5 + (index % 2) * 7 + crouch],
-        ],
-        INK,
-        3.4,
-      )
-      const low = 8 + (index % 3) * 4 + crouch
-      return [
-        stripe,
-        ...later(0.32, [{ ...stripe, color: DARK, width: 8, isBrushed: true }]),
-        ...later(0.62, [
-          brush(
-            [
-              [x + 2, 17 + crouch],
-              [x + 5, low],
-              [x + 1, low - 7],
-            ],
-            DARK,
-            5.5,
-          ),
-        ]),
-      ]
-    })
+  const stripes = [-46, -32, -19, -5, 9, 21].flatMap((x, index) => {
+    const stripe = scrawl(
+      [
+        [x, -36 + (index % 3) * 3 + crouch],
+        [x + 6, -20 + crouch],
+        [x + (index % 2 ? -3 : 3), -5 + (index % 2) * 7 + crouch],
+      ],
+      INK,
+      3.4,
+    )
+    const low = 8 + (index % 3) * 4 + crouch
+    return [
+      stripe,
+      ...later(0.32, [{ ...stripe, color: DARK, width: 8, isBrushed: true }]),
+      ...later(0.62, [
+        brush(
+          [
+            [x + 2, 17 + crouch],
+            [x + 5, low],
+            [x + 1, low - 7],
+          ],
+          DARK,
+          5.5,
+        ),
+      ]),
+    ]
+  })
   // The more it has been hit, the more holes there are in it.
-  const most = isDragon ? DRAGON_HP : TIGER_HP
-  const shown = Math.floor((1 - beast.hp / most) * HOLES.length)
+  const lost = isDragon ? 1 - beast.hp / DRAGON_HP : progressOf(beast)
+  const shown = Math.floor(lost * HOLES.length)
   const holes = HOLES.slice(0, Math.max(0, shown)).map(([x, y], index) =>
     lumpy([x, y + crouch], 4.5, 4, index, INK, INK),
   )
-  const bristles =
-    (mood === "prowl" && plan === "stripes") ||
-    mood === "stripes" ||
-    (mood === "cheated" && beast.cheats === 2)
-  const shiver = bristles ? Math.sin(time * 2.1) * 2.5 : 0
-  const hasSkates = !isDragon && beast.cheats > 0
-  const skates = !hasSkates
-    ? []
-    : [-44, -27, 22, 38].flatMap((x, index) => {
-        const [footX, footY] = foot(x, index)
-        const roll = time * (mood === "skate" || mood === "dizzy" ? 0.9 : 0)
-        return [
-          scrawl(
-            [
-              [footX - 8, footY - 5],
-              [footX + 10, footY - 5],
-            ],
-            RED,
-            3.4,
-          ),
-          ...[-5, 7].flatMap((at) => [
-            lumpy([footX + at, footY], 5, 5, roll + at, RED),
-            scrawl(
-              [
-                [footX + at, footY],
-                [footX + at + Math.cos(roll) * 4, footY + Math.sin(roll) * 4],
-              ],
-              RED,
-              1.8,
-            ),
-          ]),
-        ]
-      })
-  const isNew = mood === "cheated" && beast.cheats === 1
-  const worn = isNew ? drawnSoFar(skates, since / CHEAT_STEPS) : skates
-  // Without its stripes, it turns out to wear something.
-  const pants = isBald ? underpants(crouch) : []
   /** It is thrown back from where it looks, and stretched a little. */
   const jolt = (strokes: Stroke[], scale = 1): Stroke[] =>
     place(
       mood === "reeling" ? [...strokes, ...dizzy(time)] : strokes,
-      [-beast.hurt * 1.6 + shiver, 0],
+      [-beast.hurt * 1.6, 0],
       {
         scale: scale * (1 + beast.hurt * 0.008),
         turn:
@@ -2194,9 +2145,7 @@ export const beastDoodle = (
         }),
       ),
       ...stripes,
-      ...pants,
       ...holes,
-      ...worn,
       ...head,
     ],
     tigerPart,
