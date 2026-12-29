@@ -5,7 +5,9 @@
     "src/voice/record.ts",
     "scripts/tigers/make.mjs",
     "scripts/drawings/make.mjs",
-    "scripts/duels/make.mjs"
+    "scripts/duels/make.mjs",
+    "scripts/moon/make.mjs",
+    "scripts/moon/page.mjs"
   ],
   "ignoreBinaries": ["tailscale"]
 }
