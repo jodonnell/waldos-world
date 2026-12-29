@@ -377,6 +377,8 @@ const shoot = (game: Game, input: Input): Game => {
 const moveShots = (game: Game): Game => {
   let next = game
   let { beast, duel } = game
+  // They only change when one is hit.
+  let targets = duel && game.shots.length > 0 ? targetsOf(duel) : []
   let goons = [...game.goons]
   let fires = [...game.fires]
   const shots: Shot[] = []
@@ -446,10 +448,10 @@ const moveShots = (game: Game): Game => {
       beast = hit
       continue
     }
-    const target =
-      duel && targetsOf(duel).find((each) => overlap(each.box, box))
+    const target = targets.find((each) => overlap(each.box, box))
     if (duel && target) {
       duel = hitDuel(duel, target.id, shot)
+      targets = targetsOf(duel)
       next = event(next, "hit")
       end("hit", shot, { who: "tiger" })
       continue

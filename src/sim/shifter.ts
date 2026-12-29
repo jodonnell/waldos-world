@@ -434,11 +434,11 @@ export const stampY = (stamp: Stamp, i: number) => {
   return mix(-120, STAMP.up, snap((stamp.at - i * 2) / 20))
 }
 
-const span = (from: number, to: number, by: number) =>
-  Array.from(
-    { length: Math.max(1, Math.floor((to - from) / by) + 1) },
-    (_, i) => from + i * by,
-  )
+/** All around the ring, with how far each is from the middle of both holes. */
+const RING_PIECES = Array.from({ length: 48 }, (_, i) => {
+  const a = i * (Math.PI / 24)
+  return { a, first: away(a, 0), second: away(a, Math.PI) }
+})
 /** The holes are open until Waldo has colored them in. */
 export const crayonDone = 62
 /** It doesn't stop bullets before it is drawn as big as it is. */
@@ -513,12 +513,12 @@ const blocks = (s: Shifter): Block[] => {
     })
     const solid: Box[] = [],
       plugs: Box[][] = [[], []]
-    for (const a of span(0, Math.PI * 2 - 0.05, Math.PI / 24)) {
+    for (const { a, first, second } of RING_PIECES) {
       const at = ringPoint(ring, a + turn),
         box = boxAround(at.x, at.y, 27, 27)
-      if (away(a, 0) < (ring.plugs ? RING.plugOpen : RING.open) + 0.06) {
+      if (first < (ring.plugs ? RING.plugOpen : RING.open) + 0.06) {
         if (ring.plugs && ring.plugs[0] > 0) plugs[0].push(box)
-      } else if (ring.plugs && away(a, Math.PI) < RING.plugOpen + 0.06) {
+      } else if (ring.plugs && second < RING.plugOpen + 0.06) {
         if (ring.plugs[1] > 0) plugs[1].push(box)
       } else solid.push(box)
     }
