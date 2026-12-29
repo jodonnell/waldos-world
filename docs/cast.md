@@ -30,9 +30,9 @@ How each plays is in `src/sound/band/kids.ts`.
 
 ## The artists
 
-They don't agree on what anything looks like, and each is sure that theirs is best. Waldo starts a bad guy as a scribble.
-Then each of them has it for a while, and after that they fight over it, one drawing the head and another the legs. So far
-that is only so for the tiger: see `src/draw/artists.ts`. Its pictures come from `scripts/tigers/`.
+They don't agree on what anything looks like, and each is sure that theirs is best. Waldo starts the tiger as a scribble,
+and each time it is beaten, the next of them grabs it, and it fights in another way. So far that is Dash and then Juno. Its
+pictures come from `scripts/tigers/`.
 
 | Who        | Draws          | Is                                                                     | Style                                                     |
 | ---------- | -------------- | ---------------------------------------------------------------------- | --------------------------------------------------------- |
