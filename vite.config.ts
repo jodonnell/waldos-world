@@ -41,5 +41,7 @@ export default defineConfig({
     include: ["test/**/*.test.ts"],
     environment: "node",
     globals: true,
+    // Some play the whole game, which takes longer on the computers of GitHub.
+    testTimeout: 20_000,
   },
 })
