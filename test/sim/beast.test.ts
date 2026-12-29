@@ -76,6 +76,21 @@ describe("the tiger", () => {
     expect([...moods].sort()).toEqual(["charge", "pounce", "prowl", "rest"])
   })
 
+  it("reels from many hits, harmless and pushed back, and then goes on", () => {
+    const start = until(tiger(), ({ since }) => since > 2).beast
+    const reeling = hitUntil(start, "bullet", ({ mood }) => mood === "reeling")
+    expect(reeling.kind).toBe("tiger")
+    expect(isDangerous(reeling)).toBe(false)
+    const after = until(reeling, ({ mood }) => mood === "prowl").beast
+    expect(Math.sign(after.x - reeling.x)).toBe(-reeling.facing)
+  })
+
+  it("shows for a moment that it was hit", () => {
+    const hit = hitBeast(tiger(), "bullet")
+    expect(hit.hurt).toBeGreaterThan(0)
+    expect(until(hit, ({ hurt }) => hurt === 0).seen.length).toBeLessThan(20)
+  })
+
   it("turns into a dragon once it is beaten", () => {
     const beaten = hitUntil(tiger(), "bullet", ({ kind }) => kind === "dragon")
     expect(beaten.mood).toBe("drawn")

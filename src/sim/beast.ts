@@ -7,8 +7,15 @@ const SIZE = {
   tiger: { width: 170, height: 90 },
   dragon: { width: 230, height: 120 },
 }
-const TIGER_HP = 45
-const DRAGON_HP = 50
+/** Steps for which it still feels a hit. */
+export const HURT_STEPS = 7
+/** After so many hits, the tiger reels. */
+const NERVE = 14
+const REEL_STEPS = 38
+const REEL_SPEED = 7
+
+export const TIGER_HP = 45
+export const DRAGON_HP = 50
 /** How much water puts the dragon out. */
 const HEAT = 16
 
@@ -36,6 +43,7 @@ type Mood =
   | "pounce"
   | "charge"
   | "rest"
+  | "reeling"
   | "rising"
   | "hover"
   | "swoop"
@@ -59,6 +67,9 @@ export type Beast = Readonly<{
   facing: 1 | -1
   hp: number
   heat: number
+  hurt: number
+  /** Hits that it still takes before it reels. */
+  nerve: number
 }>
 
 type Place = Readonly<{ x: number; y: number }>
@@ -81,6 +92,8 @@ export const createTiger = (x: number): Beast => {
     facing: -1,
     hp: TIGER_HP,
     heat: 0,
+    hurt: 0,
+    nerve: NERVE,
   }
 }
 
@@ -101,7 +114,7 @@ export const biteBox = ({ kind, x, y }: Beast): Box =>
   boxAround(x, y, SIZE[kind].width * 0.75, SIZE[kind].height * 0.8)
 
 export const isDangerous = ({ mood }: Beast): boolean =>
-  !["drawn", "doused", "rising", "beaten"].includes(mood)
+  !["drawn", "reeling", "doused", "rising", "beaten"].includes(mood)
 
 const turn = (beast: Beast, mood: Mood): Beast => ({
   ...beast,
@@ -116,13 +129,25 @@ export const hitBeast = (beast: Beast, kind: Weapon): Beast => {
   if (beast.mood === "drawn" || beast.mood === "beaten") return beast
   if (beast.kind === "dragon" && beast.mood !== "doused") {
     if (kind === "bullet" || beast.mood === "rising") return beast
-    const heat = beast.heat - 1
-    return heat > 0 ? { ...beast, heat } : turn({ ...beast, heat }, "doused")
+    const wet = { ...beast, heat: beast.heat - 1, hurt: HURT_STEPS }
+    return wet.heat > 0 ? wet : turn(wet, "doused")
   }
   const hp = beast.hp - 1
-  if (hp > 0) return { ...beast, hp }
+  const nerve = Math.max(0, beast.nerve - 1)
+  const hit = { ...beast, hp, nerve, hurt: HURT_STEPS }
+  if (hp > 0) {
+    // In the air it can't, so it does when it has landed and is hit again.
+    const reels =
+      beast.kind === "tiger" && nerve === 0 && beast.mood !== "pounce"
+    return reels
+      ? {
+          ...turn({ ...hit, nerve: NERVE }, "reeling"),
+          vx: -beast.facing * REEL_SPEED,
+        }
+      : hit
+  }
   if (beast.kind === "tiger") return createDragon(beast.x, beast.facing)
-  return turn({ ...beast, hp }, "beaten")
+  return turn(hit, "beaten")
 }
 
 const mix = (from: number, to: number, part: number) =>
@@ -137,7 +162,11 @@ export const stepBeast = (
   arena: Arena,
   random: number,
 ): { beast: Beast; fires: Fire[]; random: number } => {
-  const beast: Beast = { ...before, since: before.since + 1 }
+  const beast: Beast = {
+    ...before,
+    since: before.since + 1,
+    hurt: Math.max(0, before.hurt - 1),
+  }
   const { since } = beast
   const same = (next: Beast, fires: Fire[] = []) => ({
     beast: next,
@@ -187,6 +216,15 @@ export const stepBeast = (
       const to = beast.x + beast.vx
       const x = inside(to)
       return same(x === to ? { ...beast, x } : turn({ ...beast, x }, "rest"))
+    }
+
+    case "reeling": {
+      const next = {
+        ...beast,
+        x: inside(beast.x + beast.vx),
+        vx: beast.vx * 0.88,
+      }
+      return same(since < REEL_STEPS ? next : turn(next, "prowl"))
     }
 
     case "rest":

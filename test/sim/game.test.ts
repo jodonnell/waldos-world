@@ -4,6 +4,7 @@ import { NO_INPUT, type Input } from "@/src/sim/input"
 import { LEVEL } from "@/src/sim/level"
 import { REMARKS, SCRIPT } from "@/src/sim/lines"
 import { HALF_WIDTH, MAX_HP } from "@/src/sim/player"
+import { GROUND_Y, PAGE_WIDTH } from "@/src/sim/terrain"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
 import { botInput } from "./bot"
 
@@ -76,6 +77,60 @@ describe("shooting", () => {
       start,
       () => ({ ...NO_INPUT, shoot: true }),
       ({ goons }) => goons.length < count,
+      MINUTE,
+    )
+  })
+})
+
+describe("hitting something", () => {
+  const shooting = () => ({ ...NO_INPUT, shoot: true })
+  const near = () => place(createGame(1), LEVEL.goons[0].min - 100)
+
+  it("knocks a bad guy back, and tells where he was hit", () => {
+    let before = near()
+    let game = before
+    while (!game.impacts.some(({ kind }) => kind === "hit")) {
+      before = game
+      game = stepGame(game, shooting())
+    }
+    const hurt = game.goons.findIndex((goon) => goon.hurt > 0)
+    expect(game.goons[hurt].x).toBeGreaterThan(before.goons[hurt].x)
+    expect(game.impacts[0].y).toBeLessThan(GROUND_Y)
+  })
+
+  it("holds everything still for a moment when one goes down", () => {
+    const down = until(
+      near(),
+      shooting,
+      ({ impacts }) => impacts.some(({ kind }) => kind === "down"),
+      MINUTE,
+    )
+    const next = stepGame(down, { ...NO_INPUT, right: true })
+    expect(next.player.x).toBe(down.player.x)
+    expect(next.shots).toEqual(down.shots)
+    const later = until(
+      next,
+      () => ({ ...NO_INPUT, right: true }),
+      (game) => game.player.x > down.player.x,
+      MINUTE,
+    )
+    expect(later.step - down.step).toBeLessThan(STEPS_PER_SECOND / 4)
+  })
+
+  it("doesn't reach a bad guy who is still far out of sight", () => {
+    const start = place(createGame(1), LEVEL.goons[0].x - PAGE_WIDTH)
+    let game = start
+    for (let i = 0; i < 3 * STEPS_PER_SECOND; i += 1) {
+      game = stepGame(game, shooting())
+    }
+    expect(game.goons).toEqual(start.goons)
+  })
+
+  it("tells where a shot ends in the ground", () => {
+    until(
+      createGame(1),
+      () => ({ ...NO_INPUT, shoot: true, lock: true, down: true, right: true }),
+      ({ impacts }) => impacts.some(({ kind }) => kind === "ground"),
       MINUTE,
     )
   })

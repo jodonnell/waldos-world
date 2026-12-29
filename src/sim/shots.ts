@@ -5,8 +5,8 @@ export type Weapon = "bullet" | "water"
 
 const SPEED: Record<Weapon, number> = { bullet: 20, water: 17 }
 const DROP: Record<Weapon, number> = { bullet: 0, water: 0.1 }
-const LIFE = 60
-const SHOT_SIZE = 16
+const LIFE = 85
+const SHOT_SIZE = 20
 
 export type Shot = Readonly<{
   kind: Weapon

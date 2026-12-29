@@ -9,19 +9,51 @@ type Tone = Readonly<{
   volume: number
 }>
 
-const TONES: Readonly<Record<GameEvent, Tone>> = {
-  jump: { type: "triangle", from: 260, to: 560, seconds: 0.13, volume: 0.16 },
-  dash: { type: "noise", from: 900, to: 2600, seconds: 0.16, volume: 0.2 },
-  shoot: { type: "square", from: 720, to: 260, seconds: 0.06, volume: 0.05 },
-  hit: { type: "square", from: 190, to: 120, seconds: 0.05, volume: 0.08 },
-  burnUp: { type: "noise", from: 3000, to: 900, seconds: 0.07, volume: 0.07 },
-  hurt: { type: "sawtooth", from: 420, to: 110, seconds: 0.28, volume: 0.18 },
-  die: { type: "triangle", from: 500, to: 60, seconds: 0.8, volume: 0.25 },
-  goonDown: { type: "square", from: 500, to: 80, seconds: 0.2, volume: 0.1 },
-  spit: { type: "noise", from: 300, to: 1200, seconds: 0.3, volume: 0.22 },
-  sizzle: { type: "noise", from: 5000, to: 2500, seconds: 0.25, volume: 0.12 },
-  scribble: { type: "noise", from: 2200, to: 3400, seconds: 0.4, volume: 0.2 },
-  win: { type: "triangle", from: 330, to: 990, seconds: 0.7, volume: 0.22 },
+const tone = (
+  type: Tone["type"],
+  from: number,
+  to: number,
+  seconds: number,
+  volume: number,
+): Tone => ({ type, from, to, seconds, volume })
+
+/** What is heard at once for each. A low one under it is what gives it weight. */
+const TONES: Readonly<Record<GameEvent, readonly Tone[]>> = {
+  jump: [tone("triangle", 260, 560, 0.13, 0.16)],
+  dash: [tone("noise", 900, 2600, 0.16, 0.2)],
+  shoot: [
+    tone("noise", 2600, 500, 0.06, 0.24),
+    tone("triangle", 210, 70, 0.08, 0.2),
+  ],
+  hit: [
+    tone("noise", 1300, 260, 0.07, 0.42),
+    tone("triangle", 190, 55, 0.11, 0.42),
+    tone("square", 420, 160, 0.03, 0.07),
+  ],
+  burnUp: [tone("noise", 4200, 1500, 0.13, 0.12)],
+  hurt: [
+    tone("sawtooth", 420, 110, 0.28, 0.18),
+    tone("triangle", 130, 40, 0.3, 0.45),
+  ],
+  die: [tone("triangle", 500, 60, 0.8, 0.25)],
+  goonDown: [
+    tone("noise", 1800, 120, 0.22, 0.5),
+    tone("triangle", 230, 38, 0.3, 0.55),
+    tone("square", 620, 90, 0.26, 0.09),
+  ],
+  reel: [
+    tone("sawtooth", 720, 210, 0.42, 0.14),
+    tone("triangle", 160, 36, 0.35, 0.55),
+    tone("noise", 1500, 200, 0.2, 0.4),
+  ],
+  spit: [tone("noise", 300, 1200, 0.3, 0.22)],
+  sizzle: [tone("noise", 5000, 2500, 0.25, 0.16)],
+  scribble: [tone("noise", 2200, 3400, 0.4, 0.2)],
+  win: [
+    tone("triangle", 330, 990, 0.7, 0.22),
+    tone("triangle", 140, 34, 0.6, 0.55),
+    tone("noise", 1600, 90, 0.5, 0.45),
+  ],
 }
 
 /** Waldo makes a sound for one letter in so many. */
@@ -32,7 +64,9 @@ export const createSound = () => {
   const context = new AudioContext()
   const out = context.createGain()
   out.gain.value = 0.7
-  out.connect(context.destination)
+  // All at once would be too loud: this holds it down.
+  const limit = context.createDynamicsCompressor()
+  out.connect(limit).connect(context.destination)
   const noise = context.createBuffer(1, context.sampleRate, context.sampleRate)
   const samples = noise.getChannelData(0)
   for (let i = 0; i < samples.length; i += 1) samples[i] = Math.random() * 2 - 1
@@ -42,15 +76,19 @@ export const createSound = () => {
   window.addEventListener("keydown", wake)
   window.addEventListener("pointerdown", wake)
 
-  const play = ({ type, from, to, seconds, volume }: Tone) => {
+  const play = (
+    { type, from, to, seconds, volume }: Tone,
+    /** Heard again and again, it is a little higher or lower each time. */
+    pitched = 1,
+  ) => {
     const now = context.currentTime
     const gain = context.createGain()
     gain.gain.setValueAtTime(volume, now)
     gain.gain.exponentialRampToValueAtTime(0.001, now + seconds)
     gain.connect(out)
     const slide = (pitch: AudioParam) => {
-      pitch.setValueAtTime(from, now)
-      pitch.exponentialRampToValueAtTime(to, now + seconds)
+      pitch.setValueAtTime(from * pitched, now)
+      pitch.exponentialRampToValueAtTime(to * pitched, now + seconds)
     }
     if (type === "noise") {
       const source = context.createBufferSource()
@@ -85,7 +123,10 @@ export const createSound = () => {
 
   return (game: Game) => {
     if (context.state !== "running") return
-    for (const event of new Set(game.events)) play(TONES[event])
+    for (const event of new Set(game.events)) {
+      const pitched = 0.92 + Math.random() * 0.16
+      for (const each of TONES[event]) play(each, pitched)
+    }
     const { said } = game.talk
     if (!said) return
     const count = lettersSaid(said, game.step)

@@ -9,7 +9,7 @@ import {
   type Beast,
 } from "./beast"
 import { overlap } from "./box"
-import { createGoon, goonBox, stepGoon, type Goon } from "./goon"
+import { createGoon, goonBox, hitGoon, stepGoon, type Goon } from "./goon"
 import type { Input } from "./input"
 import { LEVEL } from "./level"
 import { REMARKS, SCRIPT } from "./lines"
@@ -28,16 +28,22 @@ import {
   type Weapon,
 } from "./shots"
 import { interrupt, queue, SILENCE, stepTalk, type Talk } from "./talk"
-import type { Terrain } from "./terrain"
+import { GROUND_Y, type Terrain } from "./terrain"
 import { createTrick, stepTrick, type Trick } from "./trick"
 
-const SHOOT_EVERY = 8
+export const SHOOT_EVERY = 8
 const DEAD_STEPS = 100
 const IDLE_STEPS = 8 * STEPS_PER_SECOND
 /** From when Waldo says that something changes until it does. */
 export const TELL_STEPS = 80
 /** From meeting the dragon until Waldo changes the gun. */
 const FIREPROOF_STEPS = 230
+
+/** Shots go about as far as is seen, so that nobody is hit out of sight. */
+const SHOT_REACH = 640
+
+/** For how many steps everything holds still, so that a hit is felt. */
+const FREEZE = { goon: 4, reel: 6, hurt: 7, turn: 12, win: 16 }
 
 type Beat = keyof typeof SCRIPT
 
@@ -64,10 +70,23 @@ export type GameEvent =
   | "hurt"
   | "die"
   | "goonDown"
+  | "reel"
   | "spit"
   | "sizzle"
   | "scribble"
   | "win"
+
+/** Where a shot ended, and how it flew. */
+export type Impact = Readonly<{
+  kind: "hit" | "down" | "burnUp" | "sizzle" | "ground"
+  weapon: Weapon
+  x: number
+  y: number
+  vx: number
+  vy: number
+  /** Who went down. */
+  goon?: Goon
+}>
 
 export type Game = Readonly<{
   step: number
@@ -99,6 +118,9 @@ export type Game = Readonly<{
   /** The last step in which Waldo changed something. */
   changedAt: number
   events: readonly GameEvent[]
+  impacts: readonly Impact[]
+  /** Steps for which everything still holds still. */
+  freeze: number
 }>
 
 const terrainOf = (
@@ -139,6 +161,8 @@ export const createGame = (seed: number): Game => {
     idle: 0,
     changedAt: -Infinity,
     events: [],
+    impacts: [],
+    freeze: 0,
   }
 }
 
@@ -164,6 +188,11 @@ const remark = (game: Game, kind: keyof typeof REMARKS): Game => {
 const event = (game: Game, ...events: GameEvent[]): Game => ({
   ...game,
   events: [...game.events, ...events],
+})
+
+const hold = (game: Game, steps: number): Game => ({
+  ...game,
+  freeze: Math.max(game.freeze, steps),
 })
 
 const change = (game: Game): Game =>
@@ -225,34 +254,61 @@ const moveShots = (game: Game): Game => {
   let goons = [...game.goons]
   let fires = [...game.fires]
   const shots: Shot[] = []
+  const impacts: Impact[] = []
+  const end = (kind: Impact["kind"], shot: Shot, goon?: Goon) => {
+    const { x, y, vx, vy } = shot
+    // It may be well inside already: it hit a little before.
+    impacts.push({
+      kind,
+      weapon: shot.kind,
+      x: x - vx / 2,
+      y: y - vy / 2,
+      vx,
+      vy,
+      goon,
+    })
+  }
   for (const shot of game.shots.map(stepShot)) {
     const box = shotBox(shot)
-    if (shot.life <= 0) continue
+    // In a fight, all of the arena is seen.
+    const isFar = Math.abs(shot.x - game.player.x) > SHOT_REACH
+    if (isFar && !beast) continue
+    if (shot.life <= 0) {
+      if (shot.y > GROUND_Y) end("ground", { ...shot, y: GROUND_Y })
+      continue
+    }
     const goon = goons.find((each) => overlap(goonBox(each), box))
     if (goon) {
-      const hit = { ...goon, hp: goon.hp - 1 }
+      const hit = hitGoon(goon, shot.vx)
       goons = goons.flatMap((each) =>
         each !== goon ? [each] : hit.hp > 0 ? [hit] : [],
       )
       next = event(next, hit.hp > 0 ? "hit" : "goonDown")
+      if (hit.hp <= 0) next = hold(next, FREEZE.goon)
+      end(hit.hp > 0 ? "hit" : "down", shot, hit)
       continue
     }
     const fire = fires.find((each) => overlap(fireBox(each), box))
     if (fire) {
       if (shot.kind === "water") fires = fires.filter((each) => each !== fire)
-      next = event(next, shot.kind === "water" ? "sizzle" : "burnUp")
+      const kind = shot.kind === "water" ? "sizzle" : "burnUp"
+      next = event(next, kind)
+      end(kind, shot)
       continue
     }
     if (beast && overlap(beastBox(beast), box)) {
       const hit = hitBeast(beast, shot.kind)
-      if (hit !== beast) next = event(next, "hit")
-      else if (beast.kind === "dragon") next = event(next, "burnUp")
+      const burnt = hit === beast && beast.kind === "dragon"
+      if (hit !== beast || burnt) {
+        next = event(next, burnt ? "burnUp" : "hit")
+        end(burnt ? "burnUp" : "hit", shot)
+      }
       beast = hit
       continue
     }
     shots.push(shot)
   }
-  return { ...next, shots, goons, fires, beast }
+  return { ...next, shots, goons, fires, beast, impacts }
 }
 
 const moveEnemies = (game: Game): Game => {
@@ -279,7 +335,8 @@ const hurtPlayer = (game: Game): Game => {
     game.fires.some((fire) => overlap(fireBox(fire), box)) ||
     (beast && isDangerous(beast) && overlap(biteBox(beast), box))
   if (!touched || player.safe > 0) return game
-  return event({ ...game, player: hurt(player) }, "hurt")
+  const hit = event({ ...game, player: hurt(player) }, "hurt")
+  return hold(hit, FREEZE.hurt)
 }
 
 /** Has Waldo tell his story, and change it. */
@@ -325,8 +382,12 @@ const tell = (before: Game, game: Game): Game => {
   if (beast && before.beast) {
     if (beast.kind !== before.beast.kind) {
       next = change({ ...exclaim(next, "dragon"), fires: [] })
+      next = hold(next, FREEZE.turn)
     }
     if (beast.mood !== before.beast.mood) {
+      if (beast.mood === "reeling") {
+        next = hold(event(next, "reel"), FREEZE.reel)
+      }
       if (beast.mood === "doused") next = exclaim(next, "doused")
       if (beast.mood === "rising" && before.beast.mood === "doused") {
         next = change(exclaim(next, "lighter"))
@@ -341,6 +402,7 @@ const tell = (before: Game, game: Game): Game => {
           },
           "win",
         )
+        next = hold(next, FREEZE.win)
       }
     }
   }
@@ -364,7 +426,23 @@ export const stepGame = (before: Game, input: Input): Game => {
     ...before,
     step,
     events: [],
+    impacts: [],
     talk: stepTalk(before.talk, step),
+  }
+  if (game.freeze > 0) {
+    // What Waldo has told of waits as well.
+    return {
+      ...game,
+      freeze: game.freeze - 1,
+      rocksAt:
+        game.rocksAt !== null && step <= game.rocksAt
+          ? game.rocksAt + 1
+          : game.rocksAt,
+      waterAt:
+        game.waterAt !== null && step <= game.waterAt
+          ? game.waterAt + 1
+          : game.waterAt,
+    }
   }
 
   if (game.phase === "dead") {
