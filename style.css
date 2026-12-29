@@ -3,3 +3,66 @@ body {
   overflow: hidden;
   background: #6b4a35;
 }
+
+.menu {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  background: #1b1a2a99;
+  font-family: "Gloria Hallelujah", cursive;
+  color: #33333d;
+}
+
+.menu[hidden] {
+  display: none;
+}
+
+.menu.title {
+  background: #6b4a35;
+}
+
+.menu > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 24px 90px 44px;
+  border: 4px solid #33333d;
+  border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px;
+  background: repeating-linear-gradient(#fbf9f1 0 34px, #cfe0ee 34px 36px);
+  rotate: -1.2deg;
+}
+
+.menu.title > div {
+  padding: 60px 150px 80px;
+}
+
+.menu h1 {
+  margin: 0 0 18px;
+  font-size: 46px;
+}
+
+.menu.title h1 {
+  font-size: 84px;
+}
+
+.menu button {
+  padding: 4px 26px;
+  border: 4px solid transparent;
+  border-radius: 225px 15px 255px 15px / 15px 255px 15px 225px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 30px;
+  cursor: pointer;
+}
+
+.menu button:hover,
+.menu button.chosen {
+  color: #d8392b;
+}
+
+.menu button.chosen {
+  border-color: #d8392b;
+}

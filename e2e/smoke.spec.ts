@@ -14,3 +14,13 @@ test("the game starts without errors", async ({ page }) => {
   await expect(page.locator("canvas").first()).toBeVisible()
   expect(errors).toEqual([])
 })
+
+test("the menu pauses the game, and quits to the title", async ({ page }) => {
+  await page.goto("/")
+  await expect(page.locator("html[data-started]")).toBeAttached()
+  await page.keyboard.press("Enter")
+  await page.getByText("Quit").click()
+  await expect(page.getByText("Keep going")).toBeHidden()
+  await page.getByText("Play").click()
+  await expect(page.getByText("Play")).toBeHidden()
+})

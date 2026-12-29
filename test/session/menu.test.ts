@@ -1,0 +1,67 @@
+import { beforeEach, expect, it, vi } from "vitest"
+import { createMenu } from "@/src/session/menu"
+
+const restart = vi.fn()
+const quit = vi.fn()
+let menu: ReturnType<typeof createMenu>
+beforeEach(() => {
+  vi.resetAllMocks()
+  menu = createMenu({ restart, quit })
+})
+const chosen = () => menu.page()?.choices[menu.page()!.at]
+
+it("is opened by Enter and by the pad's Start, and closed by Start", () => {
+  expect(menu.page()).toBeNull()
+  menu.press("enter")
+  expect(chosen()).toBe("Keep going")
+  menu.press("start")
+  expect(menu.page()).toBeNull()
+  menu.press("start")
+  expect(menu.page()).not.toBeNull()
+})
+
+it("isn't opened by what is pressed to play", () => {
+  for (const press of ["up", "down", "choose", "back"] as const) {
+    menu.press(press)
+  }
+  expect(menu.page()).toBeNull()
+})
+
+it("goes on when that is chosen, or with a step back", () => {
+  for (const press of ["enter", "choose", "back"] as const) {
+    menu.press("start")
+    menu.press(press)
+    expect(menu.page()).toBeNull()
+  }
+  expect(restart).not.toHaveBeenCalled()
+})
+
+it("goes around its choices, and starts over", () => {
+  menu.press("start")
+  menu.press("up")
+  expect(chosen()).toBe("Quit")
+  menu.press("down")
+  menu.press("down")
+  menu.press("choose")
+  expect(restart).toHaveBeenCalledOnce()
+  expect(menu.page()).toBeNull()
+})
+
+it("quits to its title, from where it can be played again", () => {
+  menu.press("start")
+  menu.press("up")
+  menu.press("enter")
+  expect(quit).toHaveBeenCalledOnce()
+  expect(chosen()).toBe("Play")
+  // There is nothing behind it to go back to.
+  menu.press("back")
+  expect(chosen()).toBe("Play")
+  menu.press("start")
+  expect(menu.page()).toBeNull()
+})
+
+it("does what is clicked", () => {
+  menu.press("start")
+  menu.choose(1)
+  expect(restart).toHaveBeenCalledOnce()
+})

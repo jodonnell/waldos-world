@@ -71,6 +71,30 @@ it("dashes with the right trigger", () => {
   expect(controls.read()).toMatchObject({ dash: true, lock: false })
 })
 
+it("tells once of each press for the menu, from the keys and the pad", () => {
+  key("keydown", "Enter")
+  key("keydown", "ArrowDown")
+  expect(controls.presses()).toEqual(["enter", "down"])
+  expect(controls.presses()).toEqual([])
+  buttons = new Set([9])
+  expect(controls.presses()).toEqual(["start"])
+  expect(controls.presses()).toEqual([])
+  buttons = new Set()
+  axes = [0, 0.9]
+  expect(controls.presses()).toEqual(["down"])
+  expect(controls.presses()).toEqual([])
+})
+
+it("doesn't jump by the button that closed the menu, until it is let go", () => {
+  buttons = new Set([0])
+  controls.forget()
+  expect(controls.read().jump).toBe(false)
+  buttons = new Set()
+  controls.read()
+  buttons = new Set([0])
+  expect(controls.read().jump).toBe(true)
+})
+
 it("doesn't miss a tap that is over before the next step", () => {
   key("keydown", "KeyZ")
   key("keyup", "KeyZ")

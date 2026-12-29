@@ -1,0 +1,56 @@
+/** What is pressed in a menu. Enter opens it too, and Start opens and closes it. */
+export type Press = "enter" | "start" | "up" | "down" | "choose" | "back"
+
+/** What it shows: its choices, and which of them is chosen now. */
+export type MenuPage = Readonly<{
+  title: string
+  choices: readonly string[]
+  at: number
+  /** It covers the game, which is over. */
+  isTitle: boolean
+}>
+
+const PAUSED = {
+  title: "Paused",
+  choices: ["Keep going", "Start over", "Quit"],
+  at: 0,
+  isTitle: false,
+} as const
+const TITLE = {
+  title: "Waldo's World",
+  choices: ["Play"],
+  at: 0,
+  isTitle: true,
+} as const
+
+export const createMenu = ({
+  restart,
+  quit,
+}: Readonly<{ restart: () => void; quit: () => void }>) => {
+  let page: MenuPage | null = null
+
+  const choose = (index: number) => {
+    const choice = page?.choices[index]
+    page = choice === "Quit" ? TITLE : null
+    if (choice === "Quit") quit()
+    if (choice === "Start over") restart()
+  }
+
+  return {
+    /** What is shown now, or nothing while the game goes on. */
+    page: () => page,
+    choose,
+    press(press: Press) {
+      if (!page) {
+        if (press === "enter" || press === "start") page = PAUSED
+        return
+      }
+      const { at, choices, isTitle } = page
+      const move = press === "down" ? 1 : press === "up" ? -1 : 0
+      if (move !== 0) {
+        page = { ...page, at: (at + move + choices.length) % choices.length }
+      } else if (press === "enter" || press === "choose") choose(at)
+      else if (press === "start" || !isTitle) page = null
+    },
+  }
+}

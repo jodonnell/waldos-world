@@ -1,4 +1,5 @@
 import type { Input } from "@/src/sim/input"
+import type { Press } from "./menu"
 
 type Action = keyof Input
 
@@ -38,6 +39,25 @@ const BUTTONS: readonly (readonly [number, Action])[] = [
 ]
 const STICK_REACH = 0.4
 
+const MENU_KEYS: Readonly<Record<string, Press>> = {
+  Enter: "enter",
+  NumpadEnter: "enter",
+  Escape: "start",
+  ArrowUp: "up",
+  KeyW: "up",
+  ArrowDown: "down",
+  KeyS: "down",
+  KeyZ: "choose",
+  Space: "choose",
+}
+const MENU_BUTTONS: readonly (readonly [number, Press])[] = [
+  [0, "choose"], // A
+  [1, "back"], // B
+  [9, "start"], // Start
+  [12, "up"],
+  [13, "down"],
+]
+
 type Pad = Readonly<{
   connected: boolean
   axes: readonly number[]
@@ -47,6 +67,10 @@ type Pad = Readonly<{
 export type Controls = Readonly<{
   /** What is held now, or was tapped since it was last read. */
   read: () => Input
+  /** What was newly pressed for the menu since this was last asked. */
+  presses: () => Press[]
+  /** What was pressed in the menu isn't meant for the game. */
+  forget: () => void
   stop: () => void
 }>
 
@@ -56,11 +80,18 @@ export const createControls = (
   const held = new Set<string>()
   const clicked = new Set<Action>()
   const tapped = new Set<Action>()
+  let pressed: Press[] = []
+  let padHeld = new Set<Press>()
+  /** It has to be let go before it jumps again. */
+  let ignoresJump = false
 
   const down = (event: KeyboardEvent) => {
+    if (event.metaKey || event.ctrlKey) return
+    const press = MENU_KEYS[event.code]
     const action = KEYS[event.code]
-    if (!action || event.metaKey || event.ctrlKey) return
-    event.preventDefault()
+    if (press || action) event.preventDefault()
+    if (press && !event.repeat) pressed.push(press)
+    if (!action) return
     held.add(event.code)
     if (!event.repeat) tapped.add(action)
   }
@@ -104,6 +135,8 @@ export const createControls = (
         if (y < -STICK_REACH) actions.add("up")
         if (y > STICK_REACH) actions.add("down")
       }
+      if (!actions.has("jump")) ignoresJump = false
+      if (ignoresJump) actions.delete("jump")
       const is = (action: Action) => actions.has(action)
       return {
         left: is("left"),
@@ -115,6 +148,26 @@ export const createControls = (
         dash: is("dash"),
         lock: is("lock"),
       }
+    },
+    presses() {
+      const now = new Set<Press>()
+      for (const pad of pads()) {
+        if (!pad?.connected) continue
+        for (const [index, press] of MENU_BUTTONS) {
+          if (pad.buttons[index]?.pressed) now.add(press)
+        }
+        const y = pad.axes[1] ?? 0
+        if (y < -STICK_REACH) now.add("up")
+        if (y > STICK_REACH) now.add("down")
+      }
+      const all = [...pressed, ...[...now].filter((each) => !padHeld.has(each))]
+      pressed = []
+      padHeld = now
+      return all
+    },
+    forget() {
+      tapped.clear()
+      ignoresJump = true
     },
     stop() {
       window.removeEventListener("mousedown", mouseDown)

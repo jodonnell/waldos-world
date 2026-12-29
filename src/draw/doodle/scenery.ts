@@ -45,7 +45,11 @@ export const NOTES: readonly Readonly<{
     text: "DUCK: down\nSTAND AND AIM\npad RB / right mouse or C",
     size: 20,
   },
-  { at: [2790, 400], text: "DASH, in the air too\npad RT or Y / Shift", size: 20 },
+  {
+    at: [2790, 400],
+    text: "DASH, in the air too\npad RT or Y / Shift",
+    size: 20,
+  },
 ]
 
 export const NOTE_COLOR = "#6f6f86"

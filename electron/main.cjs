@@ -1,8 +1,6 @@
 const { app, BrowserWindow, shell } = require("electron")
 const path = require("path")
 
-const isMac = process.platform === "darwin"
-
 const createWindow = () => {
   const win = new BrowserWindow({
     width: 1280,
@@ -36,8 +34,5 @@ app.whenReady().then(() => {
   })
 })
 
-app.on("window-all-closed", () => {
-  if (!isMac) {
-    app.quit()
-  }
-})
+// Also on a Mac: there is nothing left of a game without its window.
+app.on("window-all-closed", () => app.quit())
