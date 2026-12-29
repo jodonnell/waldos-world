@@ -4,7 +4,8 @@
  *   node scripts/moon/make.mjs
  *
  * It writes assets/moon/: the sky, the hills, the dust of the ground and how the paint floods in,
- * and all that stands or flies about on one sheet, with where each is on it in things.json.
+ * and all that stands or flies about on one sheet, with where each is on it in things.json. The
+ * house that fights is on another one, in pieces: house.webp and house.json.
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { stripTypeScriptTypes } from "node:module"
@@ -26,10 +27,9 @@ await page.route(`${HERE}**`, (route) => {
     const body = `<script type="module" src="/page.mjs"></script>`
     return route.fulfill({ contentType: "text/html", body })
   }
-  const body =
-    name.endsWith("brush.ts")
-      ? stripTypeScriptTypes(readFileSync(BRUSH, "utf8"))
-      : readFileSync(new URL(name, import.meta.url), "utf8")
+  const body = name.endsWith("brush.ts")
+    ? stripTypeScriptTypes(readFileSync(BRUSH, "utf8"))
+    : readFileSync(new URL(name, import.meta.url), "utf8")
   return route.fulfill({ contentType: "text/javascript", body })
 })
 await page.goto(HERE)
@@ -40,5 +40,7 @@ for (const [name, url] of Object.entries(pictures)) {
   const bytes = Buffer.from(url.split(",")[1], "base64")
   writeFileSync(new URL(`${name}.webp`, OUT), bytes)
 }
-writeFileSync(new URL("things.json", OUT), `${JSON.stringify(places)}\n`)
+for (const [name, each] of Object.entries(places)) {
+  writeFileSync(new URL(`${name}.json`, OUT), `${JSON.stringify(each)}\n`)
+}
 await browser.close()

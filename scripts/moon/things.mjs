@@ -7,18 +7,18 @@ export const round = (x, y, a, b = a, from = 0, to = Math.PI * 2, n = 28) =>
     const t = from + ((to - from) * i) / n
     return [x + Math.cos(t) * a, y + Math.sin(t) * b]
   })
-const box = (l, t, r, b) => [
+export const box = (l, t, r, b) => [
   [l, t],
   [r, t],
   [r, b],
   [l, b],
 ]
-const part = (color, shape, more = {}) => ({ shape, color, ...more })
-const GOLD = "#e9b84a",
-  CREAM = "#e8dcc4",
+export const part = (color, shape, more = {}) => ({ shape, color, ...more })
+export const GOLD = "#e9b84a"
+export const LIGHT = "#ffd97a"
+const CREAM = "#e8dcc4",
   ROSE = "#c9828a",
   BLUE = "#6d7fb3",
-  LIT = "#ffd97a",
   RED = "#c8453a"
 const dome = (x, y, r, color) => [
   part(color, [
@@ -32,7 +32,7 @@ const dome = (x, y, r, color) => [
 ]
 const lamp = (x, y, w, h) =>
   part(
-    LIT,
+    LIGHT,
     [
       [x - w, y],
       [x - w, y - h],
@@ -41,7 +41,7 @@ const lamp = (x, y, w, h) =>
     ],
     { plain: true, wide: 2.6 },
   )
-const tower = (x, w, high, color, top, r = w * 1.12) => [
+export const tower = (x, w, high, color, top, r = w * 1.12) => [
   part(color, [
     [x - w, 4],
     [x - w * 0.9, -high],
@@ -56,12 +56,8 @@ const tower = (x, w, high, color, top, r = w * 1.12) => [
     lamp(x, -high + 52 + i * 62, Math.min(9, w * 0.32), 18),
   ),
 ]
-const mansion = [
-  ...tower(-196, 25, 150, CREAM, BLUE),
-  ...tower(196, 25, 178, CREAM, ROSE),
-  ...tower(-104, 34, 226, CREAM, ROSE),
-  ...tower(112, 32, 198, CREAM, BLUE),
-  ...tower(0, 54, 244, "#f0e6d0", GOLD),
+/** All of it but its towers. */
+export const base = [
   part("#d9c9ac", box(-232, -70, 232, 4)),
   part(GOLD, box(-240, -80, 240, -68), { plain: true }),
   ...[-200, -158, -116, 116, 158, 200].map((x) => lamp(x, -18, 10, 22)),
@@ -79,6 +75,18 @@ const mansion = [
     ...round(0, -40, 20, 20, Math.PI, Math.PI * 2, 10),
     [20, 4],
   ]),
+]
+/** Each with where it stands on the house: those at the sides, its two fists, and its face. */
+export const TOWERS = {
+  sideLeft: [-196, 25, 150, CREAM, BLUE],
+  sideRight: [196, 25, 178, CREAM, ROSE],
+  fistLeft: [-104, 34, 226, CREAM, ROSE],
+  fistRight: [112, 32, 198, CREAM, BLUE],
+  keep: [0, 54, 244, "#f0e6d0", GOLD],
+}
+const mansion = [
+  ...Object.values(TOWERS).flatMap((all) => tower(...all)),
+  ...base,
 ]
 const rocket = [
   part(RED, [
@@ -407,4 +415,3 @@ export const sizeOf = (name) =>
   ["rocket", "mansion", "arch", "spires"].includes(name)
     ? { width: 600, height: 470, at: [300, 440] }
     : { width: 330, height: 240, at: [165, 216] }
-export const LIGHT = LIT

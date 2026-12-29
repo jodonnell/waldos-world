@@ -1,5 +1,6 @@
 /* Runs in a browser: paints all of the moon, and gives back the pictures. */
 import { chance, curve, ink, outline } from "../../src/draw/paint/brush.ts"
+import { HOUSE, HOUSE_SIZE } from "./house.mjs"
 import { LIGHT, round, sizeOf, THINGS } from "./things.mjs"
 import { BALL, DUST, FRONT, HILLS, SKY, THING } from "./wet.mjs"
 
@@ -112,9 +113,7 @@ const hatch = (context, random, shape) => {
 }
 
 /** First colored in, and then drawn over that: the two don't quite fit. */
-const paintThing = (name, seed, fine) => {
-  const { width, height, at } = sizeOf(name)
-  const parts = THINGS[name]
+const paintThing = (parts, { width, height, at }, seed, fine) => {
   const flat = sheet(width, height)
   const color = flat.getContext("2d")
   color.translate(...at)
@@ -351,7 +350,7 @@ window.paintAll = () => {
   const fine = 1.5
   const pieces = Object.keys(THINGS).map((name, index) => ({
     name,
-    source: paintThing(name, index * 1.7 + 1, fine),
+    source: paintThing(THINGS[name], sizeOf(name), index * 1.7 + 1, fine),
     at: sizeOf(name).at,
     ratio: fine,
   }))
@@ -372,6 +371,14 @@ window.paintAll = () => {
   }
   pieces.push({ name: "bowl", source: paintBowl(2), at: [60, 60], ratio: 2 })
   const { all, places } = pack(pieces)
+  const house = pack(
+    Object.keys(HOUSE).map((name, index) => ({
+      name,
+      source: paintThing(HOUSE[name], HOUSE_SIZE, index * 1.3 + 40, fine),
+      at: HOUSE_SIZE.at,
+      ratio: fine,
+    })),
+  )
   const sketches = Object.fromEntries(
     ["rocket", "mansion", "arch", "spires"].map((name) => [
       name,
@@ -388,7 +395,8 @@ window.paintAll = () => {
       dust: urlOf(paintDust()),
       flood: urlOf(wet(FRONT, 1600, 720, 0.5)),
       things: urlOf(all, 0.9),
+      house: urlOf(house.all, 0.9),
     },
-    places: { pieces: places, sketches },
+    places: { things: { pieces: places, sketches }, house: house.places },
   }
 }
