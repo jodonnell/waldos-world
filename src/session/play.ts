@@ -70,6 +70,8 @@ export const play = (view: View, hear: (game: Game) => void): void => {
   let isPaused = false
   loop.start()
   const draw = () => {
+    // First of all, so that one picture that fails is not the last one.
+    requestAnimationFrame(draw)
     for (const press of controls.presses()) menu.press(press)
     const page = menu.page()
     showMenu(page)
@@ -82,7 +84,6 @@ export const play = (view: View, hear: (game: Game) => void): void => {
     }
     loop.advance()
     view.draw(before, game, loop.alpha())
-    requestAnimationFrame(draw)
   }
   draw()
 }
