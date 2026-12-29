@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest"
 import {
   ARTISTS,
+  createRedrawn,
+  DUELISTS,
   beamBox,
   biteBox,
   breathBoxes,
@@ -67,6 +69,12 @@ const tiger = () =>
 /** Beats each before it, until this one has it. */
 const drawnBy = (artist: Artist) => {
   let beast = tiger()
+  // The large ones aren't beaten here, but in a duel.
+  if (DUELISTS.some((each) => each === artist)) {
+    return until(createRedrawn(beast.x, artist), ({ mood }) => {
+      return mood !== "redrawn"
+    }).beast
+  }
   while (beast.artist !== artist) {
     const { artist: before } = beast
     beast = beaten(beast, (now) => now.artist !== before)
@@ -125,7 +133,10 @@ describe("the tiger", () => {
   })
 
   it("is somebody else's once it is beaten, and all well again", () => {
-    for (const [index, artist] of ARTISTS.slice(0, -1).entries()) {
+    for (const [index, artist] of ARTISTS.slice(
+      0,
+      -DUELISTS.length,
+    ).entries()) {
       const next = beaten(drawnBy(artist), (now) => now.artist !== artist)
       expect(next.artist).toBe(ARTISTS[index + 1])
       expect(next.mood).toBe("redrawn")
@@ -208,13 +219,12 @@ describe("the tiger", () => {
   })
 
   it("grows once somebody has it who wants it larger than the page", () => {
-    const last = ARTISTS[ARTISTS.length - 1]
-    let beast = drawnBy(ARTISTS[ARTISTS.length - 2])
-    beast = beaten(beast, ({ artist }) => artist === last)
-    beast = until(beast, ({ mood }) => mood !== "redrawn").beast
-    expect(beast.mood).toBe("growing")
-    expect(isDangerous(beast)).toBe(false)
-    expect(hitBeast(beast, "bullet")).toEqual(beast)
+    for (const artist of DUELISTS) {
+      const beast = drawnBy(artist)
+      expect(beast.mood).toBe("growing")
+      expect(isDangerous(beast)).toBe(false)
+      expect(hitBeast(beast, "bullet")).toEqual(beast)
+    }
   })
 })
 

@@ -23,13 +23,14 @@ const BALD_STEPS = 110
 const REEL_SPEED = 7
 
 /** Who draws the tiger. Once it is beaten, the next one takes it over. */
-export const ARTISTS = ["waldo", "anime", "real", "weird"] as const
+export const ARTISTS = ["waldo", "anime", "real", "abstract", "weird"] as const
 export type Artist = (typeof ARTISTS)[number]
 const TIGER_HP: Readonly<Record<Artist, number>> = {
   waldo: 16,
   anime: 80,
   real: 56,
-  // It isn't one that is hit any more: see duels/.
+  // These aren't hit any more: see duels.ts.
+  abstract: 1,
   weird: 1,
 }
 
@@ -92,6 +93,12 @@ const DOUSED_STEPS = 240
 /** How far it stays from the walls. */
 const MARGIN = 190
 
+/** Whose tigers are as large as the page, in the order in which they come. */
+export const DUELISTS = ["abstract", "weird"] as const
+export type Duelist = (typeof DUELISTS)[number]
+const isDuelist = (artist: Artist): artist is Duelist =>
+  DUELISTS.some((each) => each === artist)
+
 type Mood =
   | "drawn"
   | "redrawn"
@@ -142,6 +149,7 @@ const CHEATS: Readonly<Record<Artist, Plan | null>> = {
   waldo: null,
   anime: "skate",
   real: "stripes",
+  abstract: null,
   weird: null,
 }
 
@@ -214,6 +222,14 @@ export const createTiger = (x: number): Beast => {
     form: 0,
   }
 }
+
+/** One that the next of them has just taken over. */
+export const createRedrawn = (x: number, artist: Artist): Beast => ({
+  ...createTiger(x),
+  mood: "redrawn",
+  artist,
+  hp: TIGER_HP[artist],
+})
 
 export const createDragon = (x: number): Beast => ({
   ...createTiger(x),
@@ -508,7 +524,7 @@ export const stepBeast = (
       const fallen = { ...beast, y }
       if (since < REDRAWN_STEPS) return same(fallen)
       return same(
-        fallen.artist === "weird" ? turn(fallen, "growing") : next(fallen),
+        isDuelist(fallen.artist) ? turn(fallen, "growing") : next(fallen),
       )
     }
 

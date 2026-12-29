@@ -1,8 +1,9 @@
+import abstractHead from "@/assets/tigers/abstract/head.webp"
 import animeHead from "@/assets/tigers/anime/head.webp"
 import realHead from "@/assets/tigers/real/head.webp"
 import weirdHead from "@/assets/tigers/weird/head.webp"
 import { ARTISTS, progressOf } from "@/src/sim/beast"
-import { DUELISTS, healthOf } from "@/src/sim/duels"
+import { healthOf, makerOf } from "@/src/sim/duels"
 import type { Game } from "@/src/sim/game"
 import { MAX_HP } from "@/src/sim/player"
 import { PAGE_WIDTH } from "@/src/sim/terrain"
@@ -40,7 +41,12 @@ const wrap = (
 }
 
 /** Whose tigers there are, on the way to the end of them. */
-const HEADS = { anime: animeHead, real: realHead, weird: weirdHead } as const
+const HEADS = {
+  anime: animeHead,
+  real: realHead,
+  abstract: abstractHead,
+  weird: weirdHead,
+} as const
 const WAY = { left: 330, right: 950, y: 330, size: 92 }
 /** It takes a moment to draw how far it was. */
 const WAY_STEPS = 45
@@ -63,6 +69,7 @@ export const createOverlay = () => {
   const heads = {
     anime: pictureOf(HEADS.anime),
     real: pictureOf(HEADS.real),
+    abstract: pictureOf(HEADS.abstract),
     weird: pictureOf(HEADS.weird),
   }
 
@@ -70,7 +77,7 @@ export const createOverlay = () => {
   const drawWay = (game: Game, seed: number) => {
     const { beast, duel, phase, phaseSince, step } = game
     if (phase !== "dead" || (!duel && beast?.kind !== "tiger")) return
-    const artist = duel ? DUELISTS[0] : beast!.artist
+    const artist = duel ? makerOf(duel.name) : beast!.artist
     const got = duel
       ? ARTISTS.indexOf(artist) + 1 - healthOf(duel)
       : progressOf(beast!)

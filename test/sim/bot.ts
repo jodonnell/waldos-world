@@ -17,25 +17,25 @@ const DUEL_INPUTS: readonly Input[] = [
   { down: true },
 ].map((held) => ({ ...NO_INPUT, shoot: true, ...held }))
 const HOLDS = 8
-const AHEAD = 44
+const AHEAD = 70
 
 /**
- * What it would be hurt, if it does this now. Of the whole game only the player and the
+ * For how many steps nothing hurts it, if it does this now. Of the whole game only the player and the
  * duel go on, as it looks ahead all the time.
  */
-const losses = (game: Game, input: Input): number => {
+const lasts = (game: Game, input: Input): number => {
   let { player, duel, random } = game
   const { left, right } = LEVEL.arena
   for (let i = 0; i < AHEAD && duel; i += 1) {
     const now = i < HOLDS * 2 ? input : { ...input, jump: false }
     player = stepPlayer(player, now, { left, right, ...landOf(duel) })
-    if (player.inLava) return 1
+    if (player.inLava) return i
     ;({ duel, random } = stepDuel(duel, player, random))
     if (player.safe > 0) continue
     const box = playerBox(player)
-    if (hazardsOf(duel).some((each) => overlap(each, box))) return 1
+    if (hazardsOf(duel).some((each) => overlap(each, box))) return i
   }
-  return 0
+  return AHEAD
 }
 
 /** A duel is different each time, so it tries out what would come of each. */
@@ -45,9 +45,13 @@ const duelInput = (game: Game): Input => {
   // To the middle and shooting up, unless that hurts.
   const home = { up: true, left: aside > 60, right: aside < -60 }
   const wanted = { ...NO_INPUT, shoot: true, ...home }
-  if (losses(game, wanted) === 0) return wanted
-  const safe = DUEL_INPUTS.find((input) => losses(game, input) === 0)
-  return safe ?? wanted
+  let best = { input: wanted, long: lasts(game, wanted) }
+  for (const input of DUEL_INPUTS) {
+    if (best.long === AHEAD) break
+    const long = lasts(game, input)
+    if (long > best.long) best = { input, long }
+  }
+  return best.input
 }
 
 /** Plays the game, not well, but well enough to get to the end of it. */

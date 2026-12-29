@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { atDuel, createGame, stepGame, type Game } from "@/src/sim/game"
-import { DUELISTS, healthOf, hitDuel, TIGERS } from "@/src/sim/duels"
+import { DUELISTS } from "@/src/sim/beast"
+import { healthOf, hitDuel, makerOf, TIGERS } from "@/src/sim/duels"
 import { NO_INPUT, type Input } from "@/src/sim/input"
 import { LEVEL } from "@/src/sim/level"
 import { REMARKS, SCRIPT } from "@/src/sim/lines"
@@ -17,7 +18,7 @@ const until = (
   game: Game,
   input: (game: Game) => Input,
   done: (game: Game) => boolean,
-  most = 10 * MINUTE,
+  most = 15 * MINUTE,
 ) => {
   let now = game
   for (let i = 0; !done(now); i += 1) {
@@ -96,18 +97,20 @@ describe.each(TIGERS)("a duel with the %s", (name) => {
   })
 
   it("begins without what is told on the way there", () => {
-    let talk = 0
-    const later = until(begun(), nothing, (now) => {
-      if (now.talk.said) talk += 1
-      return now.duel?.state.mood === "stomp"
+    const start = stepGame(begun(), NO_INPUT)
+    expect(start.player.x).toBeGreaterThan(LEVEL.arena.left)
+    const onTheWay: readonly string[] = [...SCRIPT.intro, ...SCRIPT.lake]
+    until(start, nothing, ({ talk, step }) => {
+      expect(onTheWay).not.toContain(talk.said?.text)
+      return step > STEPS_PER_SECOND
     })
-    expect(later.player.x).toBeGreaterThan(LEVEL.arena.left)
-    expect(talk).toBe(0)
   })
 
-  it("can be won, and ends with the dragon", () => {
+  it("can be won, and then comes the next kid's, or the dragon", () => {
     const after = until(begun(), botInput, ({ beast }) => beast !== null)
-    expect(after.beast?.kind).toBe("dragon")
+    const next = DUELISTS[DUELISTS.indexOf(makerOf(name)) + 1]
+    expect(after.beast?.kind).toBe(next ? "tiger" : "dragon")
+    if (next) expect(after.beast?.artist).toBe(next)
     expect(after.duel).toBeNull()
   })
 })
@@ -120,16 +123,31 @@ describe("the duel of a game", () => {
       return now.duel !== null
     })
     expect(seen.at(-2)!.beast?.artist).toBe(DUELISTS[0])
-    expect(game.duel!.name).toBe(game.tiger)
+    expect(game.duel!.name).toBe(game.tigers[DUELISTS[0]])
     expect(game.beast).toBeNull()
     expect(game.phase).toBe("playing")
   })
 
-  it("is with one of them by chance, and with each sooner or later", () => {
+  it("is with one of each kid's by chance, and with all sooner or later", () => {
     const seeds = Array.from({ length: 20 }, (_, seed) => seed)
-    const all = new Set(seeds.map((seed) => createGame(seed).tiger))
-    expect(all).toEqual(new Set(TIGERS))
-    expect(createGame(3).tiger).toBe(createGame(3).tiger)
+    const drawn = seeds.map((seed) => createGame(seed).tigers)
+    expect(new Set(drawn.flatMap((each) => Object.values(each)))).toEqual(
+      new Set(TIGERS),
+    )
+    for (const tigers of drawn) {
+      for (const kid of DUELISTS) expect(makerOf(tigers[kid])).toBe(kid)
+    }
+    expect(createGame(3).tigers).toEqual(createGame(3).tigers)
+  })
+
+  it("is followed by the next kid's", () => {
+    const last = DUELISTS.at(-1)!
+    const game = until(
+      atDuel(createGame(1), TIGERS[0]),
+      botInput,
+      ({ duel }) => duel !== null && makerOf(duel.name) === last,
+    )
+    expect(game.duel!.name).toBe(game.tigers[last])
   })
 
   it("can take away the ground, and give other things to stand on", () => {

@@ -1,17 +1,15 @@
+import { DUELISTS, type Duelist } from "./beast"
 import type { Box } from "./box"
+import { BUILDER, posesOf, type Builder } from "./builder"
 import { LEVEL } from "./level"
 import type { Player } from "./player"
 import { randomBelow } from "./random"
 import type { Pit, Platform } from "./terrain"
-import type { News, Target } from "./duel"
-import type { Duel } from "./duel"
+import type { Duel, News, Target } from "./duel"
 import { EATER, UVULA, type Eater } from "./eater"
 import { headAt, TOPPLER, type Toppler } from "./toppler"
 
-/** Whose tigers are fought in a duel, in this order. */
-export const DUELISTS = ["weird"] as const
-
-type States = { eater: Eater; toppler: Toppler }
+type States = { builder: Builder; eater: Eater; toppler: Toppler }
 export type Tiger = keyof States
 /** A duel that is being fought. */
 export type Fight = {
@@ -19,11 +17,30 @@ export type Fight = {
 }[Tiger]
 
 const DUELS: Readonly<{ [Name in Tiger]: Duel<States[Name]> }> = {
+  builder: BUILDER,
   eater: EATER,
   toppler: TOPPLER,
 }
-/** Those that Benji has made: one of them comes in each game. */
-export const TIGERS = Object.keys(DUELS) as Tiger[]
+/** What each of them has made: one of these comes in each game. */
+const MADE: Readonly<Record<Duelist, readonly Tiger[]>> = {
+  abstract: ["builder"],
+  weird: ["eater", "toppler"],
+}
+export const TIGERS = Object.values(MADE).flat()
+export const makerOf = (tiger: Tiger): Duelist =>
+  DUELISTS.find((duelist) => MADE[duelist].includes(tiger))!
+
+export type Tigers = Readonly<Record<Duelist, Tiger>>
+export const drawTigers = (random: number) => {
+  let left = random
+  const pick = (duelist: Duelist) => {
+    const drawn = randomBelow(left, MADE[duelist].length)
+    left = drawn.random
+    return MADE[duelist][drawn.value]
+  }
+  const tigers: Tigers = { abstract: pick("abstract"), weird: pick("weird") }
+  return { tigers, random: left }
+}
 
 /** The state of a fight is always one of its own rules, which can't be told by its type. */
 const rulesOf = ({ name }: Fight) => DUELS[name] as unknown as Duel<unknown>
@@ -86,8 +103,10 @@ export const faceOf = ({ name, state }: Fight) => {
   const { x, y } =
     name === "toppler"
       ? headAt(state)
-      : state.isInside
-        ? { x: UVULA.x, y: UVULA.top }
-        : state.head
+      : name === "builder"
+        ? posesOf(state)[state.mood === "end" ? "body" : "head"]
+        : state.isInside
+          ? { x: UVULA.x, y: UVULA.top }
+          : state.head
   return { x: x + DUEL_LEFT, y }
 }

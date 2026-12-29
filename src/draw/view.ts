@@ -1,12 +1,13 @@
 import { DUEL_LEFT } from "@/src/sim/duels"
 import { bodyAt, CHEAT, FEET } from "@/src/sim/toppler"
+import { scribbledTo } from "@/src/sim/builder"
 import { lettersSaid } from "@/src/sim/talk"
 import { TELL_STEPS, type Game } from "@/src/sim/game"
 import { WALDOS } from "./creatures"
 import { grown } from "@/src/sim/evolve"
 import { LEVEL } from "@/src/sim/level"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
-import { GROUND_Y } from "@/src/sim/terrain"
+import { GROUND_Y, PAGE_WIDTH } from "@/src/sim/terrain"
 
 /** Shows the game. */
 export type View = Readonly<{
@@ -50,6 +51,9 @@ export const rocksDrawn = ({ rocksAt, step }: Game): number =>
     ? 0
     : Math.max(0, Math.min(1, 1 - (rocksAt - step) / TELL_STEPS))
 
+/** Up and down, quickly. */
+const flick = (time: number) => Math.sin(time * 1.4) * 55
+
 /** Where the tip of Waldo's pencil is, if it is there. Nobody ever sees him. */
 export const pencil = (game: Game, time: number): Place | null => {
   const { player, beast, duel, waterAt, trick, step } = game
@@ -72,6 +76,10 @@ export const pencil = (game: Game, time: number): Place | null => {
     const body = bodyAt(duel.state)
     const x = DUEL_LEFT + body.x + FEET[slot] * 0.9
     return scribble(x, body.y - 150, 12, 40)
+  }
+  if (duel?.name === "builder" && duel.state.mood === "lava") {
+    const at = scribbledTo(duel.state.t)
+    if (at < 1) return { x: DUEL_LEFT + PAGE_WIDTH * at, y: 645 + flick(time) }
   }
   if (waterAt !== null && step < waterAt) {
     return scribble(player.x + player.facing * 34, player.y - 54, 14, 8)

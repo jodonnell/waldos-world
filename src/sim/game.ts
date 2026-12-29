@@ -4,6 +4,9 @@ import {
   biteBox,
   breathBoxes,
   createDragon,
+  createRedrawn,
+  DUELISTS,
+  type Duelist,
   createTiger,
   hitBeast,
   isDangerous,
@@ -15,15 +18,17 @@ import { around, overlap, type Box } from "./box"
 import { NEW_CREW, practise, type Crew, type LevelUp } from "./crew"
 import {
   beginDuel,
+  drawTigers,
+  faceOf,
   hazardsOf,
   healthOf,
   hitDuel,
   landOf,
+  makerOf,
   stepDuel,
   targetsOf,
-  TIGERS,
   type Fight,
-  type Tiger,
+  type Tigers,
 } from "./duels"
 import { formOf, NOTHING_SEEN, type Kind, type Seen } from "./evolve"
 import {
@@ -40,7 +45,7 @@ import { REMARKS, SCRIPT } from "./lines"
 import { STEPS_PER_SECOND } from "./pace"
 import { burn, createPlayer, hurt, playerBox, stepPlayer } from "./player"
 import type { Player } from "./player"
-import { randomBelow, seedRandom } from "./random"
+import { seedRandom } from "./random"
 import {
   fireBox,
   fireShot,
@@ -171,8 +176,8 @@ export type Game = Readonly<{
   beast: Beast | null
   /** Instead of a beast, a fight as large as the page. */
   duel: Fight | null
-  /** The one that comes in this game. Who dies meets the same one again. */
-  tiger: Tiger
+  /** Those that come in this game. Who dies meets the same one again. */
+  tigers: Tigers
   weapon: Weapon
   /** The step in which a change comes that Waldo has told of. */
   rocksAt: number | null
@@ -221,7 +226,7 @@ export const createGame = (
   crew = NEW_CREW,
 ): Game => {
   const trick = createTrick(LEVEL.trick)
-  const { value, random } = randomBelow(seedRandom(seed), TIGERS.length)
+  const { tigers, random } = drawTigers(seedRandom(seed))
   return {
     step: 0,
     random,
@@ -242,7 +247,7 @@ export const createGame = (
     fires: [],
     beast: null,
     duel: null,
-    tiger: TIGERS[value],
+    tigers,
     weapon: "bullet",
     rocksAt: null,
     waterAt: null,
@@ -263,9 +268,9 @@ export const createGame = (
 }
 
 /** Leaves out all that comes before the duel, to practise it. */
-export const atDuel = (game: Game, tiger = game.tiger): Game => ({
+export const atDuel = (game: Game, tiger = game.tigers.abstract): Game => ({
   ...game,
-  tiger,
+  tigers: { ...game.tigers, [makerOf(tiger)]: tiger },
   player: createPlayer(LEVEL.arena.left + 200),
   duel: beginDuel(tiger),
   beats: BEATS.length,
@@ -331,7 +336,7 @@ const respawn = (game: Game): Game => {
     shots: [],
     fires: [],
     beast: isDragon ? createDragon(DRAGON_X) : null,
-    duel: game.duel && beginDuel(game.tiger),
+    duel: game.duel && beginDuel(game.duel.name),
     burning: 0,
     waterAt: null,
     idle: 0,
@@ -587,14 +592,17 @@ const tell = (before: Game, game: Game): Game => {
       checkpoint: LEVEL.checkpoints[LEVEL.checkpoints.length - 1],
     })
   }
-  if (beast?.mood === "growing") {
-    const duel = beginDuel(game.tiger)
+  if (beast?.mood === "growing" && beast.artist in game.tigers) {
+    const duel = beginDuel(game.tigers[beast.artist as Duelist])
     next = hold(change({ ...next, beast: null, duel, fires: [] }), FREEZE.turn)
   }
   if (next.duel && healthOf(next.duel) <= 0) {
+    const artist = DUELISTS[DUELISTS.indexOf(makerOf(next.duel.name)) + 1]
     next = change({
-      ...exclaim(next, "dragon"),
-      beast: createDragon(DRAGON_X),
+      ...exclaim(next, artist ?? "dragon"),
+      beast: artist
+        ? createRedrawn(faceOf(next.duel).x, artist)
+        : createDragon(DRAGON_X),
       duel: null,
       fires: [],
     })
