@@ -46,9 +46,11 @@ export const play = (view: View, hear: (game: Game) => void): void => {
     restart: () => begin(start(game.seen, game.crew)),
     quit() {
       begin(start())
-      // This closes the app. A page can't close itself, and shows its title.
+      // In the app there is no need for the title first.
       if (navigator.userAgent.includes("Electron")) window.close()
     },
+    // Chrome allows it where nothing was opened before the game, as from Steam.
+    leave: () => window.close(),
   })
   const showMenu = createMenuPage(menu.choose)
   let isPaused = false

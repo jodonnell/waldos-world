@@ -18,6 +18,13 @@ const PAUSED = {
 } as const
 const TITLE = {
   title: "Waldo's World",
+  choices: ["Play", "Quit"],
+  at: 0,
+  isTitle: true,
+} as const
+/** Seen only where the browser doesn't let the page close itself. */
+const LEFT = {
+  title: "You can close this now",
   choices: ["Play"],
   at: 0,
   isTitle: true,
@@ -26,11 +33,23 @@ const TITLE = {
 export const createMenu = ({
   restart,
   quit,
-}: Readonly<{ restart: () => void; quit: () => void }>) => {
+  leave,
+}: Readonly<{
+  restart: () => void
+  /** Ends the game that is played, and goes to the title. */
+  quit: () => void
+  /** Closes all of it. */
+  leave: () => void
+}>) => {
   let page: MenuPage | null = null
 
   const choose = (index: number) => {
     const choice = page?.choices[index]
+    if (choice === "Quit" && page?.isTitle) {
+      page = LEFT
+      leave()
+      return
+    }
     page = choice === "Quit" ? TITLE : null
     if (choice === "Quit") quit()
     if (choice === "Start over") restart()

@@ -3,10 +3,11 @@ import { createMenu } from "@/src/session/menu"
 
 const restart = vi.fn()
 const quit = vi.fn()
+const leave = vi.fn()
 let menu: ReturnType<typeof createMenu>
 beforeEach(() => {
   vi.resetAllMocks()
-  menu = createMenu({ restart, quit })
+  menu = createMenu({ restart, quit, leave })
 })
 const chosen = () => menu.page()?.choices[menu.page()!.at]
 
@@ -57,6 +58,21 @@ it("quits to its title, from where it can be played again", () => {
   menu.press("back")
   expect(chosen()).toBe("Play")
   menu.press("start")
+  expect(menu.page()).toBeNull()
+})
+
+it("is left from its title, and says so if it is still there", () => {
+  menu.press("start")
+  menu.press("up")
+  menu.press("enter")
+  expect(leave).not.toHaveBeenCalled()
+  menu.press("down")
+  expect(chosen()).toBe("Quit")
+  menu.press("enter")
+  expect(leave).toHaveBeenCalledOnce()
+  // A browser doesn't let every page close itself.
+  expect(menu.page()?.title).toMatch(/close/)
+  menu.press("enter")
   expect(menu.page()).toBeNull()
 })
 
