@@ -1,0 +1,397 @@
+import {
+  beastBox,
+  biteBox,
+  createDragon,
+  createTiger,
+  hitBeast,
+  isDangerous,
+  stepBeast,
+  type Beast,
+} from "./beast"
+import { overlap } from "./box"
+import { createGoon, goonBox, stepGoon, type Goon } from "./goon"
+import type { Input } from "./input"
+import { LEVEL } from "./level"
+import { REMARKS, SCRIPT } from "./lines"
+import { STEPS_PER_SECOND } from "./pace"
+import { burn, createPlayer, hurt, playerBox, stepPlayer } from "./player"
+import type { Player } from "./player"
+import { seedRandom } from "./random"
+import {
+  fireBox,
+  fireShot,
+  shotBox,
+  stepFire,
+  stepShot,
+  type Fire,
+  type Shot,
+  type Weapon,
+} from "./shots"
+import { interrupt, queue, SILENCE, stepTalk, type Talk } from "./talk"
+import type { Terrain } from "./terrain"
+import { createTrick, stepTrick, type Trick } from "./trick"
+
+const SHOOT_EVERY = 8
+const DEAD_STEPS = 100
+const IDLE_STEPS = 8 * STEPS_PER_SECOND
+/** From when Waldo says that something changes until it does. */
+export const TELL_STEPS = 80
+/** From meeting the dragon until Waldo changes the gun. */
+const FIREPROOF_STEPS = 230
+
+type Beat = keyof typeof SCRIPT
+
+/** What Waldo says as the player gets somewhere, in this order. */
+const BEATS: readonly (readonly [number, Beat])[] = [
+  [0, "intro"],
+  [600, "lava"],
+  [1200, "goons"],
+  [LEVEL.lakeX, "lake"],
+  [2750, "moreGoons"],
+  [3180, "babyLava"],
+  [LEVEL.arena.left - 250, "quiet"],
+]
+
+/** What happened in a step, for whoever shows it or makes it heard. */
+export type GameEvent =
+  | "jump"
+  | "dash"
+  | "shoot"
+  | "hit"
+  | "burnUp"
+  | "hurt"
+  | "die"
+  | "goonDown"
+  | "spit"
+  | "sizzle"
+  | "scribble"
+  | "win"
+
+export type Game = Readonly<{
+  step: number
+  random: number
+  phase: "playing" | "dead" | "won"
+  /** The step in which this phase began. */
+  phaseSince: number
+  player: Player
+  terrain: Terrain
+  trick: Trick
+  goons: readonly Goon[]
+  shots: readonly Shot[]
+  fires: readonly Fire[]
+  beast: Beast | null
+  weapon: Weapon
+  /** The step in which a change comes that Waldo has told of. */
+  rocksAt: number | null
+  waterAt: number | null
+  /** Steps for which the dragon has been burning. */
+  burning: number
+  talk: Talk
+  /** How many of the beats he has told. */
+  beats: number
+  crossed: boolean
+  remarks: Readonly<Record<keyof typeof REMARKS, number>>
+  checkpoint: number
+  reload: number
+  idle: number
+  /** The last step in which Waldo changed something. */
+  changedAt: number
+  events: readonly GameEvent[]
+}>
+
+const terrainOf = (
+  trick: Trick,
+  hasRocks: boolean,
+  isFighting: boolean,
+): Terrain => ({
+  left: isFighting ? LEVEL.arena.left : 0,
+  right: LEVEL.arena.right,
+  pits: [...LEVEL.pits, trick.pit],
+  platforms: hasRocks ? LEVEL.rocks : [],
+})
+
+export const createGame = (seed: number): Game => {
+  const trick = createTrick(LEVEL.trick)
+  return {
+    step: 0,
+    random: seedRandom(seed),
+    phase: "playing",
+    phaseSince: 0,
+    player: createPlayer(LEVEL.start),
+    terrain: terrainOf(trick, false, false),
+    trick,
+    goons: LEVEL.goons.map(createGoon),
+    shots: [],
+    fires: [],
+    beast: null,
+    weapon: "bullet",
+    rocksAt: null,
+    waterAt: null,
+    burning: 0,
+    talk: SILENCE,
+    beats: 0,
+    crossed: false,
+    remarks: { dead: 0, burnt: 0, idle: 0 },
+    checkpoint: LEVEL.start,
+    reload: 0,
+    idle: 0,
+    changedAt: -Infinity,
+    events: [],
+  }
+}
+
+/** Has Waldo say at once what he says to something that just happened. */
+const exclaim = (game: Game, ...beats: Beat[]): Game => ({
+  ...game,
+  talk: interrupt(
+    beats.flatMap((beat) => [...SCRIPT[beat]]),
+    game.step,
+  ),
+})
+
+const remark = (game: Game, kind: keyof typeof REMARKS): Game => {
+  const count = game.remarks[kind]
+  const texts = REMARKS[kind]
+  return {
+    ...game,
+    talk: interrupt([texts[count % texts.length]], game.step),
+    remarks: { ...game.remarks, [kind]: count + 1 },
+  }
+}
+
+const event = (game: Game, ...events: GameEvent[]): Game => ({
+  ...game,
+  events: [...game.events, ...events],
+})
+
+const change = (game: Game): Game =>
+  event({ ...game, changedAt: game.step }, "scribble")
+
+const respawn = (game: Game): Game => {
+  const isDragon = game.beast?.kind === "dragon"
+  const start = isDragon ? LEVEL.arena.left + 200 : game.checkpoint
+  return {
+    ...game,
+    phase: "playing",
+    phaseSince: game.step,
+    player: createPlayer(start),
+    terrain: terrainOf(game.trick, game.terrain.platforms.length > 0, isDragon),
+    goons: LEVEL.goons.map(createGoon),
+    shots: [],
+    fires: [],
+    beast: isDragon ? createDragon(LEVEL.arena.right - 300) : null,
+    burning: 0,
+    waterAt: null,
+    idle: 0,
+  }
+}
+
+const movePlayer = (game: Game, input: Input): Game => {
+  const before = game.player
+  let player = stepPlayer(before, input, game.terrain)
+  let next = game
+  if (before.vy >= 0 && player.vy < 0) next = event(next, "jump")
+  if (player.dashLeft > before.dashLeft) next = event(next, "dash")
+  if (player.inLava) {
+    const burnt = burn(player)
+    if (burnt.hp < player.hp) next = remark(event(next, "hurt"), "burnt")
+    player = burnt
+  }
+  return { ...next, player }
+}
+
+const shoot = (game: Game, input: Input): Game => {
+  const reload = Math.max(0, game.reload - 1)
+  const { player, weapon } = game
+  if (!input.shoot || reload > 0 || player.dashLeft > 0) {
+    return { ...game, reload }
+  }
+  const chest = player.y - (player.ducking ? 24 : 50)
+  const from = {
+    x: player.x + player.aim.x * 40,
+    y: chest + player.aim.y * 40,
+  }
+  const shots = [...game.shots, fireShot(weapon, from, player.aim)]
+  return event({ ...game, shots, reload: SHOOT_EVERY }, "shoot")
+}
+
+const moveShots = (game: Game): Game => {
+  let next = game
+  let { beast } = game
+  let goons = [...game.goons]
+  let fires = [...game.fires]
+  const shots: Shot[] = []
+  for (const shot of game.shots.map(stepShot)) {
+    const box = shotBox(shot)
+    if (shot.life <= 0) continue
+    const goon = goons.find((each) => overlap(goonBox(each), box))
+    if (goon) {
+      const hit = { ...goon, hp: goon.hp - 1 }
+      goons = goons.flatMap((each) =>
+        each !== goon ? [each] : hit.hp > 0 ? [hit] : [],
+      )
+      next = event(next, hit.hp > 0 ? "hit" : "goonDown")
+      continue
+    }
+    const fire = fires.find((each) => overlap(fireBox(each), box))
+    if (fire) {
+      if (shot.kind === "water") fires = fires.filter((each) => each !== fire)
+      next = event(next, shot.kind === "water" ? "sizzle" : "burnUp")
+      continue
+    }
+    if (beast && overlap(beastBox(beast), box)) {
+      const hit = hitBeast(beast, shot.kind)
+      if (hit !== beast) next = event(next, "hit")
+      else if (beast.kind === "dragon") next = event(next, "burnUp")
+      beast = hit
+      continue
+    }
+    shots.push(shot)
+  }
+  return { ...next, shots, goons, fires, beast }
+}
+
+const moveEnemies = (game: Game): Game => {
+  const { player } = game
+  const goons = game.goons.map((goon) => stepGoon(goon, player.x))
+  const fires = game.fires.map(stepFire).filter(({ life }) => life > 0)
+  if (!game.beast) return { ...game, goons, fires }
+  const moved = stepBeast(game.beast, player, LEVEL.arena, game.random)
+  const next: Game = {
+    ...game,
+    goons,
+    fires: [...fires, ...moved.fires],
+    beast: moved.beast,
+    random: moved.random,
+  }
+  return moved.fires.length > 0 ? event(next, "spit") : next
+}
+
+const hurtPlayer = (game: Game): Game => {
+  const { player, beast } = game
+  const box = playerBox(player)
+  const touched =
+    game.goons.some((goon) => overlap(goonBox(goon), box)) ||
+    game.fires.some((fire) => overlap(fireBox(fire), box)) ||
+    (beast && isDangerous(beast) && overlap(biteBox(beast), box))
+  if (!touched || player.safe > 0) return game
+  return event({ ...game, player: hurt(player) }, "hurt")
+}
+
+/** Has Waldo tell his story, and change it. */
+const tell = (before: Game, game: Game): Game => {
+  let next = game
+  const { step, player } = game
+
+  const beat = BEATS[next.beats]
+  if (beat && player.x >= beat[0]) {
+    const [, name] = beat
+    // Only the first ones wait for each other: later, he keeps up with the player.
+    next = { ...exclaim(next, name), beats: next.beats + 1 }
+    if (name === "lake") {
+      next = {
+        ...next,
+        rocksAt: step + TELL_STEPS * 2,
+        talk: queue(next.talk, SCRIPT.rocks),
+      }
+    }
+  }
+  if (step === next.rocksAt) next = change(next)
+
+  if (next.trick.sprung && !before.trick.sprung) {
+    next = change(exclaim(next, "wider"))
+  }
+  if (!next.crossed && player.grounded && player.x > next.trick.pit.right) {
+    next = { ...next, crossed: true }
+    if (next.trick.sprung) next = exclaim(next, "crossed")
+  }
+
+  const { beast } = next
+  if (!beast && player.x > LEVEL.arena.left + 300) {
+    next = change({
+      ...exclaim(next, "tiger"),
+      beast: createTiger(LEVEL.arena.right - 280),
+      checkpoint: LEVEL.checkpoints[LEVEL.checkpoints.length - 1],
+    })
+  }
+  if (beast && before.beast) {
+    if (beast.kind !== before.beast.kind) {
+      next = change({ ...exclaim(next, "dragon"), fires: [] })
+    }
+    if (beast.mood !== before.beast.mood) {
+      if (beast.mood === "doused") next = exclaim(next, "doused")
+      if (beast.mood === "rising" && before.beast.mood === "doused") {
+        next = change(exclaim(next, "lighter"))
+      }
+      if (beast.mood === "beaten") {
+        next = event(
+          {
+            ...exclaim(next, "won"),
+            phase: "won",
+            phaseSince: step,
+            fires: [],
+          },
+          "win",
+        )
+      }
+    }
+  }
+
+  if (beast?.kind === "dragon" && next.weapon === "bullet") {
+    if (beast.mood !== "drawn") {
+      next = { ...next, burning: next.burning + 1 }
+      if (next.burning === 60) next = exclaim(next, "fireproof")
+      if (next.burning === FIREPROOF_STEPS) {
+        next = { ...exclaim(next, "water"), waterAt: step + TELL_STEPS }
+      }
+    }
+    if (step === next.waterAt) next = change({ ...next, weapon: "water" })
+  }
+  return next
+}
+
+export const stepGame = (before: Game, input: Input): Game => {
+  const step = before.step + 1
+  let game: Game = {
+    ...before,
+    step,
+    events: [],
+    talk: stepTalk(before.talk, step),
+  }
+
+  if (game.phase === "dead") {
+    return step - game.phaseSince < DEAD_STEPS ? game : respawn(game)
+  }
+  const isNewPress = input.jump && !before.player.last.jump
+  if (game.phase === "won" && !game.talk.said && isNewPress) {
+    return createGame(game.random)
+  }
+
+  game = movePlayer(game, input)
+  const trick = stepTrick(game.trick, game.player)
+  const hasRocks = game.rocksAt !== null && step >= game.rocksAt
+  game = { ...game, trick }
+  game = moveShots(shoot(game, input))
+  game = moveEnemies(game)
+  if (game.phase === "playing") game = hurtPlayer(game)
+  game = tell(before, game)
+
+  const { player } = game
+  const reached = LEVEL.checkpoints.filter((x) => player.x >= x)
+  const isIdle = Object.values(input).every((held) => !held)
+  game = {
+    ...game,
+    terrain: terrainOf(trick, hasRocks, game.beast !== null),
+    checkpoint: Math.max(game.checkpoint, ...reached),
+    idle: isIdle && !game.talk.said ? game.idle + 1 : 0,
+  }
+  if (game.idle === IDLE_STEPS && game.phase === "playing") {
+    game = remark(game, "idle")
+  }
+
+  if (game.player.hp === 0 && game.phase === "playing") {
+    game = event(remark(game, "dead"), "die")
+    game = { ...game, phase: "dead", phaseSince: step }
+  }
+  return game
+}

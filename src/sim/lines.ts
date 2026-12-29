@@ -1,0 +1,56 @@
+/*
+ * All that Waldo says. These are drafts: Jacob approves them, and will say them
+ * himself later.
+ */
+
+/** Said in this order. */
+export const SCRIPT = {
+  intro: [
+    "Okay so you're a guy.",
+    "And you have a gun.",
+    "And you're in... the FOREST OF DEATH.",
+    "It's three trees but it's a really big forest.",
+  ],
+  lava: ["And there's lava. Don't touch it. It's lava."],
+  goons: ["And then bad guys come. Like a hundred. Like two."],
+  lake: ["Okay NOW it's a whole LAKE of lava and there's no way across."],
+  rocks: ["Fine. There's rocks. You're welcome."],
+  moreGoons: ["And another bad guy and he's the strong one."],
+  babyLava: ["Aww, look. Baby lava. You can totally jump that."],
+  wider: ["Nope! It's WIDER!"],
+  crossed: [
+    "Dashing doesn't count. I'm letting you have it, but it doesn't count.",
+  ],
+  quiet: ["And then nothing happened and it was safe. The end."],
+  tiger: ["PSYCH. It's a TIGER."],
+  dragon: [
+    "No. No no no. It wasn't a tiger.",
+    "It was a DRAGON. The whole time.",
+  ],
+  fireproof: ["Bullets don't work. They burn up. Because it's FIRE."],
+  water: ["And your gun's a WATER gun now. Ha ha. Good luck."],
+  doused: ["Wait. No. You can't put it OUT."],
+  lighter: ["Well, it has a lighter. So."],
+  won: [
+    "That was the baby one.",
+    "The real one's on the next page and it's way bigger.",
+    "...You can go again if you want. I don't care.",
+  ],
+} as const
+
+/** One of these at a time, in turn. */
+export const REMARKS = {
+  dead: [
+    "You're dead. That's it. ...Okay FINE, you can go again.",
+    "Dead. I didn't even do anything that time.",
+    "Do you want me to make it easier? Too bad.",
+    "My cousin beat this and he's five.",
+    'You have to say "I died" or it doesn\'t count.',
+  ],
+  burnt: ["It's LAVA. I SAID it was lava.", "Your butt's on fire."],
+  idle: [
+    "Are you gonna go or what.",
+    "Hello? It's still your turn.",
+    "I'm gonna get a snack. Don't touch my notebook.",
+  ],
+} as const

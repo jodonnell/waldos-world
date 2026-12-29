@@ -1,0 +1,59 @@
+import type { Game } from "@/src/sim/game"
+import { beastBox } from "@/src/sim/beast"
+import { NO_INPUT, type Input } from "@/src/sim/input"
+import { RUN_SPEED } from "@/src/sim/player"
+
+/** Plays the game, not well, but well enough to get to the end of it. */
+export const botInput = (game: Game): Input => {
+  const { player, beast, fires, goons } = game
+  // Lets go of the buttons now and then, so that they can be pressed again.
+  const press = game.step % 4 !== 0
+  const input = { ...NO_INPUT, shoot: true }
+
+  const flame = fires.some(
+    ({ kind, x, vx }) =>
+      kind === "ground" &&
+      Math.abs(x - player.x) < 130 &&
+      Math.sign(player.x - x) === Math.sign(vx),
+  )
+
+  if (!beast) {
+    const ahead = player.x + RUN_SPEED * 2
+    const edge = game.terrain.pits.some(
+      ({ left, right }) => player.x < left && ahead + 5 > left && right > left,
+    )
+    const goon = goons.some(({ x }) => x > player.x && x - player.x < 110)
+    const overPit = game.terrain.pits.some(
+      ({ left, right }) => player.x > left && player.x < right,
+    )
+    const onRock = player.grounded && overPit
+    return {
+      ...input,
+      right: true,
+      jump: (edge || goon || onRock || !player.grounded) && press,
+      dash: overPit && player.vy > 5 && game.trick.sprung && press,
+    }
+  }
+
+  const away = beast.x > player.x ? "left" : "right"
+  const towards = beast.x > player.x ? "right" : "left"
+  const distance = Math.abs(beast.x - player.x)
+  if (beast.mood === "swoop") return { ...input, down: true }
+  if (beast.mood === "charge") {
+    return { ...input, jump: distance < 260 || !player.grounded }
+  }
+  if (beast.mood === "pounce") {
+    return { ...input, [towards]: true, dash: press }
+  }
+  if (flame) return { ...input, jump: true }
+  if (beast.mood === "hover") {
+    const box = beastBox(beast)
+    const rise = player.y - 50 - (box.top + box.height / 2)
+    // It is best hit from where it is straight up along the diagonal.
+    if (distance > rise + 60) return { ...input, [towards]: true, up: true }
+    if (distance < rise - 60) return { ...input, [away]: true }
+    return { ...input, lock: true, up: true, [towards]: true }
+  }
+  if (player.facing === (beast.x > player.x ? 1 : -1)) return input
+  return { ...input, [towards]: true }
+}
