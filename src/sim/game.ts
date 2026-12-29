@@ -209,8 +209,10 @@ const shoot = (game: Game, input: Input): Game => {
     return { ...game, reload }
   }
   const chest = player.y - (player.ducking ? 24 : 50)
+  // Aimed up, the gun is held beside the head, as that is large.
+  const beside = player.aim.y < 0 ? player.facing * 30 : 0
   const from = {
-    x: player.x + player.aim.x * 40,
+    x: player.x + player.aim.x * 40 + beside,
     y: chest + player.aim.y * 40,
   }
   const shots = [...game.shots, fireShot(weapon, from, player.aim)]

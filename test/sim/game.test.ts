@@ -3,7 +3,7 @@ import { createGame, stepGame, type Game } from "@/src/sim/game"
 import { NO_INPUT, type Input } from "@/src/sim/input"
 import { LEVEL } from "@/src/sim/level"
 import { REMARKS, SCRIPT } from "@/src/sim/lines"
-import { MAX_HP } from "@/src/sim/player"
+import { HALF_WIDTH, MAX_HP } from "@/src/sim/player"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
 import { botInput } from "./bot"
 
@@ -59,6 +59,15 @@ describe("the first minute", () => {
 })
 
 describe("shooting", () => {
+  it("goes up beside the head, on the side that he looks to", () => {
+    const up = { ...NO_INPUT, up: true, shoot: true }
+    const right = stepGame(createGame(1), up)
+    expect(right.shots[0].x).toBeGreaterThan(right.player.x + HALF_WIDTH)
+    const turned = stepGame(createGame(1), { ...NO_INPUT, left: true })
+    const left = stepGame(turned, up)
+    expect(left.shots[0].x).toBeLessThan(left.player.x - HALF_WIDTH)
+  })
+
   it("goes on while it is held, and kills a bad guy", () => {
     const [goon] = LEVEL.goons
     const start = place(createGame(1), goon.min - 100)
