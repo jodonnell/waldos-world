@@ -4,7 +4,6 @@ import type { Goon } from "@/src/sim/goon"
 import { SHOOT_EVERY, type Game } from "@/src/sim/game"
 import { grown } from "@/src/sim/evolve"
 import { LEVEL } from "@/src/sim/level"
-import { DUEL_LEFT } from "@/src/sim/duels"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
 import type { Weapon } from "@/src/sim/shots"
 import { GROUND_Y, LAVA_Y, PAGE_HEIGHT, PAGE_WIDTH } from "@/src/sim/terrain"
@@ -43,7 +42,7 @@ import { createCreatures, turnsOf } from "./creatures"
 import { loadDrawings } from "./drawings"
 import { createGallery } from "./gallery"
 import { createFlames } from "./flames"
-import { createEaterArt } from "./duels/eater"
+import { createDuelArt } from "./duels/duels"
 import { fitPage } from "./fit"
 import {
   between,
@@ -197,14 +196,13 @@ export const createPixiView = async (): Promise<View> => {
   }
   const foePens = new Container()
   const front = new Graphics()
-  const [tiger, eater] = await Promise.all([createTigerArt(), createEaterArt()])
-  for (const each of [eater.behind, eater.front]) each.x = DUEL_LEFT
+  const [tiger, duels] = await Promise.all([createTigerArt(), createDuelArt()])
   const anime = createAnime(tiger.view)
   const grass = createGrass()
   world.addChild(anime.behind, grass.behind, moving, tiger.view, foePens)
-  world.addChild(creatures.view, flames.view, gallery.front, eater.behind)
+  world.addChild(creatures.view, flames.view, gallery.front, duels.behind)
   world.addChild(grass.front, arsenal.behind, front, arsenal.front)
-  world.addChild(anime.front, eater.front)
+  world.addChild(anime.front, duels.front)
   page.addChild(world)
   app.stage.addChild(page)
 
@@ -355,7 +353,7 @@ export const createPixiView = async (): Promise<View> => {
   warmUp(app.renderer, app.stage, [
     ...drawings.textures,
     ...tiger.textures,
-    ...eater.textures,
+    ...duels.textures,
   ])
 
   const camera = createCamera()
@@ -510,8 +508,7 @@ export const createPixiView = async (): Promise<View> => {
       }
       creatures.sweep()
       anime.show(game.beast, tiger.view, time)
-      const was = before.duel?.state ?? null
-      eater.show(was, game.duel?.state ?? null, alpha, time)
+      duels.show(before.duel, game.duel, alpha, time)
       grass.show(game.beast, tiger.view, time)
       for (const [name, { pen }] of figures) {
         if (shown.has(name)) continue

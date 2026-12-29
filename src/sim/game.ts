@@ -21,7 +21,9 @@ import {
   landOf,
   stepDuel,
   targetsOf,
+  TIGERS,
   type Fight,
+  type Tiger,
 } from "./duels"
 import { formOf, NOTHING_SEEN, type Kind, type Seen } from "./evolve"
 import {
@@ -38,7 +40,7 @@ import { REMARKS, SCRIPT } from "./lines"
 import { STEPS_PER_SECOND } from "./pace"
 import { burn, createPlayer, hurt, playerBox, stepPlayer } from "./player"
 import type { Player } from "./player"
-import { seedRandom } from "./random"
+import { randomBelow, seedRandom } from "./random"
 import {
   fireBox,
   fireShot,
@@ -169,6 +171,8 @@ export type Game = Readonly<{
   beast: Beast | null
   /** Instead of a beast, a fight as large as the page. */
   duel: Fight | null
+  /** The one that comes in this game. Who dies meets the same one again. */
+  tiger: Tiger
   weapon: Weapon
   /** The step in which a change comes that Waldo has told of. */
   rocksAt: number | null
@@ -217,9 +221,10 @@ export const createGame = (
   crew = NEW_CREW,
 ): Game => {
   const trick = createTrick(LEVEL.trick)
+  const { value, random } = randomBelow(seedRandom(seed), TIGERS.length)
   return {
     step: 0,
-    random: seedRandom(seed),
+    random,
     phase: "playing",
     phaseSince: 0,
     player: createPlayer(LEVEL.start),
@@ -237,6 +242,7 @@ export const createGame = (
     fires: [],
     beast: null,
     duel: null,
+    tiger: TIGERS[value],
     weapon: "bullet",
     rocksAt: null,
     waterAt: null,
@@ -257,10 +263,11 @@ export const createGame = (
 }
 
 /** Leaves out all that comes before the duel, to practise it. */
-export const atDuel = (game: Game): Game => ({
+export const atDuel = (game: Game, tiger = game.tiger): Game => ({
   ...game,
+  tiger,
   player: createPlayer(LEVEL.arena.left + 200),
-  duel: beginDuel(),
+  duel: beginDuel(tiger),
   beats: BEATS.length,
   crossed: true,
   rocksAt: 0,
@@ -324,7 +331,7 @@ const respawn = (game: Game): Game => {
     shots: [],
     fires: [],
     beast: isDragon ? createDragon(DRAGON_X) : null,
-    duel: game.duel && beginDuel(),
+    duel: game.duel && beginDuel(game.tiger),
     burning: 0,
     waterAt: null,
     idle: 0,
@@ -581,7 +588,7 @@ const tell = (before: Game, game: Game): Game => {
     })
   }
   if (beast?.mood === "growing") {
-    const duel = beginDuel()
+    const duel = beginDuel(game.tiger)
     next = hold(change({ ...next, beast: null, duel, fires: [] }), FREEZE.turn)
   }
   if (next.duel && healthOf(next.duel) <= 0) {

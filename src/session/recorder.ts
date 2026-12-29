@@ -1,4 +1,5 @@
 import type { Crew } from "@/src/sim/crew"
+import type { Tiger } from "@/src/sim/duels"
 import type { Seen } from "@/src/sim/evolve"
 import type { Game } from "@/src/sim/game"
 import type { Input } from "@/src/sim/input"
@@ -8,6 +9,7 @@ type Beginning = Readonly<{
   seen?: Seen
   crew?: Crew
   isAtDuel?: boolean
+  duel?: Tiger
 }>
 
 /** With the same rules, the beginning and the buttons give the same game again. */

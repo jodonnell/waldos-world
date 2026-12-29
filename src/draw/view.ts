@@ -1,3 +1,5 @@
+import { DUEL_LEFT } from "@/src/sim/duels"
+import { bodyAt, CHEAT, FEET } from "@/src/sim/toppler"
 import { lettersSaid } from "@/src/sim/talk"
 import { TELL_STEPS, type Game } from "@/src/sim/game"
 import { WALDOS } from "./creatures"
@@ -50,7 +52,7 @@ export const rocksDrawn = ({ rocksAt, step }: Game): number =>
 
 /** Where the tip of Waldo's pencil is, if it is there. Nobody ever sees him. */
 export const pencil = (game: Game, time: number): Place | null => {
-  const { player, beast, waterAt, trick, step } = game
+  const { player, beast, duel, waterAt, trick, step } = game
   /** Goes back and forth over what he draws. */
   const scribble = (x: number, y: number, width: number, height: number) => ({
     x: x + Math.sin(time * 0.55) * width,
@@ -62,6 +64,14 @@ export const pencil = (game: Game, time: number): Place | null => {
     return beast.artist === "anime"
       ? scribble(beast.x, beast.y + 40, 60, 6)
       : scribble(beast.x - 10, beast.y - 14, 45, 16)
+  }
+  if (duel?.name === "toppler" && duel.state.mood === "cheat") {
+    // Legs on its back, one after the other.
+    const next = (duel.state.t - CHEAT.reel) / CHEAT.each
+    const slot = Math.max(0, Math.min(FEET.length - 1, Math.floor(next)))
+    const body = bodyAt(duel.state)
+    const x = DUEL_LEFT + body.x + FEET[slot] * 0.9
+    return scribble(x, body.y - 150, 12, 40)
   }
   if (waterAt !== null && step < waterAt) {
     return scribble(player.x + player.facing * 34, player.y - 54, 14, 8)

@@ -17,16 +17,22 @@ const TEXT_SIZE = 36
 const LINE_HEIGHT = 50
 /** Between the hearts and what the kids have learned. */
 const WIDEST = 730
+/** On the ground there is nothing beside them. */
+const WIDEST_BELOW = 1100
 
 const jitter = (seed: number, index: number) =>
   Math.sin(seed * 12.9 + index * 78.2) * 1.3
 
-const wrap = (context: CanvasRenderingContext2D, text: string): string[] => {
+const wrap = (
+  context: CanvasRenderingContext2D,
+  text: string,
+  widest: number,
+): string[] => {
   const lines = [""]
   for (const word of text.split(" ")) {
     const last = lines[lines.length - 1]
     const longer = last ? `${last} ${word}` : word
-    if (context.measureText(longer).width <= WIDEST) {
+    if (context.measureText(longer).width <= widest) {
       lines[lines.length - 1] = longer
     } else lines.push(word)
   }
@@ -218,13 +224,20 @@ export const createOverlay = () => {
     if (!said) return
     context.font = `${TEXT_SIZE}px "${FONT}"`
     context.lineJoin = "round"
-    const lines = wrap(context, game.talk.said?.text ?? "")
+    // The one that has legs on its back as well leaves room only below it.
+    const isBelow = game.duel?.name === "toppler" && game.phase === "playing"
+    const lines = wrap(
+      context,
+      game.talk.said?.text ?? "",
+      isBelow ? WIDEST_BELOW : WIDEST,
+    )
+    const top = isBelow ? 716 - lines.length * LINE_HEIGHT : 92
     if (isHuge) {
       const widths = lines.map((each) => context.measureText(each).width)
       const half = Math.max(...widths) / 2 + 26
       const middle = PAGE_WIDTH / 2
-      const bottom = 112 + (lines.length - 1) * LINE_HEIGHT
-      scrap(middle - half, 50, middle + half, bottom)
+      const bottom = top + 20 + (lines.length - 1) * LINE_HEIGHT
+      scrap(middle - half, top - 42, middle + half, bottom)
     }
     // Broken up as the whole line will be, so that no word moves as it grows.
     let left = said.length
@@ -232,7 +245,7 @@ export const createOverlay = () => {
       const part = whole.slice(0, Math.max(0, left))
       left -= whole.length + 1
       const x = (PAGE_WIDTH - context.measureText(whole).width) / 2
-      const y = 92 + index * LINE_HEIGHT
+      const y = top + index * LINE_HEIGHT
       context.strokeStyle = "#fffef8"
       context.lineWidth = 10
       // Each letter shakes by itself, where it would have been anyway.

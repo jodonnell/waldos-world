@@ -41,6 +41,7 @@ import {
 } from "@/src/sim/eater"
 import { GROUND_Y, PAGE_HEIGHT, PAGE_WIDTH } from "@/src/sim/terrain"
 import { blend } from "./blend"
+import { bend, range, shake, spot } from "./shapes"
 import { createStage, cut, type Point, type Stage } from "./stage"
 
 type Piece = keyof typeof places
@@ -63,17 +64,6 @@ const THIGH = 200
 const ROOM = 80
 const HEAD_TOP = 66
 
-const shake = (time: number, by: number) => Math.sin(time * 1.9) * by
-const bend = (a: Point, b: Point, c: Point): Point[] =>
-  Array.from({ length: 15 }, (_, index) => {
-    const t = index / 14
-    const u = 1 - t
-    return [
-      u * u * a[0] + 2 * u * t * b[0] + t * t * c[0],
-      u * u * a[1] + 2 * u * t * b[1] + t * t * c[1],
-    ]
-  })
-const range = (count: number) => Array.from({ length: count }, (_, i) => i)
 /** Something as large as the page, in one color. */
 const cover = (on: On, tint: number, alpha: number) =>
   on.put("plain", -ROOM, -ROOM, {
@@ -82,22 +72,6 @@ const cover = (on: On, tint: number, alpha: number) =>
     tint,
     alpha,
   })
-/** A flat round shadow or light on the ground. */
-const spot = (
-  on: On,
-  x: number,
-  wide: number,
-  high: number,
-  tint: number,
-  alpha: number,
-) =>
-  on.put("disc", x, GROUND_Y + 6, {
-    wide: wide / 62,
-    high: high / 62,
-    tint,
-    alpha,
-  })
-
 /** One of those that walk on two feet of their own. */
 const walker = (
   on: On,

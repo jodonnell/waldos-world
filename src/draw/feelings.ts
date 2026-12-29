@@ -1,7 +1,7 @@
 import type { Game } from "@/src/sim/game"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
-import { DUEL_LEFT } from "@/src/sim/duels"
-import { GROUND_Y, PAGE_WIDTH } from "@/src/sim/terrain"
+import { faceOf } from "@/src/sim/duels"
+import { GROUND_Y } from "@/src/sim/terrain"
 
 /** How the kid feels, which is seen in its face and in how it stands. */
 export type Feeling = Readonly<{
@@ -69,12 +69,7 @@ const lasting = (game: Game, still: number): Kind => {
 
 /** Whatever is the most dangerous now, if it is near enough to be seen. */
 const watched = ({ player, beast, duel, fires, goons }: Game) => {
-  // Up at its head, or at what dangles in its mouth.
-  if (duel) {
-    const { isInside, head } = duel.state
-    const at = isInside ? { x: PAGE_WIDTH / 2, y: 250 } : head
-    return { x: at.x + DUEL_LEFT, y: at.y }
-  }
+  if (duel) return faceOf(duel)
   const far = ({ x, y }: { x: number; y: number }) =>
     Math.hypot(x - player.x, y - player.y)
   const near = [...fires, ...goons]
