@@ -10,6 +10,10 @@ export const SILENCE: Talk = { said: null, next: [] }
 
 const stepsFor = (text: string) => LEAST_STEPS + text.length * STEPS_PER_LETTER
 
+/** He says them faster than he waits, so that there is time to read. */
+export const lettersSaid = ({ text, since }: Said, step: number): number =>
+  Math.min(text.length, Math.floor((step - since) / 2) + 1)
+
 export const queue = (talk: Talk, texts: readonly string[]): Talk => ({
   ...talk,
   next: [...talk.next, ...texts],

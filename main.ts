@@ -1,5 +1,7 @@
 import "./style.css"
-import { test } from "./src/draw/test"
+import { createBoxView } from "./src/draw/boxes"
+import { play } from "./src/session/play"
+import { createSound } from "./src/sound/sound"
 
-await test()
+play(await createBoxView(), createSound())
 document.documentElement.dataset.started = "true"

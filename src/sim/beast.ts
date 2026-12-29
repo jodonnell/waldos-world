@@ -10,7 +10,7 @@ const SIZE = {
 const TIGER_HP = 45
 const DRAGON_HP = 50
 /** How much water puts the dragon out. */
-export const HEAT = 16
+const HEAT = 16
 
 export const DRAWN_STEPS = 110
 const PROWL_STEPS = 48
@@ -26,7 +26,7 @@ const SWOOP_STEPS = 75
 const SPIT_EVERY = 75
 const SPITS = 4
 const RISE_STEPS = 60
-export const DOUSED_STEPS = 240
+const DOUSED_STEPS = 240
 /** How far it stays from the walls. */
 const MARGIN = 190
 
