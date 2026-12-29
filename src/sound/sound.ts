@@ -1,5 +1,7 @@
 import type { Game, GameEvent } from "@/src/sim/game"
+import { SCRIPT } from "@/src/sim/lines"
 import { lettersSaid } from "@/src/sim/talk"
+import { createBand } from "./band/band"
 
 type Tone = Readonly<{
   type: OscillatorType | "noise"
@@ -77,7 +79,7 @@ const TONES: Readonly<Record<GameEvent, readonly Tone[]>> = {
 /** Waldo makes a sound for one letter in so many. */
 const LETTERS_PER_MUMBLE = 3
 
-/** Plays what happened in a step, and Waldo's mumbling. */
+/** Plays what happened in a step, Waldo's mumbling, and the band. */
 export const createSound = () => {
   const context = new AudioContext()
   const out = context.createGain()
@@ -88,6 +90,8 @@ export const createSound = () => {
   const noise = context.createBuffer(1, context.sampleRate, context.sampleRate)
   const samples = noise.getChannelData(0)
   for (let i = 0; i < samples.length; i += 1) samples[i] = Math.random() * 2 - 1
+
+  const band = createBand(context, limit)
 
   // A browser stays silent until the player has clicked or pressed a key.
   const wake = () => void context.resume()
@@ -140,12 +144,19 @@ export const createSound = () => {
   }
 
   return (game: Game) => {
+    band.prepare()
     if (context.state !== "running") return
     for (const event of new Set(game.events)) {
       const pitched = 0.92 + Math.random() * 0.16
       for (const each of TONES[event]) play(each, pitched)
     }
     const { said } = game.talk
+    // Whatever Waldo changes, nobody has told the band.
+    if (game.events.includes("scribble")) band.stumble()
+    const isCalling =
+      said?.text === SCRIPT.intro[0] &&
+      lettersSaid(said, game.step) < said.text.length
+    if (!isCalling) band.play(said !== null)
     if (!said) return
     const count = lettersSaid(said, game.step)
     if (count === lettersSaid(said, game.step - 1)) return
