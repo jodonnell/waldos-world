@@ -30,6 +30,7 @@ const BUTTONS: readonly (readonly [number, Action])[] = [
   [2, "shoot"], // X
   [3, "dash"], // Y
   [5, "lock"], // RB
+  [7, "dash"], // RT
   [12, "up"],
   [13, "down"],
   [14, "left"],

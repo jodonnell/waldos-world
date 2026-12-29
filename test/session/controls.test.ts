@@ -66,6 +66,11 @@ it("reads the gamepad: its buttons, its stick and its D-pad", () => {
   })
 })
 
+it("dashes with the right trigger", () => {
+  buttons = new Set([7])
+  expect(controls.read()).toMatchObject({ dash: true, lock: false })
+})
+
 it("doesn't miss a tap that is over before the next step", () => {
   key("keydown", "KeyZ")
   key("keyup", "KeyZ")
