@@ -1,5 +1,6 @@
 import type { Game, GameEvent } from "@/src/sim/game"
 import { isHidden, YELL_STEPS } from "@/src/sim/beast"
+import { levelOf } from "@/src/sim/crew"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
 import { SCRIPT } from "@/src/sim/lines"
 import { lettersSaid } from "@/src/sim/talk"
@@ -114,6 +115,15 @@ const HEART = [
 ]
 const HEART_EVERY = 56
 
+/** From this level on, Oscar has a real studio. */
+const STUDIO = 6
+/** How low and how high he can go. */
+const VOICE = { low: 130, high: 720 }
+/** Where a mouth rings that says "ee" or "oo", and by how much more if it only blows. */
+const EE = [380, 2300]
+const OO = [340, 850]
+const BREATH = 1.7
+
 /** Waldo makes a sound for one letter in so many. */
 const LETTERS_PER_MUMBLE = 3
 
@@ -169,6 +179,48 @@ export const createSound = () => {
     }
   }
 
+  /** The same as Oscar does it with his mouth: "pew", "pkhh" and "bwoo". */
+  const say = (
+    { type, from, to, seconds, volume }: Tone,
+    part: number,
+    pitched: number,
+  ) => {
+    const now = context.currentTime
+    const isBreath = type === "noise"
+    const long = Math.max(isBreath ? 0.09 : 0.14, Math.min(1.2, seconds * 1.2))
+    const gain = context.createGain()
+    gain.gain.setValueAtTime(0.001, now)
+    gain.gain.exponentialRampToValueAtTime(volume * part * 2.2, now + 0.012)
+    gain.gain.exponentialRampToValueAtTime(0.001, now + long)
+    gain.connect(out)
+    const source = isBreath
+      ? context.createBufferSource()
+      : context.createOscillator()
+    if (source instanceof AudioBufferSourceNode) source.buffer = noise
+    else {
+      source.type = "sawtooth"
+      const { low, high } = VOICE
+      const sung = (hertz: number) =>
+        Math.max(low, Math.min(high, hertz)) * pitched
+      source.frequency.setValueAtTime(sung(from), now)
+      source.frequency.exponentialRampToValueAtTime(sung(to), now + long)
+    }
+    // His mouth opens or closes as it goes up or down.
+    const shapes = from > to ? [EE, OO] : [OO, EE]
+    shapes[0].forEach((hertz, index) => {
+      const mouth = context.createBiquadFilter()
+      mouth.type = "bandpass"
+      mouth.Q.value = isBreath ? 2 : 5
+      const wide = isBreath ? BREATH : 1
+      mouth.frequency.setValueAtTime(hertz * wide, now)
+      const end = shapes[1][index] * wide
+      mouth.frequency.exponentialRampToValueAtTime(end, now + long * 0.8)
+      source.connect(mouth).connect(gain)
+    })
+    source.start(now)
+    source.stop(now + long)
+  }
+
   /** A nasal little voice, at a pitch that goes with the letter. */
   const mumble = (letter: string, isLoud: boolean) => {
     const pitch = 250 + (letter.toLowerCase().charCodeAt(0) % 13) * 14
@@ -184,9 +236,18 @@ export const createSound = () => {
   return (game: Game) => {
     band.prepare()
     if (context.state !== "running") return
+    const real = Math.min(1, (levelOf(game.crew, "oscar") - 1) / (STUDIO - 1))
     for (const event of new Set(game.events)) {
       const pitched = 0.92 + Math.random() * 0.16
-      for (const each of TONES[event]) play(each, pitched)
+      const tones = TONES[event]
+      if (event === "levelUp") {
+        for (const each of tones) play(each)
+        continue
+      }
+      for (const each of tones) {
+        if (real > 0) play({ ...each, volume: each.volume * real }, pitched)
+        if (real < 1) say(each, 1 - real, pitched)
+      }
     }
     const { said } = game.talk
     // Whatever Waldo changes, nobody has told the band.
