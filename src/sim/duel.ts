@@ -30,7 +30,12 @@ export type Duel<State> = Readonly<{
   hazards: (state: State) => readonly Box[]
   /** What stops bullets. The first one that is hit counts. */
   targets: (state: State) => readonly Target[]
-  hit: (state: State, id: string) => State
+  /** If it matters, with where the shot was. */
+  hit: (
+    state: State,
+    id: string,
+    at?: Readonly<{ x: number; y: number }>,
+  ) => State
   /** From 1 down to 0, when it is won. */
   health: (state: State) => number
   /** What there is to stand on, and to fall into. */

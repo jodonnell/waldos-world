@@ -46,6 +46,11 @@ export const SCRIPT = {
   floor: ["Fine. The floor is LAVA. I just decided."],
   yourself: ["NOT YOURSELF! The other guy!"],
   atLast: ["Oh, NOW you do it right."],
+  // Drafts for Morgan's other tiger.
+  front: ["The head goes on the FRONT!"],
+  holes: ["It's full of HOLES! No wonder. I'm coloring them in."],
+  colored: ["HEY! I JUST colored that!"],
+  twoOfThem: ["Fine. TWO of them."],
   // Drafts for Benji's, which Jacob has seen in the lab.
   weird: ["BENJI. NO. What is WRONG with you."],
   eaten: ["Fine. It EATS you. The end."],
