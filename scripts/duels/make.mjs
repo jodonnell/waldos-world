@@ -5,9 +5,11 @@
  *
  * It writes assets/duels/<fight>.webp, and where each piece is on it to <fight>.json: its
  * frame, where in that its own 0, 0 is, and how many pixels there are for each on the page.
+ * And paper.webp, which can be repeated.
  */
 import { mkdirSync, writeFileSync } from "node:fs"
 import { chromium } from "@playwright/test"
+import { builder, paper } from "./builder.mjs"
 import { eater } from "./eater.mjs"
 import { toppler } from "./toppler.mjs"
 
@@ -48,7 +50,11 @@ const pack = (pieces) => {
 const browser = await chromium.launch()
 const page = await browser.newPage()
 mkdirSync(OUT, { recursive: true })
-for (const [name, { defs, pieces }] of Object.entries({ eater, toppler })) {
+for (const [name, { defs, pieces }] of Object.entries({
+  builder,
+  eater,
+  toppler,
+})) {
   const { sized, height } = pack(pieces)
   const url = await page.evaluate(
     async ({ sized: all, width, height: high, defs: shared }) => {
@@ -84,4 +90,17 @@ for (const [name, { defs, pieces }] of Object.entries({ eater, toppler })) {
   )
   console.log(name, WIDTH, height)
 }
+const url = await page.evaluate(async ({ size, svg }) => {
+  const canvas = document.createElement("canvas")
+  Object.assign(canvas, { width: size, height: size })
+  const image = new Image()
+  image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
+  await image.decode()
+  canvas.getContext("2d").drawImage(image, 0, 0)
+  return canvas.toDataURL("image/webp", 0.9)
+}, paper)
+writeFileSync(
+  new URL("paper.webp", OUT),
+  Buffer.from(url.split(",")[1], "base64"),
+)
 await browser.close()
