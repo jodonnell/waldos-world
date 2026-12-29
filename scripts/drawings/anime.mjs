@@ -149,7 +149,34 @@ const bird = {
 }
 
 export const tools = { cel, eye, blush, shout, glint, st, INK }
+const ribbon = (d, base, shade) =>
+  `<path d="${d}" fill="none" ${st} stroke-width="25"/><path d="${d}" fill="none" stroke="${shade}" stroke-width="14" stroke-linecap="round"/><path d="${d}" fill="none" stroke="${base}" stroke-width="7" stroke-linecap="round" transform="translate(-2 -2)"/>`
+const star = (x, y, s) =>
+  `<path transform="translate(${x} ${y}) scale(${s})" d="M0 -20 L5 -5 L20 0 L5 5 L0 20 L-5 5 L-20 0 L-5 -5Z" fill="#fff"/>`
+const jelly = {
+  armBack: ribbon(
+    "M178 238 C140 290 214 320 168 372 C150 396 160 414 176 424",
+    "#ffb3e6",
+    "#d94fb0",
+  ),
+  armFront: ribbon(
+    "M302 238 C340 290 266 320 312 372 C330 396 320 414 304 424",
+    "#ffb3e6",
+    "#d94fb0",
+  ),
+  armMiddle:
+    ribbon("M222 244 C196 300 252 330 218 388", "#b9f4ff", "#3f8fe8") +
+    ribbon("M260 244 C286 300 230 330 264 388", "#b9f4ff", "#3f8fe8"),
+  body: `<ellipse cx="240" cy="160" rx="176" ry="140" fill="#8fe9ff" opacity=".22"/>${cel(
+    "M96 226 C74 96 150 30 240 30 C330 30 406 96 384 226 C366 252 346 226 326 240 C304 258 286 232 264 246 C248 256 232 256 216 246 C194 232 176 258 154 240 C134 226 114 252 96 226Z",
+    "#7fd6ff",
+    "#5a4fe0",
+    [12, -18],
+    '<ellipse cx="240" cy="70" rx="92" ry="34" fill="#c9f6ff"/><circle cx="150" cy="120" r="13" fill="#ff8fd2"/><circle cx="330" cy="116" r="15" fill="#ff8fd2"/><circle cx="240" cy="66" r="12" fill="#ff8fd2"/>',
+  )}${eye(188, 168, 0.92, 1)}${eye(292, 168, 0.92, -1)}${blush(138, 212)}${blush(342, 212)}${shout(240, 214, 0.5)}${glint("M120 150 Q130 90 176 64")}${star(376, 70, 1.3)}${star(98, 62, 0.9)}`,
+}
+
 export const anime = {
   defs: DEFS,
-  creatures: { hopper, thrower, strong, bird },
+  creatures: { hopper, thrower, strong, bird, jelly },
 }

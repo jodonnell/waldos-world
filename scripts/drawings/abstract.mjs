@@ -112,6 +112,13 @@ const bird = {
   body: `${poly("170,366 70,316 96,366", R)}${poly("170,370 60,372 96,416", K)}${rect(216, 412, 8, 28, K)}${rect(252, 412, 8, 28, K)}${rect(208, 433, 26, 8, O)}${rect(246, 433, 26, 8, O)}<path d="M146 352 A102 76 0 0 1 350 352Z" fill="${B}"/><path d="M146 352 A102 72 0 0 0 350 352Z" fill="${T}"/><path d="M248 352 L350 352 A102 72 0 0 1 248 424Z" fill="${Y}"/>${poly("342,312 428,340 342,350", O)}${poly("342,350 412,352 342,378", K)}${poly("236,284 252,216 272,280", K)}${poly("268,280 296,226 304,290", R)}${roundEye(284, 326, 31, O)}${circle(190, 372, 12, C)}${circle(222, 388, 9, C)}${rect(254, 290, 70, 10, K, 16)}`,
 }
 
+const jelly = {
+  armBack: `${poly("160,238 196,238 178,306", K)}${circle(178, 326, 20, O)}${half(178, 326, 20, Y)}${poly("160,350 196,350 178,424", B)}`,
+  armFront: `${rect(290, 238, 24, 60, R)}${poly("282,300 322,300 302,346", Y)}${circle(302, 366, 18, T)}${rect(298, 384, 8, 44, K)}`,
+  armMiddle: `<path d="M240 244 l-22 26 l44 24 l-44 24 l44 24 l-44 24 l30 22" fill="none" stroke="${K}" stroke-width="10"/>${circle(248, 396, 17, P)}`,
+  body: `${half(240, 230, 158, V, -90)}<path d="M240 72 A158 158 0 0 1 398 230 L240 230Z" fill="${B}"/><path d="M240 72 A158 158 0 0 0 128 118 L240 230Z" fill="${P}"/>${poly("240,72 292,128 240,150", O)}${rect(76, 222, 328, 20, K)}${[0, 1, 2, 3, 4, 5].map((i) => half(108 + i * 53, 242, 24, [Y, T, R, C, O, T][i], 90)).join("")}${roundEye(184, 172, 38, R)}${squareEye(292, 176, 30, 9, O)}${circle(330, 116, 13, Y)}${rect(146, 112, 74, 12, K, 18)}${rect(256, 122, 74, 12, K, -16)}`,
+}
+
 export const tools = {
   circle,
   poly,
@@ -132,5 +139,5 @@ export const tools = {
 }
 export const abstract = {
   defs: "",
-  creatures: { hopper, thrower, strong, bird },
+  creatures: { hopper, thrower, strong, bird, jelly },
 }

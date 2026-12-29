@@ -143,6 +143,30 @@ const bird = {
   )}${tube("M282 304 C276 280 284 270 280 254", 9)}${tube("M318 302 C326 280 318 266 328 250", 9)}${eye(280, 246, 23, 0.3)}${eye(330, 240, 27, 0.2, "#3f86b0")}<path d="M282 372 C306 366 330 362 350 352 C350 374 320 390 292 390Z" fill="#5a1226" ${st}/>${teeth(292, 370, 48, 9, 6)}`,
 }
 
+/* A brain in a shower cap that has legs, a hand, and too many teeth. */
+const jelly = {
+  armBack:
+    tube("M178 238 C160 290 196 330 172 396", 22) +
+    hairs([
+      [166, 300, -11, 5],
+      [184, 330, 11, 5],
+      [172, 356, -11, 5],
+    ]) +
+    shoe(172, 440, "#d8435e"),
+  armFront:
+    tube("M302 238 C330 290 290 330 306 396", 22) +
+    hairs([
+      [324, 300, 11, 5],
+      [300, 332, -11, 5],
+      [308, 360, 11, 5],
+    ]) +
+    heel(306, 438, "#6fa83c"),
+  armMiddle:
+    tube("M240 244 C214 280 266 306 240 344", 20, "#f2a0a4", "#c4586e") +
+    hand(240, 344, 180, 1.15),
+  body: `<path d="M92 226 C70 100 150 34 240 34 C330 34 410 100 388 226Z" fill="url(#gum)" ${st}/><path d="M240 40 C222 70 258 96 238 128 M132 96 q26 -6 24 22 t30 18 M186 58 q22 12 6 34 t20 32 M348 96 q-26 -6 -24 22 t-30 18 M294 58 q-22 12 -6 34 t-20 32 M104 160 q22 -14 34 6 M376 160 q-22 -14 -34 6" fill="none" stroke="#8f2340" stroke-width="7" stroke-linecap="round"/><path d="M86 222 C120 206 360 206 394 222 L388 250 C340 262 140 262 92 250Z" fill="#5a1226" ${st}/>${teeth(100, 222, 280, 22, 13)}${teeth(112, 252, 256, 13, 12, false)}${eye(176, 158, 36, 0.5)}${eye(262, 146, 46, 0.8, "#3f86b0")}${eye(334, 170, 24, 1.2, "#b0703f")}`,
+}
+
 export const tools = {
   eye,
   tube,
@@ -158,5 +182,5 @@ export const tools = {
 }
 export const weird = {
   defs: DEFS,
-  creatures: { hopper, thrower, strong, bird },
+  creatures: { hopper, thrower, strong, bird, jelly },
 }

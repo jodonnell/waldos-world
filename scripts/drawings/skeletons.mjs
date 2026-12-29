@@ -54,6 +54,17 @@ export const skeletons = {
     scale: 0.27,
     joints: { wingFar: [250, 335], body: [240, 365], wingNear: [225, 350] },
   },
+  // What hangs from it swings, each by itself.
+  jelly: {
+    ...PAGE,
+    scale: 0.27,
+    joints: {
+      armBack: [178, 238],
+      armFront: [302, 238],
+      armMiddle: [240, 244],
+      body: [240, 240],
+    },
+  },
   ...Object.fromEntries(
     [
       ["birds", 0.42],

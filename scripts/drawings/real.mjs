@@ -86,6 +86,29 @@ const strong = {
     for(int i=0;i<13;i++){float a=float(i)-6.;put(d,cap(p,vec3(240.+a*8.,84.+abs(a)*2.,10.),vec3(240.+a*13.,48.+abs(a)*5.+8.*h1(vec3(a+9.)),14.+4.*sin(a)),2.6,.4),LEAF,vec3(.28,.5,.07));}}`),
 }
 
+/* A real moon jelly. Light goes through it, so it is painted and has no body. */
+const jelly = {
+  armBack: {
+    paint: `for(int i=0;i<5;i++){float a=float(i);float y=(q.y-236.)/(150.+18.*sin(a*2.+1.));if(y<0.||y>1.)continue;float x=178.+(a-2.)*7.+1.*sin(y*7.+a*.9+1.)*(5.+11.*y);float w=mix(9.,1.6,y)*(1.+.45*sin(y*46.+a*3.));float l=(q.x-x)/w;float e=smoothstep(1.15,.2,abs(l))*(1.-smoothstep(.72,1.,y));vec3 k=mix(vec3(.96,.78,.86),vec3(.62,.72,.95),y+.25*sin(a))*(.72+.5*(1.-abs(l)));c.rgb=mix(c.rgb,k,e);c.a=max(c.a,e*.86);}`,
+  },
+  armFront: {
+    paint: `for(int i=0;i<5;i++){float a=float(i);float y=(q.y-236.)/(150.+18.*sin(a*2.+4.));if(y<0.||y>1.)continue;float x=302.+(a-2.)*7.+-1.*sin(y*7.+a*.9+4.)*(5.+11.*y);float w=mix(9.,1.6,y)*(1.+.45*sin(y*46.+a*3.));float l=(q.x-x)/w;float e=smoothstep(1.15,.2,abs(l))*(1.-smoothstep(.72,1.,y));vec3 k=mix(vec3(.96,.78,.86),vec3(.62,.72,.95),y+.25*sin(a))*(.72+.5*(1.-abs(l)));c.rgb=mix(c.rgb,k,e);c.a=max(c.a,e*.86);}`,
+  },
+  armMiddle: {
+    paint: `for(int i=0;i<5;i++){float a=float(i);float y=(q.y-236.)/(150.+18.*sin(a*2.+2.));if(y<0.||y>1.)continue;float x=240.+(a-2.)*7.+1.*sin(y*7.+a*.9+2.)*(5.+11.*y);float w=mix(9.,1.6,y)*(1.+.45*sin(y*46.+a*3.));float l=(q.x-x)/w;float e=smoothstep(1.15,.2,abs(l))*(1.-smoothstep(.72,1.,y));vec3 k=mix(vec3(.96,.78,.86),vec3(.62,.72,.95),y+.25*sin(a))*(.72+.5*(1.-abs(l)));c.rgb=mix(c.rgb,k,e);c.a=max(c.a,e*.86);}`,
+  },
+  body: {
+    paint: `vec2 u=(q-vec2(240.,206.))/vec2(152.,164.);float an=atan(u.y,u.x);float rim=1.+.016*sin(an*34.);float hem=.24+.05*cos(u.x*19.)+.03*u.x*u.x;
+      float r=length(u)/rim;float in_=smoothstep(1.,.975,r)*smoothstep(hem,hem-.05,u.y);float thick=sqrt(max(0.,1.-r*r));
+      vec3 k=mix(vec3(.80,.90,1.),vec3(.34,.50,.86),thick*.75);float a=mix(.93,.62,smoothstep(0.,.75,thick));
+      float ribs=pow(abs(sin(atan(u.x,1.15-u.y*.6)*26.)),7.);k+=ribs*.13*smoothstep(-.9,.2,u.y);k*=.86+.3*fbm(vec3(q*.03,1.));
+      for(int i=0;i<4;i++){float f=float(i);vec2 m=vec2(-.42+.28*f,-.26-.05*abs(1.5-f));vec2 v=(u-m)*vec2(1.,.82);float d=length(v);float ring=smoothstep(.055,.02,abs(d-.115))*smoothstep(-.12,.0,v.y*.6+.09);k=mix(k,vec3(.95,.42,.62),ring*.9);k=mix(k,vec3(1.,.78,.86),smoothstep(.1,.02,d)*.45);a=max(a,ring*.92);}
+      float edge=smoothstep(.86,1.,r);k=mix(k,vec3(.95,.98,1.),edge*.75);a=max(a,edge*.95);float low=smoothstep(hem-.13,hem-.03,u.y);k=mix(k,vec3(.90,.80,.94),low*.75);a=max(a,low*.95);
+      vec2 h=(u-vec2(-.42,-.62))*vec2(1.,1.7);h=vec2(h.x+h.y*.55,h.y-h.x*.45);k+=smoothstep(.24,.05,length(h))*.8;k+=smoothstep(.07,.02,length(u-vec2(.42,-.62)))*.5;
+      c=vec4(k,a*in_);`,
+  },
+}
+
 /* A kingfisher. */
 const feathers = (dx, dy, dark) => {
   const row = (n, from, to, long, wide, z, color) =>
@@ -150,6 +173,7 @@ export const real = {
   thrower,
   strong,
   bird,
+  jelly,
   tree0: thing(
     oak +
       crown([
