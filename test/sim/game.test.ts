@@ -8,6 +8,7 @@ import { GROUND_Y, PAGE_WIDTH } from "@/src/sim/terrain"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
 import { botInput } from "./bot"
 
+const HOPPER = LEVEL.goons.find(({ kind }) => kind === "hopper")!
 const MINUTE = 60 * STEPS_PER_SECOND
 
 /** Goes on until something is so. */
@@ -70,8 +71,7 @@ describe("shooting", () => {
   })
 
   it("goes on while it is held, and kills a bad guy", () => {
-    const [goon] = LEVEL.goons
-    const start = place(createGame(1), goon.min - 100)
+    const start = place(createGame(1), HOPPER.min - 100)
     const count = start.goons.length
     until(
       start,
@@ -84,15 +84,19 @@ describe("shooting", () => {
 
 describe("hitting something", () => {
   const shooting = () => ({ ...NO_INPUT, shoot: true })
-  const near = () => place(createGame(1), LEVEL.goons[0].min - 100)
+  const near = () => place(createGame(1), HOPPER.min - 100)
 
   it("knocks a bad guy back, and tells where he was hit", () => {
     let before = near()
-    let game = before
-    while (!game.impacts.some(({ kind }) => kind === "hit")) {
-      before = game
-      game = stepGame(game, shooting())
-    }
+    const game = until(
+      before,
+      (now) => {
+        before = now
+        return shooting()
+      },
+      ({ impacts }) => impacts.some(({ kind }) => kind === "hit"),
+      MINUTE,
+    )
     const hurt = game.goons.findIndex((goon) => goon.hurt > 0)
     expect(game.goons[hurt].x).toBeGreaterThan(before.goons[hurt].x)
     expect(game.impacts[0].y).toBeLessThan(GROUND_Y)
@@ -118,12 +122,26 @@ describe("hitting something", () => {
   })
 
   it("doesn't reach a bad guy who is still far out of sight", () => {
-    const start = place(createGame(1), LEVEL.goons[0].x - PAGE_WIDTH)
+    const start = place(createGame(1), HOPPER.x - PAGE_WIDTH)
     let game = start
     for (let i = 0; i < 3 * STEPS_PER_SECOND; i += 1) {
       game = stepGame(game, shooting())
     }
-    expect(game.goons).toEqual(start.goons)
+    const { hp } = start.goons.find(({ kind }) => kind === "hopper")!
+    expect(game.goons.find(({ kind }) => kind === "hopper")?.hp).toBe(hp)
+  })
+
+  it("shoots down what is thrown, but not a shaking of the ground", () => {
+    const after = (kind: "spiky" | "wave") => {
+      const start = createGame(1)
+      const { x, y } = start.player
+      const fire = { kind, x: x + 200, y: y - 50, vx: 0, vy: 0, life: 500 }
+      let game: Game = { ...start, fires: [fire] }
+      for (let i = 0; i < 20; i += 1) game = stepGame(game, shooting())
+      return game.fires.length
+    }
+    expect(after("spiky")).toBe(0)
+    expect(after("wave")).toBe(1)
   })
 
   it("tells where a shot ends in the ground", () => {

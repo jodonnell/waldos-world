@@ -1,13 +1,16 @@
 import {
+  CHEAT_STEPS,
   DRAGON_HP,
   DRAWN_STEPS,
   HURT_STEPS,
+  THROWS_AT,
   TIGER_HP,
   type Beast,
 } from "@/src/sim/beast"
 import type { Goon } from "@/src/sim/goon"
 import { RUN_SPEED, type Player } from "@/src/sim/player"
-import type { Weapon } from "@/src/sim/shots"
+import { FIRE_SIZE, type Fire, type Weapon } from "@/src/sim/shots"
+import { GROUND_Y } from "@/src/sim/terrain"
 import {
   burst,
   crayon,
@@ -547,73 +550,342 @@ const jaws = (
   return [lumpy([x, y], across, down, 1.9, INK, fill), scrawl(teeth, INK, 1.9)]
 }
 
-export const badGuy = (
-  goon: Goon,
-  isStrong: boolean,
-  isGone = false,
-): Stroke[] => {
-  const look: Look = isGone ? "gone" : goon.hurt > 0 ? "ouch" : "angry"
-  const skin = goon.hurt > 3 && !isGone ? FLASH : "#ffffff"
-  const step = goon.walking ? Math.sin(goon.x / 7) * 8 : 0
-  const arms = isStrong
-    ? [-1, 1].flatMap((side) => [
-        scrawl([
-          [side * 18, -30],
-          [side * 44, -30],
-          [side * 42, -62],
-        ]),
-        // Muscles.
-        lumpy([side * 33, -37], 13, 11, side),
+const spikyBall = (size: number, turn: number): Stroke[] => {
+  const points = Array.from({ length: 19 }, (_, index): Point => {
+    const angle = (index / 18) * Math.PI * 2 + turn
+    const reach = size * (index % 2 ? 0.62 : 1.1)
+    return [Math.cos(angle) * reach, Math.sin(angle) * reach]
+  })
+  return [
+    scrawl(points, INK, 2.4, "#ffffff"),
+    ...googly([0, 0], size * 0.24, "angry"),
+  ]
+}
+
+const hopper = (goon: Goon, look: Look, skin: string): Stroke[] => {
+  const isUp = goon.y < GROUND_Y
+  const high = isUp ? 24 : goon.mood === "ready" ? 5 : 15
+  // It has springs for legs.
+  const spring = (x: number) =>
+    scrawl(
+      Array.from({ length: 7 }, (_, index): Point => [
+        x + (index % 2 ? 6 : -6),
+        -high + (high * index) / 6,
+      ]),
+      INK,
+      2.2,
+    )
+  const arm = isUp ? -22 : 6
+  const doodle = [
+    scrawl([
+      [-19, -24],
+      [-36, -24 + arm],
+    ]),
+    scrawl([
+      [19, -24],
+      [36, -26 + arm],
+    ]),
+    ...[-14, -5, 4, 13].map((x, index) =>
+      scrawl(
+        [
+          [x, -44],
+          [x * 1.4 - 3, -60 + (index % 2) * 7],
+        ],
+        INK,
+        1.9,
+      ),
+    ),
+    lumpy([0, -23], 22, 23, 0.6, INK, skin),
+    ...googly([3, -29], 9, look),
+    ...brows([3, -38], 9, look),
+    ...jaws([3, -10], 14, 7),
+  ]
+  return [spring(-9), spring(10), ...place(doodle, [0, -high + 3])]
+}
+
+const thrower = (goon: Goon, look: Look, skin: string): Stroke[] => {
+  const isAfraid = goon.mood === "act"
+  const step = isAfraid ? Math.sin(goon.x / 6) * 13 : 0
+  const part = goon.mood === "ready" ? Math.min(1, goon.since / 24) : 0
+  const hand: Point = isAfraid ? [-30, -58] : [-20 - part * 12, -36 - part * 34]
+  const seen: Look = isAfraid && look === "angry" ? "sorry" : look
+  return [
+    scrawl([
+      [-6, -12],
+      [-9 + step, 0],
+    ]),
+    scrawl([
+      [7, -12],
+      [9 - step, 0],
+    ]),
+    scrawl([[15, -26], isAfraid ? [31, -60] : [34, -20]]),
+    // A long, thin one, with a silly hat.
+    lumpy([0, -35], 17, 26, 1.2, INK, skin),
+    scrawl(
+      [
+        [-17, -55],
+        [1, -84],
+        [15, -57],
+        [-18, -55],
+      ],
+      INK,
+      2.4,
+      "#ffffff",
+    ),
+    lumpy([1, -86], 4, 4, 0),
+    ...googly([3, -42], 8, seen),
+    ...brows([3, -51], 8, seen),
+    ...jaws([3, -23], 10, isAfraid ? 8 : 5),
+    scrawl([[-14, -28], hand]),
+    ...(goon.mood === "ready"
+      ? place(spikyBall(15, goon.since / 9), [hand[0], hand[1] - 12])
+      : []),
+    ...(isAfraid
+      ? [
+          scrawl(
+            [
+              [-22, -66],
+              [-30, -72],
+            ],
+            BLUE,
+            2.4,
+          ),
+          scrawl(
+            [
+              [-24, -54],
+              [-34, -55],
+            ],
+            BLUE,
+            2.4,
+          ),
+        ]
+      : []),
+  ]
+}
+
+const strongOne = (goon: Goon, look: Look, skin: string): Stroke[] => {
+  const isUp = goon.y < GROUND_Y
+  const isStuck = goon.mood === "act" && !isUp
+  const crouch = goon.mood === "ready" ? 12 : isStuck ? 16 : 0
+  const step = goon.mood === "rest" ? Math.sin(goon.x / 6) * 9 : 0
+  const shiver = goon.mood === "ready" ? Math.sin(goon.since * 1.9) * 2 : 0
+  const arms = [-1, 1].flatMap((side) => {
+    const fist: Point = isStuck
+      ? [side * 58, -6]
+      : isUp || goon.mood === "ready"
+        ? [side * 46, -112 + crouch]
+        : [side * 54, -88]
+    const elbow: Point = isStuck ? [side * 58, -40] : [side * 58, -62 + crouch]
+    return [
+      scrawl([[side * 30, -58 + crouch], elbow, fist], INK, 3),
+      lumpy([side * 47, -62 + crouch], 18, 15, side),
+      scrawl(
+        [
+          [side * 40, -68 + crouch],
+          [side * 47, -73 + crouch],
+          [side * 54, -67 + crouch],
+        ],
+        INK,
+        2,
+      ),
+      lumpy(fist, 10, 9, side + 1),
+    ]
+  })
+  return place(
+    [
+      scrawl(
+        [
+          [-12, -22 + crouch],
+          [-17 + step, 0],
+        ],
+        INK,
+        3,
+      ),
+      scrawl(
+        [
+          [12, -22 + crouch],
+          [17 - step, 0],
+        ],
+        INK,
+        3,
+      ),
+      ...arms,
+      lumpy([0, -48 + crouch], 36, 30, 0.9, INK, skin),
+      // Chest and belly.
+      scrawl(
+        [
+          [-22, -54 + crouch],
+          [-10, -46 + crouch],
+          [0, -55 + crouch],
+          [11, -46 + crouch],
+          [23, -55 + crouch],
+        ],
+        INK,
+        2,
+      ),
+      ...[-34, -26].map((y) =>
         scrawl(
           [
-            [side * 29, -42],
-            [side * 34, -45],
-            [side * 38, -41],
+            [-9, y + crouch],
+            [9, y - 1 + crouch],
           ],
           INK,
           1.8,
         ),
-        lumpy([side * 42, -65], 6, 6, side + 1),
-      ])
-    : [
-        scrawl([
-          [-19, -28],
-          [-36, -20 + step * 0.6],
-        ]),
-        scrawl([
-          [19, -28],
-          [37, -36 - step * 0.6],
-        ]),
-      ]
-  const hair = [-14, -6, 2, 9, 16].map((x, index) =>
+      ),
+      lumpy([3, -88 + crouch], 21, 20, 0.3, INK, skin),
+      ...googly([6, -94 + crouch], 8, look),
+      ...brows([6, -103 + crouch], 9, look),
+      ...jaws([6, -78 + crouch], 13, 6),
+    ],
+    [shiver, 0],
+  )
+}
+
+const bird = (goon: Goon, look: Look, skin: string, time: number): Stroke[] => {
+  const isDiving = goon.mood === "act"
+  const flap = isDiving
+    ? -0.6
+    : Math.sin(time * (goon.mood === "ready" ? 0.9 : 0.35))
+  const wingOf = (x: number) =>
     scrawl(
       [
-        [x, -50 + Math.abs(x) * 0.3],
-        [x * 1.4 - 3, -66 + (index % 2) * 7],
+        [x, -24],
+        [x - 16, -32 - flap * 26],
+        [x - 38, -26 - flap * 34],
+        [x - 27, -20 - flap * 16],
+        [x - 21, -13 - flap * 8],
+        [x - 6, -15],
       ],
       INK,
-      1.9,
+      2.4,
+      "#ffffff",
+    )
+  const open = goon.mood === "ready" ? 8 : 2
+  const doodle = [
+    wingOf(12),
+    scrawl(
+      [
+        [-20, -18],
+        [-40, -28],
+        [-36, -17],
+        [-42, -10],
+        [-21, -12],
+      ],
+      INK,
+      2.4,
+      "#ffffff",
     ),
-  )
-  const strokes = [
-    scrawl([
-      [-7, -8],
-      [-11 + step, 0],
-    ]),
-    scrawl([
-      [8, -8],
-      [11 - step, 0],
-    ]),
-    ...arms,
-    lumpy([0, -31], 23, 25, 0.6, INK, skin),
-    ...hair,
-    ...googly([3, -37], 9, look),
-    ...brows([3, -46], 9, look),
-    ...jaws([3, -18], 15, 7),
+    lumpy([0, -19], 24, 17, 0.4, INK, skin),
+    scrawl(
+      [
+        [20, -24],
+        [42, -20 - open],
+        [22, -18],
+      ],
+      INK,
+      2.4,
+      "#ffffff",
+    ),
+    scrawl(
+      [
+        [20, -17],
+        [39, -14 + open],
+        [18, -11],
+      ],
+      INK,
+      2.4,
+      "#ffffff",
+    ),
+    ...googly([9, -26], 8, look),
+    ...brows([9, -35], 8, look),
+    wingOf(2),
+    scrawl(
+      [
+        [-5, -3],
+        [-8, 6],
+        [-3, 5],
+      ],
+      INK,
+      2,
+    ),
+    scrawl(
+      [
+        [4, -3],
+        [3, 7],
+        [8, 5],
+      ],
+      INK,
+      2,
+    ),
   ]
-  return place(strokes, [0, 0], {
-    turn: goon.hurt > 0 && !isGone ? -0.05 * goon.hurt : 0,
+  const isGoingDown = isDiving && goon.since < 31
+  return place(doodle, [0, 0], {
+    turn: isDiving ? (isGoingDown ? 0.6 : -0.5) : 0,
   })
+}
+
+export const badGuy = (goon: Goon, time: number, isGone = false): Stroke[] => {
+  const look: Look = isGone ? "gone" : goon.hurt > 0 ? "ouch" : "angry"
+  const skin = goon.hurt > 3 && !isGone ? FLASH : "#ffffff"
+  const strokes = {
+    hopper: () => hopper(goon, look, skin),
+    thrower: () => thrower(goon, look, skin),
+    strong: () => strongOne(goon, look, skin),
+    bird: () => bird(goon, look, skin, time),
+  }[goon.kind]()
+  // What is heavy isn't thrown back as much.
+  const lean = goon.kind === "strong" ? 0.012 : 0.05
+  return place(strokes, [0, 0], { turn: isGone ? 0 : -lean * goon.hurt })
+}
+
+/** What flies at the player, around its middle, as if it flew to the right. */
+export const hazard = (kind: Fire["kind"], time: number): Stroke[] => {
+  const size = FIRE_SIZE[kind]
+  if (kind === "spiky") return spikyBall(size * 0.55, time / 7)
+  if (kind === "stripe") {
+    const blade: Point[] = [
+      [-24, -9],
+      [-6, -3],
+      [10, -7],
+      [25, 3],
+      [9, 6],
+      [-8, 9],
+      [-24, -9],
+    ]
+    return place([scrawl(blade, INK, 3, INK)], [0, 0], { turn: time * 0.45 })
+  }
+  if (kind === "wave") {
+    const beat = Math.sin(time * 0.8) * 4
+    return [
+      ...[0, 1, 2].map((index) => {
+        const [x, high] = [12 - index * 15, 40 - index * 11 + beat]
+        return scrawl(
+          [
+            [x - 13, 20],
+            [x - 2, 20 - high * 0.6],
+            [x + 7, 20 - high],
+            [x + 9, 20 - high * 0.45],
+            [x + 5, 20],
+          ],
+          INK,
+          3 - index * 0.5,
+          "#ffffff",
+        )
+      }),
+      ...[-20, 2, 18].map((x, index) =>
+        scrawl(
+          [
+            [x, -8 - index * 4 - beat],
+            [x + 4, -12 - index * 4 - beat],
+          ],
+          INK,
+          2.4,
+        ),
+      ),
+    ]
+  }
+  return flame(size * 1.1, time)
 }
 
 const BODY: Point[] = [
@@ -741,7 +1013,7 @@ const FLAME: Point[] = [
 ]
 
 /** A flame that the dragon spat, around its middle. */
-export const flame = (size: number, time: number): Stroke[] => {
+const flame = (size: number, time: number): Stroke[] => {
   const flicker = Math.sin(time * 0.5) * size * 0.12
   const shape = FLAME.map(([x, y]): Point => [
     x * size + (y < 0 ? flicker : 0),
@@ -772,8 +1044,10 @@ export const beastDoodle = (beast: Beast, time: number): Stroke[] => {
   const isDown = mood === "doused" || mood === "beaten"
   const part = isDrawn ? since / DRAWN_STEPS : 1
 
-  const crouch = mood === "prowl" && plan === "pounce" ? 10 : 0
-  const headDown = mood === "prowl" && plan === "charge" ? 24 : 0
+  const isBald = mood === "bald"
+  const crouch = (mood === "prowl" && plan === "pounce") || isBald ? 10 : 0
+  const headDown =
+    mood === "prowl" && (plan === "charge" || plan === "skate") ? 24 : 0
   const isFlying = ["hover", "swoop", "rising"].includes(mood)
   const phase = time * 0.42
   const wag = Math.sin(time * (crouch ? 0.6 : 0.12)) * 10
@@ -782,6 +1056,9 @@ export const beastDoodle = (beast: Beast, time: number): Stroke[] => {
     if (mood === "charge") {
       const at = phase + index * 1.7
       return [x + Math.sin(at) * 22, 45 - Math.max(0, Math.cos(at)) * 14]
+    }
+    if (mood === "skate") {
+      return [x + (index < 2 ? -16 : 18) + Math.sin(phase + index) * 3, 41]
     }
     if (mood === "pounce") return [x + (x > 0 ? 30 : -30), 28]
     if (isFlying) return [x - 11 + Math.sin(phase / 3 + index) * 5, 38]
@@ -804,9 +1081,9 @@ export const beastDoodle = (beast: Beast, time: number): Stroke[] => {
   const look: Look =
     mood === "beaten"
       ? "gone"
-      : beast.hurt > 0 || mood === "reeling"
+      : beast.hurt > 0 || mood === "reeling" || mood === "dizzy"
         ? "ouch"
-        : mood === "doused"
+        : mood === "doused" || isBald
           ? "sorry"
           : "angry"
   const skin = beast.hurt > HURT_STEPS - 4 ? FLASH : "#ffffff"
@@ -827,7 +1104,10 @@ export const beastDoodle = (beast: Beast, time: number): Stroke[] => {
     2.6,
   )
   // Some of them miss the tiger a little.
-  const stripes = [-46, -32, -19, -5, 9, 21].map((x, index) =>
+  const lost =
+    mood === "stripes" ? 2 * THROWS_AT.filter((at) => at <= since).length : 0
+  const left = isBald ? 0 : 6 - lost
+  const stripes = [-46, -32, -19, -5, 9, 21].slice(0, left).map((x, index) =>
     scrawl(
       [
         [x, -36 + (index % 3) * 3 + crouch],
@@ -844,16 +1124,94 @@ export const beastDoodle = (beast: Beast, time: number): Stroke[] => {
   const holes = HOLES.slice(0, Math.max(0, shown)).map(([x, y], index) =>
     lumpy([x, y + crouch], 4.5, 4, index, INK, INK),
   )
+  const bristles =
+    (mood === "prowl" && plan === "stripes") ||
+    mood === "stripes" ||
+    (mood === "cheated" && beast.cheats === 2)
+  const shiver = bristles ? Math.sin(time * 2.1) * 2.5 : 0
+  const hasSkates = !isDragon && beast.cheats > 0
+  const skates = !hasSkates
+    ? []
+    : [-44, -27, 22, 38].flatMap((x, index) => {
+        const [footX, footY] = foot(x, index)
+        const roll = time * (mood === "skate" || mood === "dizzy" ? 0.9 : 0)
+        return [
+          scrawl(
+            [
+              [footX - 8, footY - 5],
+              [footX + 10, footY - 5],
+            ],
+            RED,
+            3.4,
+          ),
+          ...[-5, 7].flatMap((at) => [
+            lumpy([footX + at, footY], 5, 5, roll + at, RED),
+            scrawl(
+              [
+                [footX + at, footY],
+                [footX + at + Math.cos(roll) * 4, footY + Math.sin(roll) * 4],
+              ],
+              RED,
+              1.8,
+            ),
+          ]),
+        ]
+      })
+  const isNew = mood === "cheated" && beast.cheats === 1
+  const worn = isNew ? drawnSoFar(skates, since / CHEAT_STEPS) : skates
+  // Without its stripes, it turns out to wear something.
+  const pants = !isBald
+    ? []
+    : [
+        scrawl(
+          [
+            [-58, -14 + crouch],
+            [-24, -30 + crouch],
+            [-14, 18 + crouch],
+            [-27, 32 + crouch],
+            [-46, 32 + crouch],
+            [-60, 10 + crouch],
+            [-58, -14 + crouch],
+          ],
+          RED,
+          2.6,
+          "#ffffff",
+        ),
+        ...[
+          [-46, -8],
+          [-28, -14],
+          [-44, 12],
+          [-26, 8],
+        ].flatMap(([x, y]) =>
+          place(heart(true), [x, y + crouch], { scale: 0.28 }),
+        ),
+        scrawl(
+          [
+            [32, -4 + crouch],
+            [38, -8 + crouch],
+          ],
+          RED,
+          2,
+        ),
+        scrawl(
+          [
+            [38, -2 + crouch],
+            [44, -6 + crouch],
+          ],
+          RED,
+          2,
+        ),
+      ]
   /** It is thrown back from where it looks, and stretched a little. */
   const jolt = (strokes: Stroke[], scale = 1): Stroke[] =>
     place(
       mood === "reeling" ? [...strokes, ...dizzy(time)] : strokes,
-      [-beast.hurt * 1.6, 0],
+      [-beast.hurt * 1.6 + shiver, 0],
       {
         scale: scale * (1 + beast.hurt * 0.008),
         turn:
-          mood === "beaten"
-            ? Math.PI
+          mood === "beaten" || mood === "dizzy"
+            ? Math.PI + (mood === "dizzy" ? Math.sin(time * 0.2) * 0.08 : 0)
             : mood === "reeling"
               ? -0.22 + Math.sin(time * 0.5) * 0.08
               : -beast.hurt * 0.012,
@@ -864,7 +1222,9 @@ export const beastDoodle = (beast: Beast, time: number): Stroke[] => {
     ...legs,
     scrawl(body, INK, 2.6, skin),
     ...stripes,
+    ...pants,
     ...holes,
+    ...worn,
     ...head,
   ]
   if (!isDragon) return isDrawn ? drawnSoFar(tiger, part) : jolt(tiger)

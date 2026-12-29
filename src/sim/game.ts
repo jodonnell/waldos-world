@@ -20,6 +20,8 @@ import { seedRandom } from "./random"
 import {
   fireBox,
   fireShot,
+  isBrittle,
+  isSolid,
   shotBox,
   stepFire,
   stepShot,
@@ -50,6 +52,7 @@ type Beat = keyof typeof SCRIPT
 /** What Waldo says as the player gets somewhere, in this order. */
 const BEATS: readonly (readonly [number, Beat])[] = [
   [LEVEL.left, "intro"],
+  [-120, "bird"],
   [600, "lava"],
   [1200, "goons"],
   [LEVEL.lakeX, "lake"],
@@ -72,6 +75,9 @@ export type GameEvent =
   | "goonDown"
   | "reel"
   | "spit"
+  | "throw"
+  | "slam"
+  | "crash"
   | "sizzle"
   | "scribble"
   | "win"
@@ -111,6 +117,8 @@ export type Game = Readonly<{
   /** How many of the beats he has told. */
   beats: number
   crossed: boolean
+  /** What he has said once already, and won't again. */
+  told: readonly Beat[]
   remarks: Readonly<Record<keyof typeof REMARKS, number>>
   checkpoint: number
   reload: number
@@ -155,6 +163,7 @@ export const createGame = (seed: number): Game => {
     talk: SILENCE,
     beats: 0,
     crossed: false,
+    told: [],
     remarks: { dead: 0, burnt: 0, idle: 0 },
     checkpoint: LEVEL.start,
     reload: 0,
@@ -174,6 +183,11 @@ const exclaim = (game: Game, ...beats: Beat[]): Game => ({
     game.step,
   ),
 })
+
+const once = (game: Game, beat: Beat): Game =>
+  game.told.includes(beat)
+    ? game
+    : { ...exclaim(game, beat), told: [...game.told, beat] }
 
 const remark = (game: Game, kind: keyof typeof REMARKS): Game => {
   const count = game.remarks[kind]
@@ -288,10 +302,14 @@ const moveShots = (game: Game): Game => {
       end(hit.hp > 0 ? "hit" : "down", shot, hit)
       continue
     }
-    const fire = fires.find((each) => overlap(fireBox(each), box))
+    const fire = fires.find(
+      (each) => isSolid(each) && overlap(fireBox(each), box),
+    )
     if (fire) {
-      if (shot.kind === "water") fires = fires.filter((each) => each !== fire)
-      const kind = shot.kind === "water" ? "sizzle" : "burnUp"
+      const breaks = isBrittle(fire)
+      if (shot.kind === "water" || breaks)
+        fires = fires.filter((each) => each !== fire)
+      const kind = breaks ? "hit" : shot.kind === "water" ? "sizzle" : "burnUp"
       next = event(next, kind)
       end(kind, shot)
       continue
@@ -313,9 +331,24 @@ const moveShots = (game: Game): Game => {
 
 const moveEnemies = (game: Game): Game => {
   const { player } = game
-  const goons = game.goons.map((goon) => stepGoon(goon, player.x))
-  const fires = game.fires.map(stepFire).filter(({ life }) => life > 0)
-  if (!game.beast) return { ...game, goons, fires }
+  const stepped = game.goons.map((goon) => stepGoon(goon, player))
+  const goons = stepped.map(({ goon }) => goon)
+  const thrown = stepped.flatMap((each) => each.fires)
+  const isOverPit = ({ kind, x }: Fire) =>
+    kind === "wave" &&
+    game.terrain.pits.some(({ left, right }) => x > left && x < right)
+  const fires = [
+    ...game.fires
+      .map(stepFire)
+      .filter((fire) => fire.life > 0 && !isOverPit(fire)),
+    ...thrown,
+  ]
+  const heard = (next: Game, made: readonly Fire[]) => {
+    const waves = made.some(({ kind }) => kind === "wave")
+    if (made.length === 0) return next
+    return event(next, waves ? "slam" : isBrittle(made[0]) ? "throw" : "spit")
+  }
+  if (!game.beast) return heard({ ...game, goons, fires }, thrown)
   const moved = stepBeast(game.beast, player, LEVEL.arena, game.random)
   const next: Game = {
     ...game,
@@ -324,7 +357,7 @@ const moveEnemies = (game: Game): Game => {
     beast: moved.beast,
     random: moved.random,
   }
-  return moved.fires.length > 0 ? event(next, "spit") : next
+  return heard(next, moved.fires)
 }
 
 const hurtPlayer = (game: Game): Game => {
@@ -349,7 +382,8 @@ const tell = (before: Game, game: Game): Game => {
     const [, name] = beat
     // Up to the lake he finishes what he was saying. Later, he keeps up.
     const texts = [...SCRIPT[name], ...(name === "lake" ? SCRIPT.rocks : [])]
-    const isLate = name === "goons" && next.talk.next.length > 0
+    const isLate =
+      (name === "goons" || name === "bird") && next.talk.next.length > 0
     if (player.x > LEVEL.pits[1].right) next = exclaim(next, name)
     else if (!isLate) next = { ...next, talk: queue(next.talk, texts) }
     next = { ...next, beats: next.beats + 1 }
@@ -388,6 +422,13 @@ const tell = (before: Game, game: Game): Game => {
       if (beast.mood === "reeling") {
         next = hold(event(next, "reel"), FREEZE.reel)
       }
+      if (beast.mood === "cheated") {
+        next = change(exclaim(next, beast.cheats === 1 ? "skates" : "stripes"))
+      }
+      if (beast.mood === "dizzy") {
+        next = hold(event(once(next, "crash"), "crash"), FREEZE.reel)
+      }
+      if (beast.mood === "bald") next = once(next, "bald")
       if (beast.mood === "doused") next = exclaim(next, "doused")
       if (beast.mood === "rising" && before.beast.mood === "doused") {
         next = change(exclaim(next, "lighter"))

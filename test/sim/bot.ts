@@ -12,7 +12,7 @@ export const botInput = (game: Game): Input => {
 
   const flame = fires.some(
     ({ kind, x, vx }) =>
-      kind === "ground" &&
+      (kind === "ground" || kind === "wave") &&
       Math.abs(x - player.x) < 130 &&
       Math.sign(player.x - x) === Math.sign(vx),
   )
@@ -47,7 +47,7 @@ export const botInput = (game: Game): Input => {
   const towards = beast.x > player.x ? "right" : "left"
   const distance = Math.abs(beast.x - player.x)
   if (beast.mood === "swoop") return { ...input, down: true }
-  if (beast.mood === "charge") {
+  if (beast.mood === "charge" || beast.mood === "skate") {
     return { ...input, jump: distance < 260 || !player.grounded }
   }
   if (beast.mood === "pounce") {

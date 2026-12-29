@@ -47,6 +47,19 @@ const TONES: Readonly<Record<GameEvent, readonly Tone[]>> = {
     tone("noise", 1500, 200, 0.2, 0.4),
   ],
   spit: [tone("noise", 300, 1200, 0.3, 0.22)],
+  throw: [
+    tone("noise", 700, 2200, 0.12, 0.2),
+    tone("square", 300, 520, 0.08, 0.05),
+  ],
+  slam: [
+    tone("triangle", 120, 30, 0.35, 0.65),
+    tone("noise", 700, 80, 0.25, 0.45),
+  ],
+  crash: [
+    tone("noise", 3200, 140, 0.45, 0.5),
+    tone("triangle", 170, 32, 0.5, 0.6),
+    tone("square", 900, 120, 0.35, 0.08),
+  ],
   sizzle: [tone("noise", 5000, 2500, 0.25, 0.16)],
   scribble: [tone("noise", 2200, 3400, 0.4, 0.2)],
   win: [

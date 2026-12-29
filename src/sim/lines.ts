@@ -26,6 +26,12 @@ export const SCRIPT = {
     "Dashing doesn't count. I'm letting you have it, but it doesn't count.",
   ],
   quiet: ["And then nothing happened and it was safe. The end."],
+  // Drafts, which Jacob hasn't seen yet.
+  bird: ["That bird hates you. I don't know why. It just does."],
+  skates: ["Okay but it has ROLLER SKATES."],
+  crash: ["It's still learning."],
+  stripes: ["And its stripes come OFF. And they're KNIVES."],
+  bald: ["Don't LOOK at it. It's naked."],
   tiger: ["PSYCH. It's a TIGER."],
   dragon: [
     "No. No no no. It wasn't a tiger.",

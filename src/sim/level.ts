@@ -20,10 +20,12 @@ export const LEVEL = {
     { left: 2350, right: 2500, y: GROUND_Y - 100 },
   ] as readonly Platform[],
   goons: [
-    { min: 1380, max: 1850, x: 1700 },
-    { min: 1380, max: 1850, x: 1830 },
-    { min: 2900, max: 3400, x: 3300 },
-  ],
+    { kind: "bird", min: -500, max: 860, x: 420 },
+    { kind: "hopper", min: 1330, max: 1850, x: 1690 },
+    { kind: "thrower", min: 1330, max: 1870, x: 1850 },
+    { kind: "bird", min: 2700, max: 3440, x: 3400 },
+    { kind: "strong", min: 2850, max: 3400, x: 3260 },
+  ] as const,
   checkpoints: [-1380, 1170, 2720, 4030],
   arena: { left: ARENA_LEFT, right: ARENA_LEFT + PAGE_WIDTH },
 } as const

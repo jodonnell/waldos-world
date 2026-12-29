@@ -76,13 +76,54 @@ describe("the tiger", () => {
     expect([...moods].sort()).toEqual(["charge", "pounce", "prowl", "rest"])
   })
 
-  it("reels from many hits, harmless and pushed back, and then goes on", () => {
+  /** Beats it up until Waldo has drawn so many things on it. */
+  const cheated = (times: number) => {
+    let beast = tiger()
+    for (let i = 0; i < times; i += 1) {
+      beast = until(beast, ({ mood }) => mood === "rest").beast
+      beast = hitUntil(beast, "bullet", ({ mood }) => mood === "reeling")
+      beast = until(beast, ({ mood }) => mood === "prowl").beast
+    }
+    return beast
+  }
+
+  it("reels from many hits, and then Waldo draws something on it", () => {
     const start = until(tiger(), ({ since }) => since > 2).beast
     const reeling = hitUntil(start, "bullet", ({ mood }) => mood === "reeling")
-    expect(reeling.kind).toBe("tiger")
     expect(isDangerous(reeling)).toBe(false)
-    const after = until(reeling, ({ mood }) => mood === "prowl").beast
-    expect(Math.sign(after.x - reeling.x)).toBe(-reeling.facing)
+    const drawn = until(reeling, ({ mood }) => mood === "cheated").beast
+    expect(Math.sign(drawn.x - reeling.x)).toBe(-reeling.facing)
+    expect(drawn.cheats).toBe(1)
+    expect(isDangerous(drawn)).toBe(false)
+    expect(hitBeast(drawn, "bullet")).toEqual(drawn)
+  })
+
+  it("shakes the ground both ways where it lands", () => {
+    const pounced = until(tiger(), ({ mood }) => mood === "pounce").beast
+    const { fires } = until(pounced, ({ mood }) => mood === "rest")
+    expect(new Set(fires.map(({ vx }) => Math.sign(vx)))).toEqual(
+      new Set([1, -1]),
+    )
+  })
+
+  it("on skates, goes from wall to wall, and then crashes", () => {
+    const skating = until(cheated(1), ({ mood }) => mood === "skate").beast
+    const { seen, beast } = until(skating, ({ mood }) => mood === "dizzy")
+    const ways = seen.map(({ vx }) => Math.sign(vx)).filter((way) => way !== 0)
+    const turns = ways.filter(
+      (way, index) => index > 0 && way !== ways[index - 1],
+    )
+    expect(turns.length).toBeGreaterThan(0)
+    expect(isDangerous(beast)).toBe(false)
+  })
+
+  it("throws its stripes, and is hurt twice as much without them", () => {
+    const throwing = until(cheated(2), ({ mood }) => mood === "stripes").beast
+    const { fires, beast } = until(throwing, ({ mood }) => mood === "bald")
+    expect(fires.every(({ kind }) => kind === "stripe")).toBe(true)
+    expect(fires.length).toBeGreaterThan(3)
+    const lost = (hit: Beast) => hit.hp - hitBeast(hit, "bullet").hp
+    expect(lost(beast)).toBe(2 * lost(tiger()))
   })
 
   it("shows for a moment that it was hit", () => {

@@ -1,7 +1,7 @@
 import { boxAround, type Box } from "./box"
 import { randomBelow } from "./random"
 import { spit, type Fire, type Weapon } from "./shots"
-import { GROUND_Y } from "./terrain"
+import { GROUND_Y, PAGE_WIDTH } from "./terrain"
 
 const SIZE = {
   tiger: { width: 170, height: 90 },
@@ -10,11 +10,21 @@ const SIZE = {
 /** Steps for which it still feels a hit. */
 export const HURT_STEPS = 7
 /** After so many hits, the tiger reels. */
-const NERVE = 14
+const NERVE = 22
 const REEL_STEPS = 38
+/** For how long Waldo draws something new on it. */
+export const CHEAT_STEPS = 80
+const MOST_CHEATS = 2
+
+const SKATE_SPEED = 14
+/** Walls that it bounces off before it crashes into one. */
+const BOUNCES = 2
+const DIZZY_STEPS = 95
+export const THROWS_AT = [14, 34, 54]
+const BALD_STEPS = 110
 const REEL_SPEED = 7
 
-export const TIGER_HP = 45
+export const TIGER_HP = 72
 export const DRAGON_HP = 50
 /** How much water puts the dragon out. */
 const HEAT = 16
@@ -44,11 +54,25 @@ type Mood =
   | "charge"
   | "rest"
   | "reeling"
+  | "cheated"
+  | "skate"
+  | "dizzy"
+  | "stripes"
+  | "bald"
   | "rising"
   | "hover"
   | "swoop"
   | "doused"
   | "beaten"
+
+type Plan = "pounce" | "charge" | "skate" | "stripes"
+
+/** What it does with each number of cheats. The last is what is new. */
+const PLANS: readonly (readonly Plan[])[] = [
+  ["pounce", "charge"],
+  ["pounce", "skate"],
+  ["pounce", "skate", "stripes"],
+]
 
 export type Beast = Readonly<{
   kind: "tiger" | "dragon"
@@ -56,7 +80,12 @@ export type Beast = Readonly<{
   /** Steps in this mood. */
   since: number
   /** What the tiger is getting ready for, so that it can be seen. */
-  plan: "pounce" | "charge"
+  plan: Plan
+  /** How many things Waldo has drawn on it: first skates, then loose stripes. */
+  cheats: number
+  /** It hasn't shown the last of them yet. */
+  isEager: boolean
+  bounces: number
   /** The middle. */
   x: number
   y: number
@@ -84,6 +113,9 @@ export const createTiger = (x: number): Beast => {
     mood: "drawn",
     since: 0,
     plan: "pounce",
+    cheats: 0,
+    isEager: false,
+    bounces: 0,
     x,
     y,
     vx: 0,
@@ -114,7 +146,16 @@ export const biteBox = ({ kind, x, y }: Beast): Box =>
   boxAround(x, y, SIZE[kind].width * 0.75, SIZE[kind].height * 0.8)
 
 export const isDangerous = ({ mood }: Beast): boolean =>
-  !["drawn", "reeling", "doused", "rising", "beaten"].includes(mood)
+  ![
+    "drawn",
+    "reeling",
+    "cheated",
+    "dizzy",
+    "bald",
+    "doused",
+    "rising",
+    "beaten",
+  ].includes(mood)
 
 const turn = (beast: Beast, mood: Mood): Beast => ({
   ...beast,
@@ -126,19 +167,22 @@ const turn = (beast: Beast, mood: Mood): Beast => ({
 })
 
 export const hitBeast = (beast: Beast, kind: Weapon): Beast => {
-  if (beast.mood === "drawn" || beast.mood === "beaten") return beast
+  if (["drawn", "cheated", "beaten"].includes(beast.mood)) return beast
   if (beast.kind === "dragon" && beast.mood !== "doused") {
     if (kind === "bullet" || beast.mood === "rising") return beast
     const wet = { ...beast, heat: beast.heat - 1, hurt: HURT_STEPS }
     return wet.heat > 0 ? wet : turn(wet, "doused")
   }
-  const hp = beast.hp - 1
+  const hp = beast.hp - (beast.mood === "bald" ? 2 : 1)
   const nerve = Math.max(0, beast.nerve - 1)
   const hit = { ...beast, hp, nerve, hurt: HURT_STEPS }
   if (hp > 0) {
     // In the air it can't, so it does when it has landed and is hit again.
     const reels =
-      beast.kind === "tiger" && nerve === 0 && beast.mood !== "pounce"
+      beast.kind === "tiger" &&
+      nerve === 0 &&
+      beast.cheats < MOST_CHEATS &&
+      beast.mood !== "pounce"
     return reels
       ? {
           ...turn({ ...hit, nerve: NERVE }, "reeling"),
@@ -185,16 +229,22 @@ export const stepBeast = (
 
     case "prowl": {
       if (since === 1) {
-        const drawn = randomBelow(random, 2)
-        const plan = drawn.value === 0 ? "pounce" : "charge"
+        const plans = PLANS[beast.cheats]
+        const drawn = randomBelow(random, plans.length)
+        const plan = plans[beast.isEager ? plans.length - 1 : drawn.value]
         return {
-          beast: { ...beast, plan, facing: towards },
+          beast: { ...beast, plan, isEager: false, facing: towards },
           fires: [],
           random: drawn.random,
         }
       }
       if (since < PROWL_STEPS) return same({ ...beast, facing: towards })
       const ready = turn(beast, beast.plan)
+      if (beast.plan === "stripes") return same(ready)
+      if (beast.plan === "skate") {
+        const vx = beast.facing * SKATE_SPEED
+        return same({ ...ready, vx, bounces: BOUNCES })
+      }
       if (beast.plan === "charge") {
         return same({ ...ready, vx: beast.facing * CHARGE_SPEED })
       }
@@ -209,7 +259,15 @@ export const stepBeast = (
       const vy = beast.vy + POUNCE_GRAVITY
       const y = Math.min(standingY("tiger"), beast.y + vy)
       const next = { ...beast, x: inside(beast.x + beast.vx), y, vy }
-      return same(y === standingY("tiger") ? turn(next, "rest") : next)
+      if (y < standingY("tiger")) return same(next)
+      const waves = [-1, 1].map((way) =>
+        spit(
+          "wave",
+          { x: next.x + way * half, y },
+          { x: next.x + way * PAGE_WIDTH, y },
+        ),
+      )
+      return same(turn(next, "rest"), waves)
     }
 
     case "charge": {
@@ -224,8 +282,47 @@ export const stepBeast = (
         x: inside(beast.x + beast.vx),
         vx: beast.vx * 0.88,
       }
-      return same(since < REEL_STEPS ? next : turn(next, "prowl"))
+      if (since < REEL_STEPS) return same(next)
+      const cheats = beast.cheats + 1
+      return same({ ...turn(next, "cheated"), cheats, isEager: true })
     }
+
+    case "cheated":
+      return same(since < CHEAT_STEPS ? beast : turn(beast, "prowl"))
+
+    case "skate": {
+      const to = beast.x + beast.vx
+      const x = inside(to)
+      const next = { ...beast, x }
+      if (x === to) return same(next)
+      if (beast.bounces === 0) return same(turn(next, "dizzy"))
+      return same({
+        ...next,
+        vx: -beast.vx,
+        facing: beast.vx > 0 ? -1 : 1,
+        bounces: beast.bounces - 1,
+      })
+    }
+
+    case "dizzy":
+      return same(since < DIZZY_STEPS ? beast : turn(beast, "prowl"))
+
+    case "stripes": {
+      if (since > THROWS_AT[THROWS_AT.length - 1]) {
+        return same(turn(beast, "bald"))
+      }
+      if (!THROWS_AT.includes(since)) return same({ ...beast, facing: towards })
+      const back = { x: beast.x, y: beast.y - 30 }
+      const reach = Math.abs(player.x - beast.x)
+      // One at the player, and one over the head of who doesn't jump.
+      const stripes = [40, 40 + reach * 0.4].map((above) =>
+        spit("stripe", back, { x: player.x, y: player.y - above }),
+      )
+      return same({ ...beast, facing: towards }, stripes)
+    }
+
+    case "bald":
+      return same(since < BALD_STEPS ? beast : turn(beast, "prowl"))
 
     case "rest":
       return same(since < REST_STEPS ? beast : turn(beast, "prowl"))

@@ -2,9 +2,9 @@ import { Application, Container, Graphics, Text } from "pixi.js"
 import { SHOOT_EVERY, type Game } from "@/src/sim/game"
 import { LEVEL } from "@/src/sim/level"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
-import { FIRE_SIZE, type Weapon } from "@/src/sim/shots"
+import type { Weapon } from "@/src/sim/shots"
 import { GROUND_Y, LAVA_Y, PAGE_HEIGHT, PAGE_WIDTH } from "@/src/sim/terrain"
-import { badGuy, beastDoodle, flame, kid } from "./doodle/figures"
+import { badGuy, beastDoodle, hazard, kid } from "./doodle/figures"
 import {
   FONT,
   groundLine,
@@ -26,15 +26,7 @@ import { createBackground } from "./background"
 import { createCamera } from "./camera"
 import { createEffects } from "./effects"
 import { fitPage } from "./fit"
-import {
-  between,
-  boil,
-  isStrong,
-  pencil,
-  rocksDrawn,
-  shaking,
-  type View,
-} from "./view"
+import { between, boil, pencil, rocksDrawn, shaking, type View } from "./view"
 
 /** Where the ground is on the screen, however near it is seen. */
 const GROUND_AT = 600
@@ -344,9 +336,13 @@ export const createPixiView = async (): Promise<View> => {
       // It is in front only when it matters to who plays.
       if (!needed) drawPencil()
       for (const goon of game.goons) {
-        const doodle = badGuy(goon, isStrong(goon))
+        // Each keeps to its own ground, by which it is known again.
+        const was = before.goons.find(
+          ({ kind, min }) => kind === goon.kind && min === goon.min,
+        )
+        const { x, y } = between(was ?? null, goon, alpha)
         const flip = goon.facing < 0
-        draw(moving, place(doodle, [goon.x, GROUND_Y], { flip }), seed)
+        draw(moving, place(badGuy(goon, time), [x, y], { flip }), seed)
       }
       if (game.beast) {
         const { beast } = game
@@ -378,7 +374,8 @@ export const createPixiView = async (): Promise<View> => {
       }
       for (const { kind, x, y, vx, vy } of game.fires) {
         const spot: Point = [x - vx * back, y - vy * back]
-        draw(moving, place(flame(FIRE_SIZE[kind] * 1.1, time + x), spot), seed)
+        const flip = vx < 0
+        draw(moving, place(hazard(kind, time), spot, { flip }), seed)
       }
       draw(moving, effects.strokes(), seed)
       if (needed) drawPencil()

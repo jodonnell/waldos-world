@@ -1,6 +1,5 @@
 import { lettersSaid } from "@/src/sim/talk"
 import { TELL_STEPS, type Game } from "@/src/sim/game"
-import type { Goon } from "@/src/sim/goon"
 import { LEVEL } from "@/src/sim/level"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
 import { GROUND_Y } from "@/src/sim/terrain"
@@ -35,10 +34,6 @@ const BOILS = 8
 export const boil = (time: number): number =>
   Math.floor((time * BOILS) / STEPS_PER_SECOND) * 13
 
-/** Waldo says that the last one is the strong one. */
-export const isStrong = ({ min }: Goon): boolean =>
-  min === LEVEL.goons[LEVEL.goons.length - 1].min
-
 const SHAKE_STEPS = 20
 
 /** How much the page shakes as Waldo changes something, from 1 down to 0. */
@@ -60,6 +55,11 @@ export const pencil = (game: Game, time: number): Place | null => {
     y: y + Math.sin(time * 0.37) * height,
   })
   if (beast?.mood === "drawn") return scribble(beast.x, beast.y, 80, 45)
+  if (beast?.mood === "cheated") {
+    return beast.cheats === 1
+      ? scribble(beast.x, beast.y + 40, 60, 6)
+      : scribble(beast.x - 10, beast.y - 14, 45, 16)
+  }
   if (waterAt !== null && step < waterAt) {
     return scribble(player.x + player.facing * 34, player.y - 54, 14, 8)
   }

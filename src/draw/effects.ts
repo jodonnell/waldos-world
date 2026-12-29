@@ -1,5 +1,5 @@
 import type { Game, Impact } from "@/src/sim/game"
-import { GROUND_Y } from "@/src/sim/terrain"
+import { goonBox } from "@/src/sim/goon"
 import { badGuy } from "./doodle/figures"
 import {
   burst,
@@ -10,7 +10,6 @@ import {
   type Point,
   type Stroke,
 } from "./doodle/strokes"
-import { isStrong } from "./view"
 
 /** Something that flies about for a moment and is gone. */
 type Bit = Readonly<{
@@ -144,18 +143,19 @@ export const createEffects = () => {
       star(impact, 58, 8)
       rays(impact, 52, 9, INK)
       spray(impact, 9, INK, 8)
+      const middle = goonBox(goon).height / 2
       const side = Math.sign(Math.round(vx)) || goon.facing * -1
-      const doodle = badGuy(goon, isStrong(goon), true)
+      const doodle = badGuy(goon, 0, true)
       add({
         x: goon.x,
-        y: GROUND_Y - 30,
+        y: goon.y - middle,
         vx: side * 7,
         vy: -13,
         gravity: 0.75,
         life: 75,
         spin: side * 0.21,
         // He turns around his middle, and not around his feet.
-        doodle: () => place(doodle, [0, 30], { flip: goon.facing < 0 }),
+        doodle: () => place(doodle, [0, middle], { flip: goon.facing < 0 }),
       })
       shake = Math.max(shake, 7)
     } else if (kind === "burnUp") {
@@ -189,6 +189,8 @@ export const createEffects = () => {
       game.impacts.forEach(show)
       if (game.events.includes("hurt")) shake = 10
       if (game.events.includes("reel")) shake = 9
+      if (game.events.includes("slam")) shake = Math.max(shake, 9)
+      if (game.events.includes("crash")) shake = 14
       if (game.events.includes("win")) shake = 16
     },
     strokes: (): Stroke[] =>
