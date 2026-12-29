@@ -1,5 +1,9 @@
 {
   "$schema": "./node_modules/knip/schema.json",
-  "entry": ["electron/main.cjs", "scripts/tigers/make.mjs"],
+  "entry": [
+    "electron/main.cjs",
+    "scripts/tigers/make.mjs",
+    "scripts/drawings/make.mjs"
+  ],
   "ignoreBinaries": ["tailscale"]
 }
