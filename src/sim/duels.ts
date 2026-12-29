@@ -7,6 +7,7 @@ import { randomBelow } from "./random"
 import type { Pit, Platform } from "./terrain"
 import type { Duel, News, Target } from "./duel"
 import { EATER, UVULA, type Eater } from "./eater"
+import { faceAt as foldAt, FOLDED, type Fold } from "./fold"
 import { faceAt, PAGE, type Page } from "./page"
 import { BODY, HEAD, SHIFTER, type Shifter } from "./shifter"
 import { headAt, TOPPLER, type Toppler } from "./toppler"
@@ -19,6 +20,7 @@ type States = {
   toppler: Toppler
   war: War
   page: Page
+  fold: Fold
 }
 export type Tiger = keyof States
 /** A duel that is being fought. */
@@ -33,6 +35,7 @@ const DUELS: Readonly<{ [Name in Tiger]: Duel<States[Name]> }> = {
   toppler: TOPPLER,
   war: WAR,
   page: PAGE,
+  fold: FOLDED,
 }
 /** Whose they are, one after the other. The last one is by all four kids at once. */
 export const ROUNDS = [...DUELISTS, "all"] as const
@@ -41,7 +44,7 @@ type Round = (typeof ROUNDS)[number]
 const MADE: Readonly<Record<Round, readonly Tiger[]>> = {
   abstract: ["builder", "shifter"],
   weird: ["eater", "toppler"],
-  all: ["war", "page"],
+  all: ["war", "page", "fold"],
 }
 export const TIGERS = Object.values(MADE).flat()
 export const makerOf = (tiger: Tiger): Round =>
@@ -143,6 +146,8 @@ const facing = ({ name, state }: Fight) => {
       return headOf(state)
     case "page":
       return faceAt(state)
+    case "fold":
+      return foldAt(state)
   }
 }
 export const faceOf = (fight: Fight) => {

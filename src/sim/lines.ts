@@ -80,6 +80,14 @@ export const SCRIPT = {
   greedy: ["Then I'll make it BIGGER!"],
   scissors: ["Who gave them SCISSORS?!"],
   signed: ["...Okay. It's good. I'm signing it."],
+  // Drafts for a third last one, on a sheet that is folded.
+  peeking: ["EVERYBODY draw it! At once! NO PEEKING!"],
+  touching: ["YES! A whole TIGER! NOBODY TOUCH IT!"],
+  stapling: ["STOP SWITCHING! I'm STAPLING it!"],
+  ripping: ["I said FOLD, not RIP!"],
+  paper: ["FINE! Get the BIG paper!"],
+  decide: ["Is it a tiger? Is it a SHOE? DECIDE!"],
+  goodPaper: ["...That was my GOOD paper."],
   won: [
     "That was the baby one.",
     "The real one's on the next page and it's way bigger.",
