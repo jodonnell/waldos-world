@@ -1,5 +1,5 @@
 #version 300 es
-precision highp float;out vec4 o;uniform vec2 jit;
+precision highp float;out vec4 o;uniform float NEAR;uniform vec2 jit;
 // Which part: 1 tail, 2 far front leg, 3 far hind leg, 4 body, 5 body without fur, 6 near front leg, 7 near hind leg, 8 head
 uniform int PART;
 #define FUR (PART==5?.012:.115)
@@ -48,7 +48,7 @@ vec3 coat(vec3 p){if(PART==5)return mix(vec3(.86,.5,.42),vec3(.93,.66,.55),ns(p*
  return mix(c,hc,hd);}
 const vec3 L=normalize(vec3(-.62,.85,.62));
 float shad(vec3 p){float t=.1,r=1.;for(int i=0;i<26;i++){float d=skin(p+L*t)-FUR*.5;r=min(r,8.*d/t);t+=clamp(d,.04,.2);if(r<.01||t>3.5)break;}return clamp(r,0.,1.);}
-void main(){vec2 u=(gl_FragCoord.xy+jit-vec2(450,310))/310.;vec3 ro=vec3(-2.35,.62,4.15),ta=vec3(.1,.02,0);vec3 w=normalize(ta-ro),r=normalize(cross(w,vec3(0,1,0))),v=cross(r,w);vec3 rd=normalize(u.x*r+u.y*v+2.75*w);
+void main(){vec2 u=((gl_FragCoord.xy+jit)/NEAR-vec2(450,310))/310.;vec3 ro=vec3(-2.35,.62,4.15),ta=vec3(.1,.02,0);vec3 w=normalize(ta-ro),r=normalize(cross(w,vec3(0,1,0))),v=cross(r,w);vec3 rd=normalize(u.x*r+u.y*v+2.75*w);
  float t=2.4,al=0.;vec3 ac=vec3(0);bool hit=false;
  for(int i=0;i<190;i++){vec3 p=ro+rd*t;float s=skin(p);float e=min(eyeD(p),min(noseD(p),toothD(p)));
   if(e<.0015){vec3 q=toHead(p);vec3 c,n;vec2 E=vec2(.002,0);
