@@ -334,7 +334,8 @@ const respawn = (game: Game): Game => {
       game.rocksAt !== null && game.step >= game.rocksAt,
       isLate,
     ),
-    goons: createGoons(game.seen),
+    // Those that were got past stay away, or they would throw things from behind.
+    goons: createGoons(game.seen).filter(({ max }) => max > start),
     furthest: start,
     isClose: false,
     shots: [],

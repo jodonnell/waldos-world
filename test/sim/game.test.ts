@@ -384,6 +384,22 @@ describe("dying", () => {
     expect(back.player.hp).toBe(MAX_HP)
   })
 
+  it.each(LEVEL.checkpoints.slice(1))(
+    "has nobody behind whoever comes back at %i, but all that are ahead",
+    (checkpoint) => {
+      const there = stepGame(place(createGame(1), checkpoint + 1), NO_INPUT)
+      const dead = until(
+        inLava(weak(there)),
+        nothing,
+        ({ phase }) => phase === "dead",
+      )
+      const back = until(dead, nothing, ({ phase }) => phase === "playing")
+      expect(back.goons.map(({ min }) => min)).toEqual(
+        LEVEL.goons.filter(({ max }) => max > checkpoint).map(({ min }) => min),
+      )
+    },
+  )
+
   it("at the tiger, comes back outside the arena, before it is drawn", () => {
     const fighting = until(
       createGame(1),
