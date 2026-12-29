@@ -11,7 +11,6 @@ import {
   NOTE_COLOR,
   NOTES,
   rockDoodle,
-  SCENERY,
 } from "./doodle/scenery"
 import {
   crayon,
@@ -24,6 +23,7 @@ import {
   type Point,
   type Stroke,
 } from "./doodle/strokes"
+import { createBackground } from "./background"
 import { createCamera } from "./camera"
 import { fitPage } from "./fit"
 import {
@@ -193,11 +193,15 @@ export const createPixiView = async (): Promise<View> => {
     ]
   }
 
+  let background = createBackground()
+  /** The time up to which he has drawn it. */
+  let drawnUpTo = 0
+
   const drawStill = (game: Game, left: number, seed: number) => {
     still.clear()
     const isSeen = (from: number, to: number) =>
       to > left - 200 && from < left + PAGE_WIDTH + 200
-    for (const { at, doodle } of SCENERY) {
+    for (const { at, doodle } of background.done()) {
       if (isSeen(at[0] - 100, at[0] + 100)) {
         draw(still, place(doodle(game.step), at), seed + at[0])
       }
@@ -277,13 +281,40 @@ export const createPixiView = async (): Promise<View> => {
         GROUND_AT - GROUND_Y * zoom + Math.cos(time * 2.3) * shake * 5,
       )
 
-      const key = [seed, Math.floor(left / 90), game.trick.pit.right].join()
+      // A new game begins on an empty page.
+      if (time < drawnUpTo - 1) background = createBackground()
+      const needed = pencil(game, time)
+      const tip = background.pass(
+        Math.max(0, Math.min(5, time - drawnUpTo)),
+        { left, right: left + PAGE_WIDTH / zoom },
+        at.x,
+        needed,
+      )
+      drawnUpTo = time
+
+      const key = [
+        seed,
+        Math.floor(left / 90),
+        game.trick.pit.right,
+        background.done().length,
+      ].join()
       if (key !== stillKey) {
         stillKey = key
         drawStill(game, left, seed)
       }
 
       moving.clear()
+      for (const [{ at: spot, doodle }, part] of background.begun()) {
+        const strokes = drawnSoFar(place(doodle(time), spot), part)
+        draw(moving, strokes, seed + spot[0])
+      }
+      const drawPencil = () => {
+        if (!tip) return
+        const doodle = place(pencilDoodle(), [tip.x, tip.y], { scale: 1.2 })
+        draw(moving, doodle, 1)
+      }
+      // It is in front only when it matters to who plays.
+      if (!needed) drawPencil()
       for (const goon of game.goons) {
         const doodle = badGuy(goon, isStrong(goon))
         const flip = goon.facing < 0
@@ -317,9 +348,7 @@ export const createPixiView = async (): Promise<View> => {
         const spot: Point = [x - vx * back, y - vy * back]
         draw(moving, place(flame(FIRE_SIZE[kind] * 1.1, time + x), spot), seed)
       }
-      const tip = pencil(game, time)
-      if (tip)
-        draw(moving, place(pencilDoodle(), [tip.x, tip.y], { scale: 1.3 }), 1)
+      if (needed) drawPencil()
       app.render()
     },
   }
