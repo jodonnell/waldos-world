@@ -2,6 +2,7 @@ import { Container } from "pixi.js"
 import { DUEL_LEFT, type Fight } from "@/src/sim/duels"
 import { createBuilderArt } from "./builder"
 import { createEaterArt } from "./eater"
+import { createFoldArt } from "./fold"
 import { createPageArt } from "./page"
 import { createShifterArt } from "./shifter"
 import { createTopplerArt } from "./toppler"
@@ -9,14 +10,17 @@ import { createWarArt } from "./war"
 
 /** Whichever tiger as large as the page is being fought. */
 export const createDuelArt = async () => {
-  const [builder, shifter, eater, toppler, war, page] = await Promise.all([
-    createBuilderArt(),
-    createShifterArt(),
-    createEaterArt(),
-    createTopplerArt(),
-    createWarArt(),
-    createPageArt(),
-  ])
+  const [builder, shifter, eater, toppler, war, page, fold] = await Promise.all(
+    [
+      createBuilderArt(),
+      createShifterArt(),
+      createEaterArt(),
+      createTopplerArt(),
+      createWarArt(),
+      createPageArt(),
+      createFoldArt(),
+    ],
+  )
   const behind = new Container({ x: DUEL_LEFT })
   behind.addChild(
     builder.view,
@@ -25,6 +29,7 @@ export const createDuelArt = async () => {
     toppler.view,
     war.view,
     page.view,
+    fold.view,
   )
   const front = new Container({ x: DUEL_LEFT })
   front.addChild(eater.front)
@@ -39,6 +44,7 @@ export const createDuelArt = async () => {
       ...toppler.textures,
       ...war.textures,
       ...page.textures,
+      ...fold.textures,
     ],
     show(before: Fight | null, now: Fight | null, alpha: number, time: number) {
       const stacked = before?.name === "builder" ? before.state : null
@@ -56,6 +62,8 @@ export const createDuelArt = async () => {
       war.show(fought, now?.name === "war" ? now.state : null, alpha)
       const cutUp = before?.name === "page" ? before.state : null
       page.show(cutUp, now?.name === "page" ? now.state : null, alpha)
+      const folded = before?.name === "fold" ? before.state : null
+      fold.show(folded, now?.name === "fold" ? now.state : null, alpha)
     },
   }
 }

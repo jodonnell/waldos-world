@@ -12,6 +12,7 @@ import { mkdirSync, writeFileSync } from "node:fs"
 import { chromium } from "@playwright/test"
 import { builder } from "./builder.mjs"
 import { eater } from "./eater.mjs"
+import { fold } from "./fold.mjs"
 import { paper } from "./morgan.mjs"
 import { drawPage } from "./page.mjs"
 import { shifter } from "./shifter.mjs"
@@ -80,6 +81,7 @@ mkdirSync(OUT, { recursive: true })
 for (const [name, art] of Object.entries({
   builder,
   eater,
+  fold,
   page: drawPage,
   shifter,
   tigers: drawTigers,
