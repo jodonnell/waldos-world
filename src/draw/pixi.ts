@@ -41,6 +41,7 @@ import { createCreatures, turnsOf } from "./creatures"
 import { loadDrawings } from "./drawings"
 import { createGallery } from "./gallery"
 import { createDuelArt } from "./duels/duels"
+import { runsBy } from "./duels/race"
 import { fitPage } from "./fit"
 import {
   between,
@@ -511,7 +512,12 @@ export const createPixiView = async (): Promise<View> => {
       const isWaldosGun = arsenal.isWaldos(time)
       if (player.safe % 10 <= 5 || game.phase === "dead") {
         const isDead = game.phase === "dead"
-        const posed = { ...player, ...at }
+        const still = { ...player, ...at }
+        const [was, race] = [before.duel, game.duel]
+        const posed =
+          was?.name === "race" && race?.name === "race"
+            ? runsBy(still, was.state, race.state, alpha)
+            : still
         const feeling = feelings.now(game)
         const kick = Math.max(0, (game.reload - SHOOT_EVERY + 4) / 4)
         const doodle = kid(posed, isWaldosGun, isDead, feeling, time, kick)

@@ -4,14 +4,15 @@ import { createBuilderArt } from "./builder"
 import { createEaterArt } from "./eater"
 import { createFoldArt } from "./fold"
 import { createPageArt } from "./page"
+import { createRaceArt } from "./race"
 import { createShifterArt } from "./shifter"
 import { createTopplerArt } from "./toppler"
 import { createWarArt } from "./war"
 
 /** Whichever tiger as large as the page is being fought. */
 export const createDuelArt = async () => {
-  const [builder, shifter, eater, toppler, war, page, fold] = await Promise.all(
-    [
+  const [builder, shifter, eater, toppler, war, page, fold, race] =
+    await Promise.all([
       createBuilderArt(),
       createShifterArt(),
       createEaterArt(),
@@ -19,8 +20,8 @@ export const createDuelArt = async () => {
       createWarArt(),
       createPageArt(),
       createFoldArt(),
-    ],
-  )
+      createRaceArt(),
+    ])
   const behind = new Container({ x: DUEL_LEFT })
   behind.addChild(
     builder.view,
@@ -30,6 +31,7 @@ export const createDuelArt = async () => {
     war.view,
     page.view,
     fold.view,
+    race.view,
   )
   const front = new Container({ x: DUEL_LEFT })
   front.addChild(eater.front)
@@ -45,6 +47,7 @@ export const createDuelArt = async () => {
       ...war.textures,
       ...page.textures,
       ...fold.textures,
+      ...race.textures,
     ],
     show(before: Fight | null, now: Fight | null, alpha: number, time: number) {
       const stacked = before?.name === "builder" ? before.state : null
@@ -64,6 +67,8 @@ export const createDuelArt = async () => {
       page.show(cutUp, now?.name === "page" ? now.state : null, alpha)
       const folded = before?.name === "fold" ? before.state : null
       fold.show(folded, now?.name === "fold" ? now.state : null, alpha)
+      const ran = before?.name === "race" ? before.state : null
+      race.show(ran, now?.name === "race" ? now.state : null, alpha)
     },
   }
 }
