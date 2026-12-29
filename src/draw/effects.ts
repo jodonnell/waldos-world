@@ -1,5 +1,5 @@
 import type { Game, Impact } from "@/src/sim/game"
-import { goonBox } from "@/src/sim/goon"
+import { goonBox, type Goon } from "@/src/sim/goon"
 import { badGuy } from "./doodle/figures"
 import {
   burst,
@@ -42,7 +42,7 @@ const blob = (size: number, color: string, fill = color): Stroke => ({
 })
 
 /** Shows what shots do to things. It is told of each step of the game. */
-export const createEffects = () => {
+export const createEffects = (partOf: (goon: Goon) => number) => {
   let bits: Bit[] = []
   let shake = 0
   let count = 0
@@ -145,7 +145,7 @@ export const createEffects = () => {
       spray(impact, 9, INK, 8)
       const middle = goonBox(goon).height / 2
       const side = Math.sign(Math.round(vx)) || goon.facing * -1
-      const doodle = badGuy(goon, 0, true)
+      const doodle = badGuy(goon, 0, partOf(goon), true)
       add({
         x: goon.x,
         y: goon.y - middle,

@@ -26,6 +26,7 @@ import {
 import { createBackground } from "./background"
 import { createCamera } from "./camera"
 import { createEffects } from "./effects"
+import { createPolish } from "./polish"
 import { createWorld } from "./paint/world"
 import { fitPage } from "./fit"
 import { between, boil, pencil, rocksDrawn, shaking, type View } from "./view"
@@ -171,19 +172,19 @@ export const createPixiView = async (): Promise<View> => {
 
   const draw = (pen: Graphics, strokes: readonly Stroke[], seed: number) =>
     strokes.forEach((stroke, index) => {
-      const { color, width, fill } = stroke
+      const { color, width, fill, alpha = 1 } = stroke
       // Paint that he hasn't come to yet.
       if (!fill && (width === 0 || stroke.points.length < 2)) return
       if (fill || !stroke.isBrushed) trace(pen, stroke, seed + index)
-      if (fill) pen.fill(fill)
+      if (fill) pen.fill({ color: fill, alpha })
       // Paint alone, with no line around it.
       if (width === 0) return
       if (stroke.isBrushed) {
-        pen.poly(brushed(stroke, seed + index).flat()).fill(color)
+        pen.poly(brushed(stroke, seed + index).flat()).fill({ color, alpha })
         return
       }
       if (fill) trace(pen, stroke, seed + index)
-      pen.stroke({ color, width, cap: "round", join: "round" })
+      pen.stroke({ color, width, alpha, cap: "round", join: "round" })
     })
 
   const lava = (left: number, right: number, time: number): Stroke[] => {
@@ -276,7 +277,8 @@ export const createPixiView = async (): Promise<View> => {
   }
 
   const camera = createCamera()
-  const effects = createEffects()
+  const polish = createPolish()
+  const effects = createEffects(polish.ofGoon)
   let stillKey = ""
 
   return {
@@ -312,11 +314,19 @@ export const createPixiView = async (): Promise<View> => {
         painted.clear()
       }
       const needed = pencil(game, time)
+      const passed = Math.max(0, Math.min(5, time - drawnUpTo))
+      const view = { left, right: left + PAGE_WIDTH / zoom }
+      polish.pass(game, passed, view)
+      const worked = polish.at(game)
       const tip = background.pass(
-        Math.max(0, Math.min(5, time - drawnUpTo)),
-        { left, right: left + PAGE_WIDTH / zoom },
+        passed,
+        view,
         at.x,
-        needed,
+        needed ??
+          (worked && {
+            x: worked.x + Math.sin(time * 0.5) * 30,
+            y: worked.y + Math.sin(time * 0.34) * 26,
+          }),
       )
       drawnUpTo = time
 
@@ -331,13 +341,7 @@ export const createPixiView = async (): Promise<View> => {
         ),
         ...background.done().map(({ at: [x] }) => [x, 1] as const),
       ])
-      painted.draw(
-        game,
-        { left, right: left + PAGE_WIDTH / zoom },
-        time,
-        seed,
-        (x) => drawn.get(x) ?? 0,
-      )
+      painted.draw(game, view, time, seed, (x) => drawn.get(x) ?? 0)
       painted.shade(game, [
         { at, wide: 24 },
         ...game.goons.map((goon) => ({
@@ -377,12 +381,21 @@ export const createPixiView = async (): Promise<View> => {
         )
         const { x, y } = between(was ?? null, goon, alpha)
         const flip = goon.facing < 0
-        draw(moving, place(badGuy(goon, time), [x, y], { flip }), seed)
+        draw(
+          moving,
+          place(badGuy(goon, time, polish.ofGoon(goon)), [x, y], { flip }),
+          seed,
+        )
       }
       if (game.beast) {
         const { beast } = game
         const { x, y } = between(before.beast, beast, alpha)
-        const doodle = beastDoodle(beast, time)
+        const doodle = beastDoodle(
+          beast,
+          time,
+          polish.ofBeast("tiger"),
+          polish.ofBeast("dragon"),
+        )
         draw(moving, place(doodle, [x, y], { flip: beast.facing < 0 }), seed)
       }
       if (player.safe % 10 <= 5 || game.phase === "dead") {
@@ -410,7 +423,11 @@ export const createPixiView = async (): Promise<View> => {
       for (const { kind, x, y, vx, vy } of game.fires) {
         const spot: Point = [x - vx * back, y - vy * back]
         const flip = vx < 0
-        draw(moving, place(hazard(kind, time), spot, { flip }), seed)
+        draw(
+          moving,
+          place(hazard(kind, time, polish.best(game)), spot, { flip }),
+          seed,
+        )
       }
       draw(moving, effects.strokes(), seed)
       if (needed) drawPencil()

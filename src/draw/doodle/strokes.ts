@@ -14,6 +14,10 @@ export type Stroke = Readonly<{
   wobble?: number
   /** Of a brush: thicker where the hand presses, and thin at its ends. */
   isBrushed?: boolean
+  alpha?: number
+  /** From and until which part of the work on a bad guy it is there. */
+  at?: number
+  until?: number
 }>
 
 export const INK = "#33333d"
