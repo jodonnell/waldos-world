@@ -13,6 +13,7 @@ import { chromium } from "@playwright/test"
 import { builder } from "./builder.mjs"
 import { eater } from "./eater.mjs"
 import { paper } from "./morgan.mjs"
+import { drawPage } from "./page.mjs"
 import { shifter } from "./shifter.mjs"
 import { toppler } from "./toppler.mjs"
 import { war } from "./war.mjs"
@@ -79,6 +80,7 @@ mkdirSync(OUT, { recursive: true })
 for (const [name, art] of Object.entries({
   builder,
   eater,
+  page: drawPage,
   shifter,
   tigers: drawTigers,
   toppler,

@@ -17,6 +17,8 @@ export const NAMES = [
   "nearHind",
   "head",
 ]
+/** Besides those, a long piece of the fur of the realistic one. */
+const FUR = NAMES.length + 1
 
 /** The realistic one's joints, as places in its world */
 const REAL_JOINTS = {
@@ -175,7 +177,7 @@ export const drawPart = async (
 ) => {
   await page.evaluate(setUp)
   if (style === "real") {
-    return drawReal(page, NAMES.indexOf(name) + 1, ratio, type)
+    return drawReal(page, name === "fur" ? FUR : NAMES.indexOf(name) + 1, ratio, type)
   }
   const { defs, parts } = TIGERS[style]
   const [width, height] = [900 * ratio, 620 * ratio]

@@ -1,6 +1,7 @@
 #version 300 es
 precision highp float;out vec4 o;uniform float NEAR;uniform vec2 jit;
-// Which part: 1 tail, 2 far front leg, 3 far hind leg, 4 body, 5 body without fur, 6 near front leg, 7 near hind leg, 8 head
+// Which part: 1 tail, 2 far front leg, 3 far hind leg, 4 body, 5 body without fur, 6 near front leg, 7 near hind leg, 8 head,
+// 9 only a long piece of its fur
 uniform int PART;
 #define FUR (PART==5?.012:.115)
 float h1(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
@@ -20,6 +21,7 @@ float headD(vec3 p){vec3 q=toHead(p);q.x=abs(q.x);
  return max(d,-(length(q-vec3(.165,.075,.36))-.088));}
 float skin(vec3 p){
  if(PART==8)return headD(p);
+ if(PART==9)return length(p.yz-vec2(0,-2))-.21;
  if(PART==6){float d=cap(p,vec3(-.72,.0,.28),vec3(-.78,-.72,.3),.2,.13);return sm(d,ell(p-vec3(-.88,-.8,.32),vec3(.2,.11,.15)),.08);}
  if(PART==2){float d=cap(p,vec3(-.6,.0,-.25),vec3(-.45,-.72,-.27),.2,.13);return sm(d,ell(p-vec3(-.54,-.8,-.26),vec3(.2,.11,.14)),.08);}
  if(PART==7){float d=cap(p,vec3(.86,.1,.26),vec3(.98,-.38,.3),.25,.14);d=sm(d,cap(p,vec3(.98,-.38,.3),vec3(.88,-.74,.3),.14,.115),.06);return sm(d,ell(p-vec3(.78,-.8,.32),vec3(.2,.105,.14)),.08);}
@@ -37,7 +39,7 @@ vec3 coat(vec3 p){if(PART==5)return mix(vec3(.86,.5,.42),vec3(.93,.66,.55),ns(p*
  float belly=smoothstep(-.12,-.34,p.y)*smoothstep(-.62,-.45,p.y)*(1.-hd);vec3 c=mix(or,wh,belly*.9);
  float s=sin(p.x*13.+w*2.6+p.y*1.8)+.45*sin(p.x*29.+w*3.);float m=smoothstep(.62,.85,s+.25*ns(p*14.));
  if(p.y<-.3){float l=sin(p.y*27.+w*2.);m=smoothstep(.45,.75,l);}
- if(p.x>1.2)m=smoothstep(.1,.4,sin((p.x+p.y)*17.+w))+smoothstep(.62,.7,p.y);
+ if(PART!=9&&p.x>1.2)m=smoothstep(.1,.4,sin((p.x+p.y)*17.+w))+smoothstep(.62,.7,p.y);
  m*=(1.-hd);c=mix(c,k,clamp(m,0.,1.));
  vec3 hc=or;float ax=abs(q.x);
  hc=mix(hc,wh,smoothstep(.12,.05,length((vec2(ax,q.y)-vec2(.17,.21))*vec2(.8,1.25))));hc=mix(hc,wh,smoothstep(-.02,-.1,q.y)*smoothstep(.0,.2,q.z));hc=mix(hc,wh,smoothstep(.2,.3,ax)*smoothstep(.12,-.12,q.y));
@@ -49,6 +51,7 @@ vec3 coat(vec3 p){if(PART==5)return mix(vec3(.86,.5,.42),vec3(.93,.66,.55),ns(p*
 const vec3 L=normalize(vec3(-.62,.85,.62));
 float shad(vec3 p){float t=.1,r=1.;for(int i=0;i<26;i++){float d=skin(p+L*t)-FUR*.5;r=min(r,8.*d/t);t+=clamp(d,.04,.2);if(r<.01||t>3.5)break;}return clamp(r,0.,1.);}
 void main(){vec2 u=((gl_FragCoord.xy+jit)/NEAR-vec2(450,310))/310.;vec3 ro=vec3(-2.35,.62,4.15),ta=vec3(.1,.02,0);vec3 w=normalize(ta-ro),r=normalize(cross(w,vec3(0,1,0))),v=cross(r,w);vec3 rd=normalize(u.x*r+u.y*v+2.75*w);
+ if(PART==9){ro=vec3(u,2.);rd=vec3(0,0,-1);}
  float t=2.4,al=0.;vec3 ac=vec3(0);bool hit=false;
  for(int i=0;i<190;i++){vec3 p=ro+rd*t;float s=skin(p);float e=min(eyeD(p),min(noseD(p),toothD(p)));
   if(e<.0015){vec3 q=toHead(p);vec3 c,n;vec2 E=vec2(.002,0);

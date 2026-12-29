@@ -53,8 +53,10 @@ How each plays is in `src/sound/band/kids.ts`.
 ## The artists
 
 They don't agree on what anything looks like, and each is sure that theirs is best. Waldo starts the tiger as a scribble,
-and each time it is beaten, the next of them grabs it, and it fights in another way. Dash and Juno are first. Then come Morgan and Benji, whose tigers are as large as the page: each has several, and one of them comes in each game. Its
-pictures come from `scripts/tigers/`.
+and each time it is beaten, the next of them grabs it, and it fights in another way. Dash and Juno are first. Then come
+Morgan and Benji, whose tigers are as large as the page: each has several, and one of them comes in each game. For the end,
+Waldo has all four of them draw one tiger at once. They fight over it, in one of several ways, and the band goes wild along
+with whoever is winning. The pictures of the tigers come from `scripts/tigers/` and `scripts/duels/`.
 
 Everything else is up for grabs, too: the other bad guys, what they throw, the trees, the grass, the clouds and each of
 Waldo's doodles. Waldo starts it, and then whoever happens to grab it draws it over, again and again. Each thing keeps its own
