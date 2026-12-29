@@ -1,8 +1,10 @@
-import { stepGame, type Game } from "@/src/sim/game"
+import { overlap } from "@/src/sim/box"
+import { hazardsOf, landOf, stepDuel } from "@/src/sim/duels"
+import type { Game } from "@/src/sim/game"
 import { beastBox, YELL_STEPS } from "@/src/sim/beast"
 import { NO_INPUT, type Input } from "@/src/sim/input"
 import { LEVEL } from "@/src/sim/level"
-import { RUN_SPEED } from "@/src/sim/player"
+import { playerBox, RUN_SPEED, stepPlayer } from "@/src/sim/player"
 
 /** What it can do in a duel. It holds on to one of these for a moment. */
 const DUEL_INPUTS: readonly Input[] = [
@@ -17,13 +19,23 @@ const DUEL_INPUTS: readonly Input[] = [
 const HOLDS = 8
 const AHEAD = 44
 
-/** What is lost of its hearts, if it does this now. */
+/**
+ * What it would be hurt, if it does this now. Of the whole game only the player and the
+ * duel go on, as it looks ahead all the time.
+ */
 const losses = (game: Game, input: Input): number => {
-  let now = game
-  for (let i = 0; i < AHEAD && now.duel; i += 1) {
-    now = stepGame(now, i < HOLDS * 2 ? input : { ...input, jump: false })
+  let { player, duel, random } = game
+  const { left, right } = LEVEL.arena
+  for (let i = 0; i < AHEAD && duel; i += 1) {
+    const now = i < HOLDS * 2 ? input : { ...input, jump: false }
+    player = stepPlayer(player, now, { left, right, ...landOf(duel) })
+    if (player.inLava) return 1
+    ;({ duel, random } = stepDuel(duel, player, random))
+    if (player.safe > 0) continue
+    const box = playerBox(player)
+    if (hazardsOf(duel).some((each) => overlap(each, box))) return 1
   }
-  return game.player.hp - now.player.hp
+  return 0
 }
 
 /** A duel is different each time, so it tries out what would come of each. */
