@@ -1,5 +1,6 @@
 import { expect, it } from "vitest"
-import { interrupt, queue, SILENCE, stepTalk } from "@/src/sim/talk"
+import { nameOf, REMARKS, SCRIPT } from "@/src/sim/lines"
+import { interrupt, queue, SILENCE, stepsFor, stepTalk } from "@/src/sim/talk"
 
 const hear = (talk = SILENCE, from = 0, steps = 2000) => {
   const heard: string[] = []
@@ -32,4 +33,19 @@ it("drops what it was going to say when interrupted", () => {
   const talk = stepTalk(queue(SILENCE, ["one", "two"]), 0)
   expect(talk.said?.text).toBe("one")
   expect(hear(interrupt(["no wait"], 1), 1).heard).toEqual(["no wait"])
+})
+
+it("waits until a line has been said out loud", () => {
+  const text = "HEY!"
+  const long = stepsFor(text, {}) * 3
+  expect(stepsFor(text, { [nameOf(text)]: long })).toBeGreaterThan(long)
+  expect(stepsFor(text, { [nameOf(text)]: 1 })).toBe(stepsFor(text, {}))
+})
+
+it("has another name for the recording of each line", () => {
+  const all = [SCRIPT, REMARKS].flatMap((each) =>
+    Object.values(each).flatMap((texts): readonly string[] => texts),
+  )
+  expect(new Set(all.map(nameOf)).size).toBe(new Set(all).size)
+  for (const text of all) expect(nameOf(text)).toMatch(/^[a-z0-9-]+$/)
 })

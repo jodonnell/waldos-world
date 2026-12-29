@@ -1,3 +1,7 @@
+import { nameOf } from "./lines"
+/** How many steps each line takes that is recorded. The page for that writes it. */
+import SPOKEN from "./spoken.json"
+
 const LEAST_STEPS = 30
 const STEPS_PER_LETTER = 2.4
 
@@ -8,7 +12,18 @@ export type Talk = Readonly<{ said: Said | null; next: readonly string[] }>
 
 export const SILENCE: Talk = { said: null, next: [] }
 
-const stepsFor = (text: string) => LEAST_STEPS + text.length * STEPS_PER_LETTER
+/** Until he goes on, once he has said it out loud. */
+const BREATH_STEPS = 12
+
+/** For how long a line stays, which is at least as long as it takes to say it. */
+export const stepsFor = (
+  text: string,
+  spoken: Readonly<Record<string, number>> = SPOKEN,
+) =>
+  Math.max(
+    LEAST_STEPS + text.length * STEPS_PER_LETTER,
+    (spoken[nameOf(text)] ?? 0) + BREATH_STEPS,
+  )
 
 /** He says them faster than he waits, so that there is time to read. */
 export const lettersSaid = ({ text, since }: Said, step: number): number =>

@@ -56,7 +56,14 @@ import {
   type Fire,
   type Shot,
 } from "./shots"
-import { interrupt, queue, SILENCE, stepTalk, type Talk } from "./talk"
+import {
+  interrupt,
+  queue,
+  SILENCE,
+  stepsFor,
+  stepTalk,
+  type Talk,
+} from "./talk"
 import { GROUND_Y, type Terrain } from "./terrain"
 import { createTrick, stepTrick, type Trick } from "./trick"
 
@@ -585,10 +592,18 @@ const tell = (before: Game, game: Game): Game => {
     next = { ...next, beats: next.beats + 1 }
   }
   // He draws the rocks as he says so, or once he is quiet if he never got to it.
+  // Nobody waits any longer for them if he takes his time to say it out loud.
   const { said, next: waiting } = next.talk
   const saysRocks = said?.text === SCRIPT.rocks[0]
+  const isSlow =
+    said?.text === SCRIPT.lake[0] &&
+    step - said.since >= stepsFor(said.text, {})
   const isQuiet = !said && waiting.length === 0
-  if (next.rocksAt === null && next.beats > LAKE && (saysRocks || isQuiet)) {
+  if (
+    next.rocksAt === null &&
+    next.beats > LAKE &&
+    (saysRocks || isSlow || isQuiet)
+  ) {
     next = { ...next, rocksAt: step + TELL_STEPS }
   }
   if (step === next.rocksAt) next = change(next)

@@ -136,3 +136,12 @@ export const REMARKS = {
     "I'm gonna get a snack. Don't touch my notebook.",
   ],
 } as const
+
+/** What a line's recording is called. One that is worded anew has none any more. */
+export const nameOf = (text: string): string =>
+  text
+    .toLowerCase()
+    .replaceAll("'", "")
+    .replaceAll(/[^a-z0-9]+/g, "-")
+    .replaceAll(/^-|-$/g, "")
+    .slice(0, 60)

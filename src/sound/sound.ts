@@ -7,6 +7,7 @@ import { SCRIPT } from "@/src/sim/lines"
 import { lettersSaid } from "@/src/sim/talk"
 import { createBand } from "./band/band"
 import { createWildBand } from "./band/wild"
+import { createVoice } from "./voice"
 
 type Tone = Readonly<{
   type: OscillatorType | "noise"
@@ -186,6 +187,7 @@ export const createSound = () => {
 
   const band = createBand(context, limit)
   const wild = createWildBand(context, limit)
+  const voice = createVoice(context, limit)
 
   // A browser stays silent until the player has clicked or pressed a key.
   const wake = () => void context.resume()
@@ -312,7 +314,8 @@ export const createSound = () => {
         if (game.step % HEART_EVERY === at) play(beat)
       }
     }
-    if (!said) return
+    // He only mumbles what nobody has recorded.
+    if (voice.say(said) || !said) return
     const count = lettersSaid(said, game.step)
     if (count === lettersSaid(said, game.step - 1)) return
     const letter = said.text[count - 1]
