@@ -13,6 +13,7 @@ import {
   rockDoodle,
 } from "./doodle/scenery"
 import {
+  brushed,
   crayon,
   drawnSoFar,
   INK,
@@ -171,8 +172,16 @@ export const createPixiView = async (): Promise<View> => {
   const draw = (pen: Graphics, strokes: readonly Stroke[], seed: number) =>
     strokes.forEach((stroke, index) => {
       const { color, width, fill } = stroke
-      trace(pen, stroke, seed + index)
+      // Paint that he hasn't come to yet.
+      if (!fill && (width === 0 || stroke.points.length < 2)) return
+      if (fill || !stroke.isBrushed) trace(pen, stroke, seed + index)
       if (fill) pen.fill(fill)
+      // Paint alone, with no line around it.
+      if (width === 0) return
+      if (stroke.isBrushed) {
+        pen.poly(brushed(stroke, seed + index).flat()).fill(color)
+        return
+      }
       if (fill) trace(pen, stroke, seed + index)
       pen.stroke({ color, width, cap: "round", join: "round" })
     })

@@ -1,3 +1,5 @@
+import { sides } from "../paint/brush"
+
 /** A place on a doodle, with x going right and y going down. */
 export type Point = readonly [x: number, y: number]
 
@@ -10,10 +12,11 @@ export type Stroke = Readonly<{
   fill?: string
   /** How unsteady the hand is, if it isn't as usual: less for small things. */
   wobble?: number
+  /** Of a brush: thicker where the hand presses, and thin at its ends. */
+  isBrushed?: boolean
 }>
 
 export const INK = "#33333d"
-export const PAPER = "#fbf9f1"
 
 export const line = (
   points: readonly Point[],
@@ -21,6 +24,15 @@ export const line = (
   width = 3.5,
   fill?: string,
 ): Stroke => ({ points, color, width, fill })
+
+/** Thin paint without a line around it. */
+export const dab = (color: string, ...points: Point[]): Stroke => ({
+  points,
+  color,
+  width: 0,
+  fill: color,
+  wobble: 0.4,
+})
 
 export const ring = (
   [x, y]: Point,
@@ -149,12 +161,11 @@ type Pen = Readonly<{
   lineTo: (x: number, y: number) => unknown
 }>
 
-/** Draws a line with an unsteady hand. Another seed is another try at it. */
-export const trace = (
-  pen: Pen,
+/** The line as an unsteady hand draws it. */
+const unsteady = (
   { points, wobble = WOBBLE }: Stroke,
   seed: number,
-): void => {
+): Point[] => {
   const shaky: Point[] = []
   const reach = wobble * SHAKE
   // The line as a whole is off as well, and not only each part of it.
@@ -179,6 +190,12 @@ export const trace = (
     }
     add(x, y)
   })
+  return shaky
+}
+
+/** Draws a line with an unsteady hand. Another seed is another try at it. */
+export const trace = (pen: Pen, stroke: Stroke, seed: number): void => {
+  const shaky = unsteady(stroke, seed)
   if (shaky.length === 0) return
   pen.moveTo(...shaky[0])
   for (let i = 1; i < shaky.length - 1; i += 1) {
@@ -187,6 +204,38 @@ export const trace = (
     pen.quadraticCurveTo(x, y, (x + nextX) / 2, (y + nextY) / 2)
   }
   pen.lineTo(...shaky[shaky.length - 1])
+}
+
+/** The same line as `trace` draws, as points along it. */
+const along = (stroke: Stroke, seed: number): Point[] => {
+  const points: Point[] = []
+  const pen: Pen = {
+    moveTo: (x, y) => points.push([x, y]),
+    lineTo: (x, y) => points.push([x, y]),
+    quadraticCurveTo: (cx, cy, x, y) => {
+      const [fromX, fromY] = points[points.length - 1]
+      for (const part of [0.33, 0.67, 1]) {
+        const [a, b, c] = [(1 - part) ** 2, 2 * part * (1 - part), part ** 2]
+        points.push([a * fromX + b * cx + c * x, a * fromY + b * cy + c * y])
+      }
+    },
+  }
+  trace(pen, stroke, seed)
+  return points
+}
+
+/** The edge of the line, if a brush draws it. */
+export const brushed = (stroke: Stroke, seed: number): Point[] => {
+  const { points, width } = stroke
+  const [left, right] = sides(
+    along(stroke, seed),
+    (part) =>
+      width *
+      (0.5 + 0.65 * Math.sin(Math.PI * part) ** 0.6) *
+      // Where it presses depends on the line, and stays as it is.
+      (1 + 0.18 * Math.sin(part * 8 + points.length)),
+  )
+  return [...left, ...right.reverse()]
 }
 
 /** Draws a doodle on a canvas. With an edge, it is like cut out of paper. */

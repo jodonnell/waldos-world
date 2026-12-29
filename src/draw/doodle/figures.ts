@@ -14,10 +14,10 @@ import { GROUND_Y } from "@/src/sim/terrain"
 import {
   burst,
   crayon,
+  dab,
   drawnSoFar,
   INK,
   line,
-  PAPER,
   place,
   ring,
   type Point,
@@ -33,6 +33,15 @@ import {
 const pen = (points: readonly Point[], fill?: string): Stroke[] => [
   { ...line(points, INK, 2.6, fill), wobble: 0.8 },
 ]
+
+/** The kid is painted as its world is. */
+const DARK = "#1f1c26"
+const SKIN = "#f9e3c8"
+const limb = (points: readonly Point[]): Stroke => ({
+  ...line(points, DARK, 3.5),
+  wobble: 0.7,
+  isBrushed: true,
+})
 
 /*
  * The head of Jacob's own drawing, traced from its photo. A tenth of its size,
@@ -71,7 +80,7 @@ const HEAD = traced(
     [430, 285],
   ],
   2.6,
-  PAPER,
+  SKIN,
 )
 const EYES = [
   traced(
@@ -217,6 +226,142 @@ const pupil = ([x, y]: Point, size: number): Stroke =>
     1.5,
   )
 
+/** Thin paint, without a line around it. */
+const tint = (points: readonly Point[], color: string): Stroke => ({
+  ...traced(points, 0, color),
+  wobble: 0.3,
+})
+
+/** One of the short lines that shade it, like those on the trees. */
+const shade = (from: Point, to: Point): Stroke => ({
+  ...traced(
+    [from, [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2 + 9], to],
+    1.3,
+  ),
+  color: "#5a3f3a",
+  isBrushed: true,
+  wobble: 0.3,
+})
+
+/** What is painted on the head, under the lines: darker behind and below. */
+const SHADOWS = [
+  tint(
+    [
+      [300, 425],
+      [240, 490],
+      [230, 560],
+      [255, 640],
+      [330, 740],
+      [430, 820],
+      [520, 853],
+      [610, 840],
+      [690, 770],
+      [745, 670],
+      [700, 720],
+      [600, 790],
+      [450, 780],
+      [350, 700],
+      [300, 600],
+      [290, 510],
+    ],
+    "#dd9a7488",
+  ),
+  tint(
+    [
+      [245, 500],
+      [232, 560],
+      [258, 640],
+      [335, 740],
+      [430, 818],
+      [520, 850],
+      [610, 836],
+      [500, 815],
+      [390, 760],
+      [300, 660],
+      [262, 570],
+    ],
+    "#b9656088",
+  ),
+  // Under the hair.
+  tint(
+    [
+      [420, 300],
+      [530, 300],
+      [680, 345],
+      [640, 395],
+      [540, 385],
+      [440, 395],
+    ],
+    "#dd9a7455",
+  ),
+  ...[
+    [283, 455, 40],
+    [252, 488, 48],
+    [238, 521, 52],
+    [234, 554, 54],
+    [240, 587, 52],
+    [250, 620, 54],
+    [268, 653, 50],
+    [292, 686, 40],
+  ].map(([x, y, long]) => shade([x, y], [x + long, y + 6])),
+]
+/** Eyes are round, so their upper side is in the shadow of the lid. */
+const LIDS = [
+  tint(
+    [
+      [445, 436],
+      [400, 432],
+      [350, 500],
+      [345, 560],
+      [385, 490],
+      [440, 465],
+      [560, 480],
+      [500, 440],
+    ],
+    "#8fa3c466",
+  ),
+  tint(
+    [
+      [700, 430],
+      [655, 422],
+      [610, 460],
+      [588, 530],
+      [625, 475],
+      [670, 450],
+      [750, 480],
+    ],
+    "#8fa3c466",
+  ),
+]
+const LIP = tint(
+  [
+    [338, 725],
+    [350, 775],
+    [430, 805],
+    [540, 823],
+    [640, 795],
+    [690, 755],
+    [700, 715],
+    [630, 768],
+    [530, 790],
+    [430, 772],
+  ],
+  "#d98d8077",
+)
+/** The outline as a brush draws it, over paint that is there already. */
+const over = (stroke: Stroke): Stroke => ({
+  ...stroke,
+  color: DARK,
+  fill: undefined,
+  width: stroke.width * 1.12,
+  isBrushed: true,
+})
+const flat = (stroke: Stroke, fill = stroke.fill): Stroke => ({
+  ...stroke,
+  fill,
+  width: 0,
+})
+
 /** Its eyes go where it aims. */
 const face = (aim: Point, isDead: boolean): Stroke[] => {
   const look = ([x, y]: Point): Point => [x + aim[0] * 28, y + aim[1] * 32]
@@ -239,13 +384,24 @@ const face = (aim: Point, isDead: boolean): Stroke[] => {
           ),
         ]
       : [pupil(look(at), size)]
+  const [mouth, ...teeth] = MOUTH
   return [
-    HEAD,
-    ...EYES,
+    flat(HEAD),
+    ...SHADOWS,
+    over(HEAD),
+    ...EYES.map((white) => flat(white, "#fffdf6")),
+    ...LIDS,
+    ...EYES.map(over),
     ...eye([465, 530], 58),
     ...eye([675, 525], 50),
-    ...MOUTH,
-    ...HAIR,
+    flat(mouth, "#fbeee0"),
+    // Its lower lip is in the shadow.
+    LIP,
+    ...teeth.map(({ points, ...tooth }) =>
+      flat({ ...tooth, points: [...points, [3.8, -22.2]] }, "#ffffff"),
+    ),
+    ...MOUTH.map(over),
+    ...HAIR.map(over),
   ]
 }
 
@@ -257,7 +413,8 @@ const gun = (
 ): Stroke[] => {
   const turn = Math.atan2(aim[1], aim[0])
   // Aimed backwards or up, it still isn't held upside down.
-  const color = weapon === "water" ? "#2aa9e0" : INK
+  const isWater = weapon === "water"
+  const color = isWater ? "#1c6f9e" : DARK
   const barrel: Point[] = [
     [-4, -5],
     [22, -5],
@@ -267,8 +424,9 @@ const gun = (
     [-4, 9],
     [-4, -5],
   ]
-  const tank =
-    weapon === "water" ? [ring([4, -10], 8, 5, color, 3, "#c9ecfa")] : []
+  const tank = isWater
+    ? [{ ...ring([4, -10], 8, 5, color, 3, "#c9ecfa"), isBrushed: true }]
+    : []
   const flash =
     kick > 0.3
       ? place([burst(9 + kick * 10, turn + kick, color)], [32 + kick * 6, -2])
@@ -277,7 +435,22 @@ const gun = (
   const thrown = place(
     [
       ...tank,
-      line(barrel, color, 3, weapon === "water" ? "#8fd6f2" : "#8a8a99"),
+      line(barrel, color, 0, isWater ? "#7fcdf0" : "#8d8fa3"),
+      // Its lower side is dark, and light runs along the top.
+      line(
+        [
+          [-4, -1],
+          [22, -1],
+          [22, 1],
+          [4, 1],
+          [2, 9],
+          [-4, 9],
+        ],
+        color,
+        0,
+        isWater ? "#2a8fc499" : "#4b4a5e99",
+      ),
+      { ...line(barrel, color, 3.2), isBrushed: true },
       ...flash,
     ],
     [-9 * kick, 0],
@@ -300,26 +473,26 @@ export const kid = (
   const { facing, grounded, ducking, dashLeft, vx, vy, x } = player
   const aim: Point = [player.aim.x * facing, player.aim.y]
   if (isDead) {
-    const flat = [
-      ...pen([
+    const lying = [
+      limb([
         [0, -17],
         [0, -56],
       ]),
-      ...pen([
+      limb([
         [-14, -38],
         [15, -42],
       ]),
-      ...pen([
+      limb([
         [0, -17],
         [-13, 0],
       ]),
-      ...pen([
+      limb([
         [0, -17],
         [9, 0],
       ]),
       ...place(face(aim, true), [0, -55]),
     ]
-    return place(flat, [50, -30], { turn: -Math.PI / 2, scale: KID_SIZE })
+    return place(lying, [50, -30], { turn: -Math.PI / 2, scale: KID_SIZE })
   }
 
   let hip: Point = [0, -17]
@@ -388,13 +561,13 @@ export const kid = (
       : []
   const strokes = [
     ...speedLines,
-    ...pen([hip, feet[0]]),
-    ...pen([hip, feet[1]]),
-    ...pen([neck, hip]),
+    limb([hip, feet[0]]),
+    limb([hip, feet[1]]),
+    limb([neck, hip]),
     // The other arm sticks out behind.
-    ...pen([shoulder, [shoulder[0] - 14, shoulder[1] + (grounded ? 2 : -8)]]),
+    limb([shoulder, [shoulder[0] - 14, shoulder[1] + (grounded ? 2 : -8)]]),
     ...place(face(aim, false), neck, { turn: tilt }),
-    ...pen([shoulder, hand]),
+    limb([shoulder, hand]),
     ...gun(hand, aim, weapon, kick),
   ]
   return place(strokes, [0, 0], { scale: KID_SIZE })
@@ -1297,36 +1470,70 @@ const loops = (
     ]
   })
 
-export const sun = (time: number): Stroke[] => [
-  ...Array.from({ length: 11 }, (_, index) => {
-    const angle = (index / 11) * Math.PI * 2 + Math.sin(time / 90) * 0.06
-    const far = 60 + ((index * 7) % 5) * 5
-    return scrawl(
-      [
-        [Math.cos(angle) * 46, Math.sin(angle) * 46],
-        [Math.cos(angle + 0.05) * far, Math.sin(angle + 0.05) * far],
-      ],
-      INK,
-      2.4,
-    )
-  }),
-  lumpy([0, 0], 38, 37, 0.9),
-  ...googly([1, -9], 13, "sorry"),
-  scrawl(
-    [
-      [-18, 13],
-      [-4, 22],
-      [13, 20],
-      [22, 9],
-    ],
-    INK,
-    2.4,
-  ),
-]
+export const sun = (time: number): Stroke[] => {
+  const disc = lumpy([0, 0], 38, 37, 0.9, DARK, "#f8d272")
+  return [
+    ...Array.from({ length: 11 }, (_, index) => {
+      const angle = (index / 11) * Math.PI * 2 + Math.sin(time / 90) * 0.06
+      const far = 60 + ((index * 7) % 5) * 5
+      const ray = scrawl(
+        [
+          [Math.cos(angle) * 46, Math.sin(angle) * 46],
+          [Math.cos(angle + 0.05) * far, Math.sin(angle + 0.05) * far],
+        ],
+        "#c9822b",
+        3.4,
+      )
+      return { ...ray, isBrushed: true }
+    }),
+    flat(disc),
+    dab(
+      "#ea9a4a88",
+      [-37, 4],
+      [-26, 27],
+      [0, 37],
+      [25, 28],
+      [37, 6],
+      [18, 21],
+      [-6, 25],
+      [-26, 14],
+    ),
+    over(disc),
+    ...googly([1, -9], 13, "sorry"),
+    {
+      ...scrawl(
+        [
+          [-18, 13],
+          [-4, 22],
+          [13, 20],
+          [22, 9],
+        ],
+        DARK,
+        2.8,
+      ),
+      isBrushed: true,
+    },
+  ]
+}
 
-export const cloud = (): Stroke[] => [
-  { ...scrawl(loops([0, 0], 48, 19, 8), BLUE, 2.4, "#ffffff"), wobble: 1.2 },
-]
+export const cloud = (): Stroke[] => {
+  const edge = loops([0, 0], 48, 19, 8)
+  return [
+    { ...scrawl(edge, "#5b6f8a", 2.4, "#fffdf8"), wobble: 1.2 },
+    dab(
+      "#8fb0cc77",
+      [-55, 2],
+      [-42, 17],
+      [-14, 23],
+      [16, 22],
+      [44, 16],
+      [54, 2],
+      [30, 9],
+      [4, 13],
+      [-28, 9],
+    ),
+  ]
+}
 
 export const heart = (isFull: boolean): Stroke[] => {
   const shape: Point[] = [
