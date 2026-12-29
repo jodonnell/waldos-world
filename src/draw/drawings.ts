@@ -1,11 +1,4 @@
-import {
-  Assets,
-  Container,
-  Rectangle,
-  type Renderer,
-  Sprite,
-  Texture,
-} from "pixi.js"
+import { Assets, Container, Rectangle, Sprite, Texture } from "pixi.js"
 import abstract from "@/assets/drawings/abstract.json"
 import abstractSheet from "@/assets/drawings/abstract.webp"
 import abstractCrayon from "@/assets/drawings/abstract-crayon.webp"
@@ -91,7 +84,7 @@ const ALL = "all"
 export const skeletonOf = (name: Drawing): Skeleton => skeletons[name]
 
 /** Everything as each of the kids draws it. */
-export const loadDrawings = async (renderer: Renderer) => {
+export const loadDrawings = async () => {
   const textures = new Map<string, Texture>()
   await Promise.all(
     KIDS.flatMap((kid) =>
@@ -100,8 +93,6 @@ export const loadDrawings = async (renderer: Renderer) => {
         const size = stage === FINISHED ? 1 : SMALLER
         const data = { autoGenerateMipmaps: true }
         const { source } = await Assets.load<Texture>({ src, data })
-        // Now, as it would hold up the game when it is first seen.
-        renderer.texture.initSource(source)
         for (const [name, parts] of Object.entries(sheet)) {
           for (const [part, { frame }] of Object.entries(parts)) {
             const [x, y, width, height] = frame.map((each) =>
@@ -122,6 +113,7 @@ export const loadDrawings = async (renderer: Renderer) => {
   const stageBy = (kid: Kid) => stageOf(levelBy(kid))
 
   return {
+    textures: [...textures.values()],
     /** How good they are by now. */
     learn(now: Crew) {
       crew = now

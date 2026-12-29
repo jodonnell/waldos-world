@@ -28,6 +28,7 @@ import {
   type Point,
   type Stroke,
 } from "./doodle/strokes"
+import { warmUp } from "./warmUp"
 import { createArsenal } from "./arsenal"
 import { createBackground } from "./background"
 import { createCamera } from "./camera"
@@ -158,7 +159,7 @@ export const createPixiView = async (): Promise<View> => {
   const paper = new Graphics()
   const still = new Graphics()
   const moving = new Graphics()
-  const drawings = await loadDrawings(app.renderer)
+  const drawings = await loadDrawings()
   const painted = createWorld(drawings)
   const gallery = createGallery(drawings)
   const creatures = createCreatures(drawings)
@@ -185,7 +186,7 @@ export const createPixiView = async (): Promise<View> => {
   const foePens = new Container()
   const front = new Graphics()
   const tiger = await createTigerArt()
-  const anime = createAnime(app.renderer, tiger.view)
+  const anime = createAnime(tiger.view)
   const grass = createGrass()
   world.addChild(anime.behind, grass.behind, moving, tiger.view, foePens)
   world.addChild(creatures.view, flames.view, gallery.front)
@@ -337,6 +338,8 @@ export const createPixiView = async (): Promise<View> => {
     pen.clear()
     draw(pen, doodle(), seed)
   }
+
+  warmUp(app.renderer, app.stage, [...drawings.textures, ...tiger.textures])
 
   const camera = createCamera()
   const effects = createEffects()

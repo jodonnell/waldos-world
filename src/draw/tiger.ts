@@ -292,6 +292,7 @@ export const createTigerArt = async () => {
 
   return {
     view,
+    textures: Object.values(textures).flatMap((parts) => Object.values(parts)),
     /** Shows it, if it isn't Waldo's own. */
     show(beast: Beast | null, time: number): boolean {
       const artist = beast?.kind === "tiger" ? drawnBy(beast) : "waldo"

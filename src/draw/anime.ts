@@ -1,11 +1,4 @@
-import {
-  Container,
-  Graphics,
-  Sprite,
-  Text,
-  type Renderer,
-  type Texture,
-} from "pixi.js"
+import { Container, Graphics, Sprite, Text } from "pixi.js"
 import { BEAM_STEPS, beamBox, YELL_STEPS, type Beast } from "@/src/sim/beast"
 import { LEVEL } from "@/src/sim/level"
 import { ATTACK } from "@/src/sim/lines"
@@ -27,7 +20,7 @@ const some = (index: number) => {
 }
 
 /** What Dash puts around the anime tiger: speed, light, and a lot of yelling. */
-export const createAnime = (renderer: Renderer, tiger: Container) => {
+export const createAnime = (tiger: Container) => {
   const behind = new Graphics()
   const ghosts = new Container()
   const light = new Graphics()
@@ -52,14 +45,44 @@ export const createAnime = (renderer: Renderer, tiger: Container) => {
   const parent = new Container()
   parent.addChild(behind, ghosts)
 
-  let picture: Texture | null = null
-  let left: { sprite: Sprite; at: number }[] = []
+  /**
+   * It leaves the same again and again, and new ones are only made when there are too
+   * few. They are put together out of its parts: to draw it into a picture holds up the game.
+   */
+  const spare: Container[] = []
+  let left: { ghost: Container; at: number }[] = []
   let lastGhost = 0
+  const putAway = (ghost: Container) => {
+    ghost.visible = false
+    spare.push(ghost)
+  }
   const clear = () => {
-    for (const { sprite } of left) sprite.destroy()
+    for (const { ghost } of left) putAway(ghost)
     left = []
-    picture?.destroy(true)
-    picture = null
+  }
+
+  const leaveGhost = (tint: string): Container => {
+    const ghost = spare.pop() ?? ghosts.addChild(new Container())
+    const from = tiger.worldTransform.clone().invert()
+    let used = 0
+    const copy = (each: Container) => {
+      if (!each.visible) return
+      if (each instanceof Sprite) {
+        const known = ghost.children[used] as Sprite | undefined
+        const part = known ?? ghost.addChild(new Sprite())
+        used += 1
+        part.texture = each.texture
+        part.anchor.copyFrom(each.anchor)
+        part.setFromMatrix(from.clone().append(each.worldTransform))
+        part.tint = tint
+        part.visible = true
+      }
+      for (const child of each.children) copy(child)
+    }
+    for (const child of tiger.children) copy(child)
+    for (const part of ghost.children.slice(used)) part.visible = false
+    ghost.visible = true
+    return ghost
   }
 
   /** Lines that rush past, all over the page. */
@@ -136,40 +159,29 @@ export const createAnime = (renderer: Renderer, tiger: Container) => {
       light.clear()
       for (const word of words) word.visible = false
       if (beast?.artist !== "anime" || beast.kind !== "tiger") {
-        if (left.length > 0 || picture) clear()
+        if (left.length > 0) clear()
         return
       }
       const { mood, since, facing, x, y } = beast
 
       if (mood === "zip") {
         rush(time, facing, 0.55)
-        if (since <= 1 || !picture) {
-          clear()
-          picture = renderer.textureGenerator.generateTexture({
-            target: tiger,
-            resolution: 1,
-          })
-        }
         if (time - lastGhost >= GHOST_EVERY) {
           lastGhost = time
-          const sprite = new Sprite(picture)
-          const bounds = tiger.getLocalBounds()
-          sprite.pivot.set(-bounds.x, -bounds.y)
-          sprite.position.set(view.x, view.y)
-          sprite.scale.x = facing
-          sprite.tint = left.length % 2 ? CYAN : PINK
-          ghosts.addChild(sprite)
-          left.push({ sprite, at: time })
+          const ghost = leaveGhost(left.length % 2 ? CYAN : PINK)
+          ghost.position.set(view.x, view.y)
+          ghost.scale.x = facing
+          left.push({ ghost, at: time })
         }
       }
       if (time < lastGhost) lastGhost = 0
-      left = left.filter(({ sprite, at }) => {
+      left = left.filter(({ ghost, at }) => {
         const part = (time - at) / GHOST_STEPS
         if (part >= 0 && part < 1) {
-          sprite.alpha = 0.6 * (1 - part)
+          ghost.alpha = 0.6 * (1 - part)
           return true
         }
-        sprite.destroy()
+        putAway(ghost)
         return false
       })
 
