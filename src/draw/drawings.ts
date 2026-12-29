@@ -66,8 +66,12 @@ const WORK: Readonly<Record<Kid, Work>> = {
   },
 }
 const FINISHED = 2
+const CRAYON = 1
 /** The sheets from before that are smaller, as in scripts/drawings/drafts.mjs. */
 const SMALLER = 0.7
+
+/** What is shot with is never only a pencil: it has to be seen, and to be fun. */
+const BOLD: readonly Drawing[] = ["gun", "soaker", "bullet", "drop", "boom"]
 
 /** What somebody of a level is able to draw. */
 const stageOf = (level: number): number => Math.min(FINISHED, level - 1)
@@ -120,7 +124,8 @@ export const loadDrawings = async (renderer: Renderer) => {
     lookOf: (kid: Kid): string => `${kid} ${stageBy(kid)}`,
     /** Has a sprite show a part, which it then holds by its joint. */
     dress(sprite: Sprite, kid: Kid, name: Drawing, part = ALL) {
-      const stage = stageBy(kid)
+      const least = BOLD.includes(name) ? CRAYON : 0
+      const stage = Math.max(least, stageBy(kid))
       const { at, ratio: finest } = WORK[kid].sheet[name][part]
       const ratio = stage === FINISHED ? finest : finest * SMALLER
       const { joints, scale } = skeletonOf(name)

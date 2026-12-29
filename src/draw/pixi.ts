@@ -8,7 +8,7 @@ import { STEPS_PER_SECOND } from "@/src/sim/pace"
 import type { Weapon } from "@/src/sim/shots"
 import { GROUND_Y, LAVA_Y, PAGE_HEIGHT, PAGE_WIDTH } from "@/src/sim/terrain"
 import { dizzy, hazard, underpants } from "./doodle/figures"
-import { kid } from "./doodle/kid"
+import { handOf, kid } from "./doodle/kid"
 import { foeDoodle, goonDoodle } from "./doodle/foes"
 import {
   FONT,
@@ -28,6 +28,7 @@ import {
   type Point,
   type Stroke,
 } from "./doodle/strokes"
+import { createArsenal } from "./arsenal"
 import { createBackground } from "./background"
 import { createCamera } from "./camera"
 import { createFeelings } from "./feelings"
@@ -160,6 +161,7 @@ export const createPixiView = async (): Promise<View> => {
   const painted = createWorld(drawings)
   const gallery = createGallery(drawings)
   const creatures = createCreatures(drawings)
+  const arsenal = createArsenal(drawings)
   world.addChild(paper, painted.behind, gallery.behind, painted.front, still)
   for (const { at, text, size } of NOTES) {
     const note = new Text({
@@ -185,7 +187,8 @@ export const createPixiView = async (): Promise<View> => {
   const grass = createGrass()
   world.addChild(anime.behind, grass.behind, moving, tiger.view, foePens)
   world.addChild(creatures.view, gallery.front)
-  world.addChild(grass.front, front, anime.front)
+  world.addChild(grass.front, arsenal.behind, front, arsenal.front)
+  world.addChild(anime.front)
   page.addChild(world)
   app.stage.addChild(page)
 
@@ -341,6 +344,7 @@ export const createPixiView = async (): Promise<View> => {
   return {
     see(game) {
       effects.see(game)
+      arsenal.see(game)
       drawings.learn(game.crew)
       feelings.see(game)
     },
@@ -434,6 +438,7 @@ export const createPixiView = async (): Promise<View> => {
         const strokes = drawnSoFar(place(doodle(time), spot), part)
         draw(moving, strokes, seed + spot[0])
       }
+      draw(moving, effects.strokes(true), seed)
       const drawPencil = (pen: Graphics) => {
         if (!tip) return
         const doodle = place(pencilDoodle(), [tip.x, tip.y], { scale: 1.2 })
@@ -486,16 +491,20 @@ export const createPixiView = async (): Promise<View> => {
         pen.destroy()
         figures.delete(name)
       }
+      arsenal.begin()
+      const isWaldosGun = arsenal.isWaldos(time)
       if (player.safe % 10 <= 5 || game.phase === "dead") {
         const isDead = game.phase === "dead"
-        const doodle = kid(
-          { ...player, ...at },
-          game.weapon,
-          isDead,
-          feelings.now(game),
-          time,
-          Math.max(0, (game.reload - SHOOT_EVERY + 4) / 4),
-        )
+        const posed = { ...player, ...at }
+        const feeling = feelings.now(game)
+        const kick = Math.max(0, (game.reload - SHOOT_EVERY + 4) / 4)
+        const own = isWaldosGun ? game.weapon : null
+        const doodle = kid(posed, own, isDead, feeling, time, kick)
+        if (!isWaldosGun && !isDead) {
+          const [x, y] = handOf(posed, feeling, time)
+          const hand = { x: at.x + x, y: at.y + y }
+          arsenal.showGun(posed, game.weapon, hand, kick, time)
+        }
         draw(
           front,
           place(doodle, [at.x, at.y], { flip: player.facing < 0 }),
@@ -504,7 +513,8 @@ export const createPixiView = async (): Promise<View> => {
       }
       // They fly straight on, but not while all holds still.
       const back = before.freeze > 0 ? 0 : 1 - alpha
-      for (const { kind, x, y, vx, vy } of game.shots) {
+      if (!isWaldosGun) arsenal.showShots(game.shots, back, time)
+      for (const { kind, x, y, vx, vy } of isWaldosGun ? game.shots : []) {
         const spot: Point = [x - vx * back, y - vy * back]
         const turn = Math.atan2(vy, vx)
         draw(front, place(shotDoodle(kind), spot, { turn }), seed)
@@ -525,6 +535,7 @@ export const createPixiView = async (): Promise<View> => {
         draw(front, place(hazard(kind, time, finest), spot, { flip }), seed)
       }
       draw(front, effects.strokes(), seed)
+      arsenal.showBooms(time)
       if (needed) drawPencil(front)
       app.render()
     },

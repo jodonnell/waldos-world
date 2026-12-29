@@ -97,6 +97,12 @@ export const skeletons = {
       ["fire", 0.3],
     ].map(([name, scale]) => [name, prop([120, 226], scale)]),
   ),
+  // They are held by the handle, and the shots are where their heads are.
+  gun: { ...prop([108, 102], 0.3), width: 360, height: 180 },
+  soaker: { ...prop([108, 102], 0.3), width: 360, height: 180 },
+  bullet: { ...prop([292, 60], 0.3), width: 360, height: 120 },
+  drop: { ...prop([292, 60], 0.3), width: 360, height: 120 },
+  boom: prop([120, 120], 0.5),
   cloud: { ...prop([180, 110], 0.55), width: 360, height: 220 },
   sun: { ...prop([180, 180], 0.55), width: 360, height: 360 },
   rock: { ...prop([180, 20], 0.5), width: 360, height: 120 },

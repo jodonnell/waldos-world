@@ -23,6 +23,8 @@ type Bit = Readonly<{
   age: number
   life: number
   spin: number
+  /** Whether it flies behind the player. */
+  isBehind: boolean
   /** The doodle around 0, 0, at a part of its life from 0 to 1. */
   doodle: (part: number) => readonly Stroke[]
   /** The bad guy that is thrown, if the kids had drawn it, and where its middle was. */
@@ -34,6 +36,7 @@ const BLUE = "#2a9fdc"
 /** So little of a change that it has only begun. */
 const JUST = 0.005
 const SMOKE = "#77778a"
+const CRAYONS = ["#e4572e", "#f7c325", "#2f8a45", "#3f6bff", "#b48af5"]
 
 const blob = (size: number, color: string, fill = color): Stroke => ({
   ...line(
@@ -55,7 +58,15 @@ export const createEffects = () => {
   let count = 0
 
   const add = (bit: Partial<Bit> & Pick<Bit, "x" | "y" | "life" | "doodle">) =>
-    bits.push({ vx: 0, vy: 0, gravity: 0, age: 0, spin: 0, ...bit })
+    bits.push({
+      vx: 0,
+      vy: 0,
+      gravity: 0,
+      age: 0,
+      spin: 0,
+      isBehind: false,
+      ...bit,
+    })
   const next = () => spread((count += 1))
 
   /** Lines that shoot out all around, and are thrown further as they go. */
@@ -138,6 +149,39 @@ export const createEffects = () => {
     })
   }
 
+  /** It is loaded with crayons, and throws out what is left of them. */
+  const stub = ({ player: { x, y, facing } }: Game) => {
+    const color = CRAYONS[(count += 1) % CRAYONS.length]
+    add({
+      x: x + facing * 26,
+      y: y - 62,
+      vx: -facing * (2 + next() * 2.5),
+      vy: -6 - next() * 3,
+      gravity: 0.5,
+      life: 34,
+      isBehind: true,
+      spin: -facing * (0.25 + next() * 0.2),
+      doodle: () => [
+        {
+          ...line(
+            [
+              [-9, -4],
+              [5, -4],
+              [11, 0],
+              [5, 4],
+              [-9, 4],
+              [-9, -4],
+            ],
+            INK,
+            2,
+            color,
+          ),
+          wobble: 0.4,
+        },
+      ],
+    })
+  }
+
   const show = (impact: Impact, { seen }: Game) => {
     const isWater = impact.weapon === "water"
     const { kind, goon, vx, vy } = impact
@@ -145,7 +189,7 @@ export const createEffects = () => {
       star(impact, isWater ? 24 : 27, 5, isWater ? BLUE : INK)
       rays(impact, 24, 5, isWater ? BLUE : INK)
       spray(impact, isWater ? 6 : 4, isWater ? BLUE : INK)
-      shake = Math.max(shake, 2)
+      shake = Math.max(shake, 3)
     } else if (kind === "down" && goon) {
       star(impact, 58, 8)
       rays(impact, 52, 9, INK)
@@ -166,7 +210,7 @@ export const createEffects = () => {
         // He turns around his middle, and not around his feet.
         doodle: () => place(doodle, [0, middle], { flip: goon.facing < 0 }),
       })
-      shake = Math.max(shake, 7)
+      shake = Math.max(shake, 10)
     } else if (kind === "burnUp") {
       star(impact, 15, 4, "#f08a1d")
       smoke(impact, 2, SMOKE)
@@ -196,6 +240,10 @@ export const createEffects = () => {
           .filter(({ age, life }) => age < life)
       }
       for (const impact of game.impacts) show(impact, game)
+      if (game.events.includes("shoot")) {
+        shake = Math.max(shake, 1.4)
+        if (game.weapon === "bullet") stub(game)
+      }
       if (game.events.includes("evolve")) {
         shake = Math.max(shake, 8)
         for (const foe of [
@@ -225,10 +273,12 @@ export const createEffects = () => {
       if (game.beast?.mood === "beam") shake = Math.max(shake, 6)
       if (game.events.includes("win")) shake = 16
     },
-    strokes: (): Stroke[] =>
-      bits.flatMap(({ x, y, age, life, spin, doodle }) =>
-        place(doodle(age / life), [x, y], { turn: spin * age }),
-      ),
+    strokes: (behind = false): Stroke[] =>
+      bits
+        .filter(({ isBehind }) => isBehind === behind)
+        .flatMap(({ x, y, age, life, spin, doodle }) =>
+          place(doodle(age / life), [x, y], { turn: spin * age }),
+        ),
     /** The bad guys that fly off, as the kids had drawn them. */
     tossed: () =>
       bits.flatMap(({ goon, middle = 0, x, y, spin, age }) =>

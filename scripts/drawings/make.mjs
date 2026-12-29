@@ -10,19 +10,22 @@
 import { mkdirSync, writeFileSync } from "node:fs"
 import { chromium } from "@playwright/test"
 import { abstract } from "./abstract.mjs"
+import { abstractGuns } from "./abstract-guns.mjs"
 import { abstractWorld } from "./abstract-world.mjs"
 import { anime } from "./anime.mjs"
+import { animeGuns } from "./anime-guns.mjs"
 import { animeWorld } from "./anime-world.mjs"
 import { drawReal } from "./real-render.mjs"
 import { skeletons } from "./skeletons.mjs"
 import { weird } from "./weird.mjs"
+import { weirdGuns } from "./weird-guns.mjs"
 import { weirdWorld } from "./weird-world.mjs"
 
 const OUT = new URL("../../assets/drawings/", import.meta.url)
 const FLAT = {
-  anime: [anime, animeWorld],
-  abstract: [abstract, abstractWorld],
-  weird: [weird, weirdWorld],
+  anime: [anime, { ...animeWorld, ...animeGuns }],
+  abstract: [abstract, { ...abstractWorld, ...abstractGuns }],
+  weird: [weird, { ...weirdWorld, ...weirdGuns }],
 }
 const STYLES = [...Object.keys(FLAT), "real"]
 /** The realistic ones are smoothed by this many samples each way. */

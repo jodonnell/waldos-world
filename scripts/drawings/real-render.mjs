@@ -1,7 +1,9 @@
 /* Has the graphics card of a browser work out what real.mjs describes. */
 import { readFileSync } from "node:fs"
-import { real } from "./real.mjs"
+import { real as others } from "./real.mjs"
+import { realGuns } from "./real-guns.mjs"
 
+const real = { ...others, ...realGuns }
 const CODE = readFileSync(new URL("real.glsl", import.meta.url), "utf8")
 const NONE = {
   LEAF1: "vec3(0)",

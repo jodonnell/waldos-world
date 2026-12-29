@@ -18,7 +18,8 @@ once they are great, they are still kids. **Names and personalities are drafts u
 
 Each of them has a level, from 1 to 10, and learns from one thing that you do. The game tells you so at the top right. The
 band plays better, what the artists draw goes from a pencil sketch to crayons to the real thing, and Oscar gets a studio.
-The better an artist is, the more they grab. How much it takes is in `src/sim/crew.ts`.
+The better an artist is, the more they grab.
+That goes for your gun too: each of the four draws you another one, with its own shots. How much it takes is in `src/sim/crew.ts`.
 
 | Who        | Learns from                                          |
 | ---------- | ---------------------------------------------------- |

@@ -752,45 +752,10 @@ const alarm = ([x, y]: Point, age: number): Stroke[] => {
   ]
 }
 
-/** Large enough for the face to be seen. It is hit in less than that. */
-const KID_SIZE = 1.2
-
-export const kid = (
-  player: Player,
-  weapon: Weapon,
-  isDead: boolean,
-  feeling: Feeling,
-  time: number,
-  /** How much of the kick of a shot is left, from 1 to 0. */
-  kick = 0,
-): Stroke[] => {
-  const { kind, age, look } = feeling
+/** How it stands, runs or jumps, as if it looked to the right. */
+const poseOf = (player: Player, { kind, age }: Feeling, time: number) => {
   const { facing, grounded, ducking, dashLeft, vx, vy, x } = player
-  const eyes: Point = [look.x * facing, look.y]
   const aim: Point = [player.aim.x * facing, player.aim.y]
-  if (isDead) {
-    const lying = [
-      limb([
-        [0, -17],
-        [0, -56],
-      ]),
-      limb([
-        [-14, -38],
-        [15, -42],
-      ]),
-      limb([
-        [0, -17],
-        [-13, 0],
-      ]),
-      limb([
-        [0, -17],
-        [9, 0],
-      ]),
-      ...place(face(null, [0, 0], time), [0, -55]),
-    ]
-    return place(lying, [50, -30], { turn: -Math.PI / 2, scale: KID_SIZE })
-  }
-
   let hip: Point = [0, -17]
   let neck: Point = [0, -55 + Math.sin(time / 14)]
   let feet: readonly [Point, Point] = [
@@ -860,6 +825,64 @@ export const kid = (
     aim[1] < 0
       ? [shoulder[0] + 36, shoulder[1] - 8]
       : [shoulder[0] + aim[0] * 25, shoulder[1] + aim[1] * 25]
+  return { hip, neck, feet, tilt, shoulder, hand }
+}
+
+/** Large enough for the face to be seen. It is hit in less than that. */
+const KID_SIZE = 1.2
+
+/** Where its hand is, from its feet. */
+export const handOf = (
+  player: Player,
+  feeling: Feeling,
+  time: number,
+): Point => {
+  const [x, y] = poseOf(player, feeling, time).hand
+  return [x * KID_SIZE * player.facing, y * KID_SIZE]
+}
+
+export const kid = (
+  player: Player,
+  /** Waldo's own, or none if somebody else has drawn it one. */
+  weapon: Weapon | null,
+  isDead: boolean,
+  feeling: Feeling,
+  time: number,
+  /** How much of the kick of a shot is left, from 1 to 0. */
+  kick = 0,
+): Stroke[] => {
+  const { kind, age, look } = feeling
+  const { facing, grounded, ducking, dashLeft, vx } = player
+  const eyes: Point = [look.x * facing, look.y]
+  const aim: Point = [player.aim.x * facing, player.aim.y]
+  if (isDead) {
+    const lying = [
+      limb([
+        [0, -17],
+        [0, -56],
+      ]),
+      limb([
+        [-14, -38],
+        [15, -42],
+      ]),
+      limb([
+        [0, -17],
+        [-13, 0],
+      ]),
+      limb([
+        [0, -17],
+        [9, 0],
+      ]),
+      ...place(face(null, [0, 0], time), [0, -55]),
+    ]
+    return place(lying, [50, -30], { turn: -Math.PI / 2, scale: KID_SIZE })
+  }
+
+  const { hip, neck, feet, tilt, shoulder, hand } = poseOf(
+    player,
+    feeling,
+    time,
+  )
   const isStill = grounded && !ducking && dashLeft === 0 && vx === 0
   const covers = kind === "ashamed"
   const swing = Math.sin(time * 0.9)
@@ -918,7 +941,7 @@ export const kid = (
     ...place(face(feeling, eyes, time), neck, { turn: tilt }),
     ...(covers ? [limb([shoulder, ...otherArm]), ...covering(neck)] : []),
     limb([shoulder, hand]),
-    ...gun(hand, aim, weapon, kick),
+    ...(weapon ? gun(hand, aim, weapon, kick) : []),
     ...(kind === "burnt" ? place(flame(17, time), [hip[0] - 9, hip[1]]) : []),
     ...(kind === "startled" && age < 32 ? alarm(neck, age) : []),
   ]

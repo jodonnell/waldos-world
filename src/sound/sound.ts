@@ -31,6 +31,7 @@ const TONES: Readonly<Record<GameEvent, readonly Tone[]>> = {
   shoot: [
     tone("noise", 2600, 500, 0.06, 0.24),
     tone("triangle", 210, 70, 0.08, 0.2),
+    tone("triangle", 110, 42, 0.13, 0.32),
   ],
   hit: [
     tone("noise", 1300, 260, 0.07, 0.42),
