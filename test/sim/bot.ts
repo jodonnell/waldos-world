@@ -1,5 +1,5 @@
 import { overlap } from "@/src/sim/box"
-import { hazardsOf, landOf, stepDuel } from "@/src/sim/duels"
+import { faceOf, hazardsOf, landOf, stepDuel } from "@/src/sim/duels"
 import type { Game } from "@/src/sim/game"
 import { beastBox, YELL_STEPS } from "@/src/sim/beast"
 import { NO_INPUT, type Input } from "@/src/sim/input"
@@ -38,12 +38,24 @@ const lasts = (game: Game, input: Input): number => {
   return AHEAD
 }
 
+/** Stands still and points at its face. */
+const aimed = ({ player, duel }: Game): Partial<Input> => {
+  const face = faceOf(duel!)
+  const [far, high] = [face.x - player.x, player.y - 50 - face.y]
+  const side = { left: far < 0, right: far > 0 }
+  if (high > Math.abs(far) * 2) return { up: true }
+  return { lock: true, up: high > Math.abs(far) / 2, ...side }
+}
+
 /** A duel is different each time, so it tries out what would come of each. */
 const duelInput = (game: Game): Input => {
   if (game.step % HOLDS !== 0) return game.player.last
   const aside = game.player.x - (LEVEL.arena.left + LEVEL.arena.right) / 2
-  // To the middle and shooting up, unless that hurts.
-  const home = { up: true, left: aside > 60, right: aside < -60 }
+  // To the middle and shooting at its face from there, unless that hurts.
+  const home =
+    Math.abs(aside) > 60
+      ? { up: true, left: aside > 0, right: aside < 0 }
+      : aimed(game)
   const wanted = { ...NO_INPUT, shoot: true, ...home }
   let best = { input: wanted, long: lasts(game, wanted) }
   for (const input of DUEL_INPUTS) {
