@@ -44,6 +44,11 @@ export const SCRIPT = {
   inside: ["...why can I still hear shooting?"],
   gary: ["WHO is GARY."],
   mum: ["He lives there with his MUM?!"],
+  // Drafts for Benji's other tiger.
+  lodgers: ["WHO is living in there?!"],
+  timber: ["It's just lying down. It's TIRED."],
+  moreLegs: ["MORE LEGS! On TOP! Now it CAN'T fall over!"],
+  over: ["See? Still standing. That's how it WALKS."],
   dragon: [
     "No. No no no. It wasn't a tiger.",
     "It was a DRAGON. The whole time.",

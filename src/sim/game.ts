@@ -128,6 +128,7 @@ export type GameEvent =
   | "gurgle"
   | "splash"
   | "bleugh"
+  | "creak"
 
 /** Where a shot ended, and how it flew. */
 export type Impact = Readonly<{

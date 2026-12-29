@@ -135,6 +135,11 @@ const TONES: Readonly<Record<GameEvent, readonly Tone[]>> = {
     tone("noise", 1100, 4200, 0.3, 0.45),
     tone("triangle", 120, 260, 0.2, 0.3),
   ],
+  creak: [
+    tone("sawtooth", 90, 210, 0.5, 0.12),
+    tone("sawtooth", 140, 62, 0.95, 0.12),
+    tone("noise", 300, 900, 0.5, 0.18),
+  ],
   bleugh: [
     tone("sawtooth", 230, 58, 1.1, 0.24),
     tone("noise", 700, 2400, 0.9, 0.6),
