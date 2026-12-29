@@ -36,6 +36,8 @@ export type Cut = Readonly<{
   alpha?: number
   /** How far it is above what is under it, for its shadow. */
   lift?: number
+  /** Only a color, without the grain of paper. */
+  isPlain?: boolean
   /** Where the sheet lies that it is cut from, which moves along with it. */
   from?: Readonly<{ x: number; y: number; turn: number }>
 }>
@@ -133,7 +135,8 @@ export const createStage = <Name extends string>(
       sprite.visible = false
       pen.visible = true
       pen.clear()
-      for (const { points, color, alpha = 1, lift = 4, from } of shapes) {
+      for (const shape of shapes) {
+        const { points, color, alpha = 1, lift = 4, from } = shape
         if (points.length < 3) continue
         if (lift > 0) {
           const under = points.flatMap(([x, y]) => [x + lift, y + lift * 1.5])
@@ -144,7 +147,7 @@ export const createStage = <Name extends string>(
           .rotate(from?.turn ?? 0)
           .translate(from?.x ?? 0, from?.y ?? 0)
         const sheet = {
-          texture: paper,
+          texture: shape.isPlain ? Texture.WHITE : paper,
           textureSpace: "global",
           matrix,
         } as const

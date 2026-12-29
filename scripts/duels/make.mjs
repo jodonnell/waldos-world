@@ -1,7 +1,8 @@
 /*
  * Draws the pieces of the fights that are as large as the page, all of a fight on one sheet:
  *
- *   node scripts/duels/make.mjs
+ *   node scripts/duels/make.mjs            all of them
+ *   node scripts/duels/make.mjs war        only this one
  *
  * It writes assets/duels/<fight>.webp, and where each piece is on it to <fight>.json: its
  * frame, where in that its own 0, 0 is, and how many pixels there are for each on the page.
@@ -14,6 +15,8 @@ import { eater } from "./eater.mjs"
 import { paper } from "./morgan.mjs"
 import { shifter } from "./shifter.mjs"
 import { toppler } from "./toppler.mjs"
+import { war } from "./war.mjs"
+import { drawPart, GPU, NAMES, TIGERS } from "../tigers/render.mjs"
 
 const OUT = new URL("../../assets/duels/", import.meta.url)
 const WIDTH = 2048
@@ -49,15 +52,40 @@ const pack = (pieces) => {
   return { sized, height }
 }
 
-const browser = await chromium.launch()
+/**
+ * The parts of all four tigers, for one that fills the page. The game counts them in pixels
+ * of the small ones, which have fewer for each of the drawing.
+ */
+const SMALL = 0.8
+const LARGE = 1.9
+const drawTigers = async (page) => {
+  const pieces = {}
+  for (const style of Object.keys(TIGERS)) {
+    for (const part of NAMES.filter((name) => name !== "bald")) {
+      const drawn = await drawPart(page, style, part, LARGE, "image/png")
+      const [width, height] = drawn.size.map((each) => each * SMALL)
+      const box = [-width / 2, -height / 2, width, height]
+      const svg = `<image href="${drawn.url}" x="${box[0]}" y="${box[1]}" width="${width}" height="${height}"/>`
+      pieces[`${style}/${part}`] = [box, svg, LARGE / SMALL]
+    }
+  }
+  return { defs: "", pieces }
+}
+
+const only = process.argv[2]
+const browser = await chromium.launch(GPU)
 const page = await browser.newPage()
 mkdirSync(OUT, { recursive: true })
-for (const [name, { defs, pieces }] of Object.entries({
+for (const [name, art] of Object.entries({
   builder,
   eater,
   shifter,
+  tigers: drawTigers,
   toppler,
+  war,
 })) {
+  if (only && name !== only) continue
+  const { defs, pieces } = typeof art === "function" ? await art(page) : art
   const { sized, height } = pack(pieces)
   const url = await page.evaluate(
     async ({ sized: all, width, height: high, defs: shared }) => {
@@ -93,17 +121,19 @@ for (const [name, { defs, pieces }] of Object.entries({
   )
   console.log(name, WIDTH, height)
 }
-const url = await page.evaluate(async ({ size, svg }) => {
-  const canvas = document.createElement("canvas")
-  Object.assign(canvas, { width: size, height: size })
-  const image = new Image()
-  image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
-  await image.decode()
-  canvas.getContext("2d").drawImage(image, 0, 0)
-  return canvas.toDataURL("image/webp", 0.9)
-}, paper)
-writeFileSync(
-  new URL("paper.webp", OUT),
-  Buffer.from(url.split(",")[1], "base64"),
-)
+if (!only) {
+  const url = await page.evaluate(async ({ size, svg }) => {
+    const canvas = document.createElement("canvas")
+    Object.assign(canvas, { width: size, height: size })
+    const image = new Image()
+    image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
+    await image.decode()
+    canvas.getContext("2d").drawImage(image, 0, 0)
+    return canvas.toDataURL("image/webp", 0.9)
+  }, paper)
+  writeFileSync(
+    new URL("paper.webp", OUT),
+    Buffer.from(url.split(",")[1], "base64"),
+  )
+}
 await browser.close()
