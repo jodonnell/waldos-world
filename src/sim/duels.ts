@@ -7,9 +7,15 @@ import { randomBelow } from "./random"
 import type { Pit, Platform } from "./terrain"
 import type { Duel, News, Target } from "./duel"
 import { EATER, UVULA, type Eater } from "./eater"
+import { BODY, HEAD, SHIFTER, type Shifter } from "./shifter"
 import { headAt, TOPPLER, type Toppler } from "./toppler"
 
-type States = { builder: Builder; eater: Eater; toppler: Toppler }
+type States = {
+  builder: Builder
+  shifter: Shifter
+  eater: Eater
+  toppler: Toppler
+}
 export type Tiger = keyof States
 /** A duel that is being fought. */
 export type Fight = {
@@ -18,12 +24,13 @@ export type Fight = {
 
 const DUELS: Readonly<{ [Name in Tiger]: Duel<States[Name]> }> = {
   builder: BUILDER,
+  shifter: SHIFTER,
   eater: EATER,
   toppler: TOPPLER,
 }
 /** What each of them has made: one of these comes in each game. */
 const MADE: Readonly<Record<Duelist, readonly Tiger[]>> = {
-  abstract: ["builder"],
+  abstract: ["builder", "shifter"],
   weird: ["eater", "toppler"],
 }
 export const TIGERS = Object.values(MADE).flat()
@@ -82,8 +89,15 @@ export const targetsOf = (fight: Fight): readonly Target[] =>
     .targets(fight.state)
     .map(({ id, box }) => ({ id, box: inArena(box) }))
 
-export const hitDuel = (fight: Fight, id: string): Fight =>
-  ({ ...fight, state: rulesOf(fight).hit(fight.state, id) }) as Fight
+/** With the shot that hits it, which is where it is on the page. */
+export const hitDuel = (
+  fight: Fight,
+  id: string,
+  { x, y }: Readonly<{ x: number; y: number }> = { x: DUEL_LEFT, y: 0 },
+): Fight => {
+  const at = { x: x - DUEL_LEFT, y }
+  return { ...fight, state: rulesOf(fight).hit(fight.state, id, at) } as Fight
+}
 
 export const healthOf = (fight: Fight): number =>
   rulesOf(fight).health(fight.state)
@@ -99,14 +113,19 @@ export const landOf = (fight: Fight) => {
 }
 
 /** What one looks at: its head, or what dangles in its mouth. */
-export const faceOf = ({ name, state }: Fight) => {
-  const { x, y } =
-    name === "toppler"
-      ? headAt(state)
-      : name === "builder"
-        ? posesOf(state)[state.mood === "end" ? "body" : "head"]
-        : state.isInside
-          ? { x: UVULA.x, y: UVULA.top }
-          : state.head
+const facing = ({ name, state }: Fight) => {
+  switch (name) {
+    case "builder":
+      return posesOf(state)[state.mood === "end" ? "body" : "head"]
+    case "shifter":
+      return state.parts[state.mood === "end" ? BODY : HEAD]
+    case "eater":
+      return state.isInside ? { x: UVULA.x, y: UVULA.top } : state.head
+    case "toppler":
+      return headAt(state)
+  }
+}
+export const faceOf = (fight: Fight) => {
+  const { x, y } = facing(fight)
   return { x: x + DUEL_LEFT, y }
 }

@@ -449,7 +449,7 @@ const moveShots = (game: Game): Game => {
     const target =
       duel && targetsOf(duel).find((each) => overlap(each.box, box))
     if (duel && target) {
-      duel = hitDuel(duel, target.id)
+      duel = hitDuel(duel, target.id, shot)
       next = event(next, "hit")
       end("hit", shot, { who: "tiger" })
       continue
