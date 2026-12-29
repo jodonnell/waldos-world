@@ -7,7 +7,8 @@ import { LEVEL } from "@/src/sim/level"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
 import type { Weapon } from "@/src/sim/shots"
 import { GROUND_Y, LAVA_Y, PAGE_HEIGHT, PAGE_WIDTH } from "@/src/sim/terrain"
-import { dizzy, hazard, kid, underpants } from "./doodle/figures"
+import { dizzy, hazard, underpants } from "./doodle/figures"
+import { kid } from "./doodle/kid"
 import { foeDoodle, goonDoodle } from "./doodle/foes"
 import {
   FONT,

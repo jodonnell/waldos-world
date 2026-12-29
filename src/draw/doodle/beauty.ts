@@ -155,3 +155,17 @@ export const star = ([x, y]: Point, size: number, color: string): Stroke =>
       return [x + Math.cos(angle) * reach, y + Math.sin(angle) * reach]
     }),
   )
+
+/** The outline as a brush draws it, over paint that is there already. */
+export const over = (stroke: Stroke): Stroke => ({
+  ...stroke,
+  color: DARK,
+  fill: undefined,
+  width: stroke.width * 1.12,
+  isBrushed: true,
+})
+export const flat = (stroke: Stroke, fill = stroke.fill): Stroke => ({
+  ...stroke,
+  fill,
+  width: 0,
+})
