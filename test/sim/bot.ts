@@ -22,6 +22,13 @@ export const botInput = (game: Game): Input => {
     const edge = game.terrain.pits.some(
       ({ left, right }) => player.x < left && ahead + 5 > left && right > left,
     )
+    // It waits at the lake until there is a way across.
+    const lake = game.terrain.pits[1]
+    const isStuck =
+      game.terrain.platforms.length === 0 &&
+      player.x > lake.left - 60 &&
+      player.x < lake.left
+    if (isStuck) return input
     const goon = goons.some(({ x }) => x > player.x && x - player.x < 110)
     const overPit = game.terrain.pits.some(
       ({ left, right }) => player.x > left && player.x < right,
@@ -30,7 +37,8 @@ export const botInput = (game: Game): Input => {
     return {
       ...input,
       right: true,
-      jump: (edge || goon || onRock || !player.grounded) && press,
+      // Held all the way up, for a whole jump.
+      jump: player.grounded ? (edge || goon || onRock) && press : player.vy < 0,
       dash: overPit && player.vy > 5 && game.trick.sprung && press,
     }
   }

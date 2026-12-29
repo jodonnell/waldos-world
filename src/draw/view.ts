@@ -30,7 +30,10 @@ export const createCamera = () => {
   let left: number | null = null
   let last = 0
   return (x: number, seconds: number): number => {
-    const to = Math.max(0, Math.min(LEVEL.arena.right - PAGE_WIDTH, x - 480))
+    const to = Math.max(
+      LEVEL.left,
+      Math.min(LEVEL.arena.right - PAGE_WIDTH, x - 480),
+    )
     const passed = Math.max(0, seconds - last)
     last = seconds
     const isFar = left === null || Math.abs(to - left) > PAGE_WIDTH

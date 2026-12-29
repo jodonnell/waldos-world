@@ -73,6 +73,21 @@ describe("shooting", () => {
 })
 
 describe("Waldo's rules", () => {
+  it("lets him finish his opening, also for somebody who runs on", () => {
+    const heard = new Set<string | undefined>()
+    until(
+      createGame(1),
+      (game) => {
+        heard.add(game.talk.said?.text)
+        return botInput(game)
+      },
+      ({ terrain }) => terrain.platforms.length > 0,
+    )
+    for (const text of [...SCRIPT.intro, ...SCRIPT.lava, ...SCRIPT.rocks]) {
+      expect(heard).toContain(text)
+    }
+  })
+
   it("draws the rocks only after he says there's no way across", () => {
     const start = place(createGame(1), LEVEL.lakeX + 1)
     expect(start.terrain.platforms).toEqual([])
@@ -83,6 +98,12 @@ describe("Waldo's rules", () => {
       MINUTE,
     )
     expect(game.terrain.platforms).toEqual(LEVEL.rocks)
+  })
+
+  it("draws the rocks even if he was interrupted", () => {
+    const start = stepGame(place(createGame(1), LEVEL.lakeX + 1), NO_INPUT)
+    const burnt = place(start, (LEVEL.pits[1].left + LEVEL.pits[1].right) / 2)
+    until(burnt, nothing, ({ terrain }) => terrain.platforms.length > 0, MINUTE)
   })
 
   it("says that the gun changes before it does", () => {

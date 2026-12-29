@@ -1,5 +1,5 @@
-const LEAST_STEPS = 55
-const STEPS_PER_LETTER = 3
+const LEAST_STEPS = 30
+const STEPS_PER_LETTER = 2.4
 
 type Said = Readonly<{ text: string; since: number }>
 

@@ -1,20 +1,24 @@
 /*
- * All that Waldo says. These are drafts: Jacob approves them, and will say them
- * himself later.
+ * All that Waldo says. Jacob has approved it, and will say it himself later: show
+ * him any new line first.
  */
 
 /** Said in this order. */
 export const SCRIPT = {
   intro: [
-    "Okay so you're a guy.",
+    "Okay so you're a guy. You're pretty weak physically, your muscles are small.",
     "And you have a gun.",
     "And you're in... the FOREST OF DEATH.",
     "It's three trees but it's a really big forest.",
   ],
-  lava: ["And there's lava. Don't touch it. It's lava."],
+  lava: [
+    "And there's lava. Don't touch it. It's lava. And it's really really hot.",
+  ],
   goons: ["And then bad guys come. Like a hundred. Like two."],
   lake: ["Okay NOW it's a whole LAKE of lava and there's no way across."],
-  rocks: ["Fine. There's rocks. You're welcome."],
+  rocks: [
+    "Fine. There's some like floating rocks or whatever. You're welcome.",
+  ],
   moreGoons: ["And another bad guy and he's the strong one."],
   babyLava: ["Aww, look. Baby lava. You can totally jump that."],
   wider: ["Nope! It's WIDER!"],

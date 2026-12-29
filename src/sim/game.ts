@@ -43,7 +43,7 @@ type Beat = keyof typeof SCRIPT
 
 /** What Waldo says as the player gets somewhere, in this order. */
 const BEATS: readonly (readonly [number, Beat])[] = [
-  [0, "intro"],
+  [LEVEL.left, "intro"],
   [600, "lava"],
   [1200, "goons"],
   [LEVEL.lakeX, "lake"],
@@ -51,6 +51,8 @@ const BEATS: readonly (readonly [number, Beat])[] = [
   [3180, "babyLava"],
   [LEVEL.arena.left - 250, "quiet"],
 ]
+
+const LAKE = BEATS.findIndex(([, name]) => name === "lake")
 
 /** What happened in a step, for whoever shows it or makes it heard. */
 export type GameEvent =
@@ -104,7 +106,7 @@ const terrainOf = (
   hasRocks: boolean,
   isFighting: boolean,
 ): Terrain => ({
-  left: isFighting ? LEVEL.arena.left : 0,
+  left: isFighting ? LEVEL.arena.left : LEVEL.left,
   right: LEVEL.arena.right,
   pits: [...LEVEL.pits, trick.pit],
   platforms: hasRocks ? LEVEL.rocks : [],
@@ -286,15 +288,19 @@ const tell = (before: Game, game: Game): Game => {
   const beat = BEATS[next.beats]
   if (beat && player.x >= beat[0]) {
     const [, name] = beat
-    // Only the first ones wait for each other: later, he keeps up with the player.
-    next = { ...exclaim(next, name), beats: next.beats + 1 }
-    if (name === "lake") {
-      next = {
-        ...next,
-        rocksAt: step + TELL_STEPS * 2,
-        talk: queue(next.talk, SCRIPT.rocks),
-      }
-    }
+    // Up to the lake he finishes what he was saying. Later, he keeps up.
+    const texts = [...SCRIPT[name], ...(name === "lake" ? SCRIPT.rocks : [])]
+    const isLate = name === "goons" && next.talk.next.length > 0
+    if (player.x > LEVEL.pits[1].right) next = exclaim(next, name)
+    else if (!isLate) next = { ...next, talk: queue(next.talk, texts) }
+    next = { ...next, beats: next.beats + 1 }
+  }
+  // He draws the rocks as he says so, or once he is quiet if he never got to it.
+  const { said, next: waiting } = next.talk
+  const saysRocks = said?.text === SCRIPT.rocks[0]
+  const isQuiet = !said && waiting.length === 0
+  if (next.rocksAt === null && next.beats > LAKE && (saysRocks || isQuiet)) {
+    next = { ...next, rocksAt: step + TELL_STEPS }
   }
   if (step === next.rocksAt) next = change(next)
 

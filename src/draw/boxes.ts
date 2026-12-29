@@ -12,10 +12,10 @@ import { between, createCamera, pencil, words, type View } from "./view"
 
 const INK = 0x33333d
 const HINTS: readonly (readonly [number, string])[] = [
-  [260, "SHOOT\npad X / key X"],
-  [640, "JUMP\npad A / key Z"],
-  [1180, "DUCK: down\nSTAND AND AIM\npad RB / key C"],
-  [2740, "DASH, in the air too\npad Y / key Shift"],
+  [-900, "SHOOT\npad X / left mouse, F or X"],
+  [640, "JUMP\npad A / Space or Z"],
+  [1180, "DUCK: down\nSTAND AND AIM\npad RB / right mouse or C"],
+  [2740, "DASH, in the air too\npad Y / Shift"],
 ]
 const SHAKE_STEPS = 18
 
@@ -72,7 +72,7 @@ export const createBoxView = async (): Promise<View> => {
     pen.rect(left, top, width, height).fill({ color, alpha })
 
   const drawGround = ({ terrain }: Game) => {
-    let from = 0
+    let from: number = LEVEL.left
     for (const { left, right } of terrain.pits) {
       pen.rect(from, GROUND_Y, left - from, PAGE_HEIGHT).fill(0xb9b6ad)
       pen.rect(left, LAVA_Y - 20, right - left, PAGE_HEIGHT).fill(0xf0602c)

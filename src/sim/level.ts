@@ -4,7 +4,9 @@ const ARENA_LEFT = 4300
 
 /** The Forest of Death, from left to right. */
 export const LEVEL = {
-  start: 120,
+  /** Long enough before the first lava for what Waldo says first. */
+  left: -1500,
+  start: -1380,
   pits: [
     { left: 900, right: 1080 },
     { left: 1950, right: 2620 },
@@ -22,6 +24,6 @@ export const LEVEL = {
     { min: 1380, max: 1850, x: 1830 },
     { min: 2900, max: 3400, x: 3300 },
   ],
-  checkpoints: [120, 1170, 2720, 4030],
+  checkpoints: [-1380, 1170, 2720, 4030],
   arena: { left: ARENA_LEFT, right: ARENA_LEFT + PAGE_WIDTH },
 } as const
