@@ -36,6 +36,8 @@ import { createWorld } from "./paint/world"
 import { createAnime } from "./anime"
 import { createGrass } from "./grass"
 import { createTigerArt } from "./tiger"
+import { createCreatures, turnsOf } from "./creatures"
+import { loadDrawings } from "./drawings"
 import { fitPage } from "./fit"
 import {
   between,
@@ -178,6 +180,8 @@ export const createPixiView = async (): Promise<View> => {
   const anime = createAnime(app.renderer, tiger.view)
   const grass = createGrass()
   world.addChild(anime.behind, grass.behind, moving, tiger.view, foePens)
+  const creatures = createCreatures(await loadDrawings(app.renderer))
+  world.addChild(creatures.view)
   world.addChild(grass.front, front, anime.front)
   page.addChild(world)
   app.stage.addChild(page)
@@ -432,8 +436,11 @@ export const createPixiView = async (): Promise<View> => {
         if (goon.x < view.left - 150 || goon.x > view.right + 150) continue
         const name = `${kind} ${min}`
         shown.add(name)
-        drawFoe(name, goon, between(was ?? null, goon, alpha), time, seed, () =>
-          goonDoodle(goon, time, game.seen),
+        const spot = between(was ?? null, goon, alpha)
+        const turns = turnsOf(name, goon, game.seen)
+        if (turns > 0) creatures.show(name, goon, spot, time, turns)
+        drawFoe(name, goon, spot, time, seed, () =>
+          turns > 0 ? [] : goonDoodle(goon, time, game.seen),
         )
       }
       if (game.beast) {
@@ -443,12 +450,20 @@ export const createPixiView = async (): Promise<View> => {
         const isArt = tiger.show(beast, time)
         tiger.view.position.set(spot.x, spot.y)
         tiger.view.scale.x = beast.facing
+        const turns = turnsOf(beast.kind, beast, game.seen)
+        if (turns > 0) creatures.show(beast.kind, beast, spot, time, turns)
         drawFoe(beast.kind, beast, spot, time, seed, () => {
-          if (!isArt) return foeDoodle(beast, time, game.seen)
+          if (!isArt && turns === 0) return foeDoodle(beast, time, game.seen)
           if (beast.mood === "bald") return underpants(0)
           return beast.mood === "reeling" ? dizzy(time) : []
         })
       } else tiger.show(null, time)
+      for (const { goon, ...spot } of effects.tossed()) {
+        const name = `${goon.kind} ${goon.min}`
+        const turns = turnsOf(name, goon, game.seen)
+        creatures.toss(name, goon, spot, time, turns)
+      }
+      creatures.sweep()
       anime.show(game.beast, tiger.view, time)
       grass.show(game.beast, tiger.view, time)
       for (const [name, { pen }] of figures) {

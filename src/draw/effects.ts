@@ -1,6 +1,7 @@
 import { grown } from "@/src/sim/evolve"
 import type { Game, Impact } from "@/src/sim/game"
-import { goonBox } from "@/src/sim/goon"
+import { goonBox, type Goon } from "@/src/sim/goon"
+import { turnsOf } from "./creatures"
 import { goonDoodle } from "./doodle/foes"
 import {
   burst,
@@ -24,6 +25,9 @@ type Bit = Readonly<{
   spin: number
   /** The doodle around 0, 0, at a part of its life from 0 to 1. */
   doodle: (part: number) => readonly Stroke[]
+  /** The bad guy that is thrown, if the kids had drawn it, and where its middle was. */
+  goon?: Goon
+  middle?: number
 }>
 
 const BLUE = "#2a9fdc"
@@ -148,7 +152,8 @@ export const createEffects = () => {
       spray(impact, 9, INK, 8)
       const middle = goonBox(goon).height / 2
       const side = Math.sign(Math.round(vx)) || goon.facing * -1
-      const doodle = goonDoodle(goon, 0, seen, true)
+      const isWaldos = turnsOf(`${goon.kind} ${goon.min}`, goon, seen) === 0
+      const doodle = isWaldos ? goonDoodle(goon, 0, seen, true) : []
       add({
         x: goon.x,
         y: goon.y - middle,
@@ -156,6 +161,7 @@ export const createEffects = () => {
         vy: -13,
         gravity: 0.75,
         life: 75,
+        ...(isWaldos ? {} : { goon, middle }),
         spin: side * 0.21,
         // He turns around his middle, and not around his feet.
         doodle: () => place(doodle, [0, middle], { flip: goon.facing < 0 }),
@@ -222,6 +228,11 @@ export const createEffects = () => {
     strokes: (): Stroke[] =>
       bits.flatMap(({ x, y, age, life, spin, doodle }) =>
         place(doodle(age / life), [x, y], { turn: spin * age }),
+      ),
+    /** The bad guys that fly off, as the kids had drawn them. */
+    tossed: () =>
+      bits.flatMap(({ goon, middle = 0, x, y, spin, age }) =>
+        goon ? [{ goon, middle, x, y, turn: spin * age }] : [],
       ),
     /** How far the page is thrown off its place. */
     shake: () => shake,

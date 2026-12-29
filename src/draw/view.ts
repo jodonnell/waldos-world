@@ -1,5 +1,6 @@
 import { lettersSaid } from "@/src/sim/talk"
 import { TELL_STEPS, type Game } from "@/src/sim/game"
+import { WALDOS } from "./creatures"
 import { grown } from "@/src/sim/evolve"
 import { LEVEL } from "@/src/sim/level"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
@@ -83,13 +84,14 @@ export const pencil = (game: Game, time: number): Place | null => {
 const VISITS = 3
 const STAY = 0.4
 
-/** Where his pencil is at a bad guy, as he makes it more beautiful. */
+/** Where his pencil is at a bad guy that he goes on with, until the kids take it from him. */
 export const touchUp = (
   { goons, beast, seen }: Game,
   time: number,
   view: Readonly<{ left: number; right: number }>,
 ): Place | null => {
-  const isAt = (much: number) => much > 0 && (much * VISITS) % 1 < STAY
+  const isAt = (much: number) =>
+    much > 0 && much < WALDOS && (much * VISITS) % 1 < STAY
   const goon = goons.find(
     ({ kind, x }) => x > view.left && x < view.right && isAt(grown(seen, kind)),
   )

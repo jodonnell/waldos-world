@@ -18,3 +18,34 @@ export const allBy = (style: Style): Artists => ({
   back: style,
   tail: style,
 })
+
+/** Who draws everything else: Dash, Morgan, Juno and Benji. */
+export type Kid = "anime" | "abstract" | "real" | "weird"
+export const KIDS: readonly Kid[] = ["anime", "abstract", "real", "weird"]
+
+/** Some number from 0 to 1 that belongs to a name. */
+export const lot = (name: string): number => {
+  let mixed = 2166136261
+  for (const letter of name) {
+    mixed = Math.imul(mixed ^ letter.charCodeAt(0), 16777619)
+  }
+  mixed = Math.imul(mixed ^ (mixed >>> 15), 2246822507)
+  mixed = Math.imul(mixed ^ (mixed >>> 13), 3266489909)
+  return ((mixed ^ (mixed >>> 16)) >>> 0) / 2 ** 32
+}
+
+const orders = new Map<string, Kid[]>()
+
+/** Who happens to draw a thing the first time that it changes hands, the second, and so on. */
+export const artistOf = (name: string, turn: number): Kid => {
+  const order = orders.get(name) ?? []
+  orders.set(name, order)
+  while (order.length <= turn) {
+    // Whoever has just drawn it lets somebody else have it.
+    const others = KIDS.filter((kid) => kid !== order.at(-1))
+    order.push(
+      others[Math.floor(lot(`${name} ${order.length}`) * others.length)],
+    )
+  }
+  return order[turn]
+}
