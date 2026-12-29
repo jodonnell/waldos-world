@@ -197,7 +197,7 @@ export const createSound = () => {
     // Nobody dares to play while the real one is about.
     const { beast } = game
     const isReal = beast?.kind === "tiger" && beast.artist === "real"
-    if (!isCalling && !isReal) band.play(said !== null)
+    if (!isCalling && !isReal) band.play(said !== null, game.crew)
     if (isReal && isHidden(beast)) {
       for (const { at, beat } of HEART) {
         if (game.step % HEART_EVERY === at) play(beat)

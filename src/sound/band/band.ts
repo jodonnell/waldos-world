@@ -1,3 +1,4 @@
+import type { Crew } from "@/src/sim/crew"
 import { isHeld, noteOf, type Instrument } from "./instruments"
 import { createKids, type Played } from "./kids"
 import { PARTS, type Part } from "./score"
@@ -121,7 +122,7 @@ export const createBand = (context: BaseAudioContext, out: AudioNode) => {
       if (next) bufferOf(...next)
     },
     /** Call it again and again. While nobody does, they wait. */
-    play(hasWaldo: boolean) {
+    play(hasWaldo: boolean, crew: Crew) {
       const now = context.currentTime
       if (hasWaldo !== isTalking) {
         isTalking = hasWaldo
@@ -130,7 +131,7 @@ export const createBand = (context: BaseAudioContext, out: AudioNode) => {
       }
       if (due < now) due = now + 0.05
       while (due < now + AHEAD) {
-        for (const played of kids.play(step)) {
+        for (const played of kids.play(step, crew)) {
           const late = played.note[0] - step + (step % 2 === 1 ? SWING : 0)
           sound(played, Math.max(now, due + late * SECONDS_PER_STEP))
         }
