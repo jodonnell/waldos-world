@@ -1,0 +1,201 @@
+import type { Game, Impact } from "@/src/sim/game"
+import { GROUND_Y } from "@/src/sim/terrain"
+import { badGuy } from "./doodle/figures"
+import {
+  burst,
+  INK,
+  line,
+  place,
+  spread,
+  type Point,
+  type Stroke,
+} from "./doodle/strokes"
+import { isStrong } from "./view"
+
+/** Something that flies about for a moment and is gone. */
+type Bit = Readonly<{
+  x: number
+  y: number
+  vx: number
+  vy: number
+  gravity: number
+  age: number
+  life: number
+  spin: number
+  /** The doodle around 0, 0, at a part of its life from 0 to 1. */
+  doodle: (part: number) => readonly Stroke[]
+}>
+
+const BLUE = "#2a9fdc"
+const SMOKE = "#77778a"
+
+const blob = (size: number, color: string, fill = color): Stroke => ({
+  ...line(
+    Array.from({ length: 9 }, (_, index): Point => {
+      const angle = (index / 8) * Math.PI * 2
+      return [Math.cos(angle) * size, Math.sin(angle) * size]
+    }),
+    color,
+    2,
+    fill,
+  ),
+  wobble: 0.6,
+})
+
+/** Shows what shots do to things. It is told of each step of the game. */
+export const createEffects = () => {
+  let bits: Bit[] = []
+  let shake = 0
+  let count = 0
+
+  const add = (bit: Partial<Bit> & Pick<Bit, "x" | "y" | "life" | "doodle">) =>
+    bits.push({ vx: 0, vy: 0, gravity: 0, age: 0, spin: 0, ...bit })
+  const next = () => spread((count += 1))
+
+  /** Lines that shoot out all around, and are thrown further as they go. */
+  const rays = (
+    { x, y }: Impact,
+    size: number,
+    many: number,
+    color: string,
+  ) => {
+    const from = next() * 6
+    add({
+      x,
+      y,
+      life: 7,
+      doodle: (part) =>
+        Array.from({ length: many }, (_, index) => {
+          const angle = from + (index / many) * Math.PI * 2
+          const [cos, sin] = [Math.cos(angle), Math.sin(angle)]
+          const near = size * (0.6 + part * 0.7)
+          const far = size * (1.1 + part * 0.8)
+          return line(
+            [
+              [cos * near, sin * near],
+              [cos * far, sin * far],
+            ],
+            color,
+            2.6,
+          )
+        }),
+    })
+  }
+
+  /** Drops that spray back to where the shot came from. */
+  const spray = (
+    { x, y, vx, vy }: Impact,
+    many: number,
+    color: string,
+    speed = 5,
+  ) => {
+    const back = Math.atan2(-vy, -vx)
+    for (let i = 0; i < many; i += 1) {
+      const angle = back + (next() - 0.5) * 2.2
+      const fast = speed * (0.5 + next())
+      const size = 2 + next() * 3
+      add({
+        x,
+        y,
+        vx: Math.cos(angle) * fast,
+        vy: Math.sin(angle) * fast - 2.5,
+        gravity: 0.38,
+        life: 22 + next() * 10,
+        doodle: (part) => [blob(size * (1 - part * 0.6), color)],
+      })
+    }
+  }
+
+  const smoke = ({ x, y }: Impact, many: number, color: string) => {
+    for (let i = 0; i < many; i += 1) {
+      const size = 6 + next() * 6
+      add({
+        x: x + (next() - 0.5) * 20,
+        y,
+        vx: (next() - 0.5) * 1.6,
+        vy: -1.4 - next() * 1.6,
+        life: 22 + next() * 12,
+        doodle: (part) => [
+          { ...blob(size * (0.6 + part), color, "#ffffff"), width: 1.8 },
+        ],
+      })
+    }
+  }
+
+  const star = ({ x, y }: Impact, size: number, life: number, color = INK) => {
+    const seed = (count += 1)
+    add({
+      x,
+      y,
+      life,
+      doodle: (part) => [burst(size * (1 - part * 0.35), seed, color)],
+    })
+  }
+
+  const show = (impact: Impact) => {
+    const isWater = impact.weapon === "water"
+    const { kind, goon, vx, vy } = impact
+    if (kind === "hit") {
+      star(impact, isWater ? 24 : 27, 5, isWater ? BLUE : INK)
+      rays(impact, 24, 5, isWater ? BLUE : INK)
+      spray(impact, isWater ? 6 : 4, isWater ? BLUE : INK)
+      shake = Math.max(shake, 2)
+    } else if (kind === "down" && goon) {
+      star(impact, 58, 8)
+      rays(impact, 52, 9, INK)
+      spray(impact, 9, INK, 8)
+      const side = Math.sign(Math.round(vx)) || goon.facing * -1
+      const doodle = badGuy(goon, isStrong(goon), true)
+      add({
+        x: goon.x,
+        y: GROUND_Y - 30,
+        vx: side * 7,
+        vy: -13,
+        gravity: 0.75,
+        life: 75,
+        spin: side * 0.21,
+        // He turns around his middle, and not around his feet.
+        doodle: () => place(doodle, [0, 30], { flip: goon.facing < 0 }),
+      })
+      shake = Math.max(shake, 7)
+    } else if (kind === "burnUp") {
+      star(impact, 15, 4, "#f08a1d")
+      smoke(impact, 2, SMOKE)
+    } else if (kind === "sizzle") {
+      smoke(impact, 5, BLUE)
+      spray(impact, 5, BLUE)
+    } else if (kind === "ground") {
+      const color = isWater ? BLUE : INK
+      rays(impact, 12, 5, color)
+      spray({ ...impact, vx: vx * 0.2, vy: Math.abs(vy) }, 3, color, 4)
+    }
+  }
+
+  return {
+    see(game: Game) {
+      shake *= 0.82
+      // While all holds still, what was just hit does too.
+      if (game.freeze === 0 || game.impacts.length > 0) {
+        bits = bits
+          .map((bit) => ({
+            ...bit,
+            x: bit.x + bit.vx,
+            y: bit.y + bit.vy,
+            vy: bit.vy + bit.gravity,
+            age: bit.age + 1,
+          }))
+          .filter(({ age, life }) => age < life)
+      }
+      game.impacts.forEach(show)
+      if (game.events.includes("hurt")) shake = 10
+      if (game.events.includes("reel")) shake = 9
+      if (game.events.includes("win")) shake = 16
+    },
+    strokes: (): Stroke[] =>
+      bits.flatMap(({ x, y, age, life, spin, doodle }) =>
+        place(doodle(age / life), [x, y], { turn: spin * age }),
+      ),
+    /** How far the page is thrown off its place. */
+    shake: () => shake,
+  }
+}

@@ -1,8 +1,8 @@
 import { Application, Container, Graphics, Text } from "pixi.js"
-import type { Game } from "@/src/sim/game"
+import { SHOOT_EVERY, type Game } from "@/src/sim/game"
 import { LEVEL } from "@/src/sim/level"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
-import { FIRE_SIZE } from "@/src/sim/shots"
+import { FIRE_SIZE, type Weapon } from "@/src/sim/shots"
 import { GROUND_Y, LAVA_Y, PAGE_HEIGHT, PAGE_WIDTH } from "@/src/sim/terrain"
 import { badGuy, beastDoodle, flame, kid } from "./doodle/figures"
 import {
@@ -18,13 +18,13 @@ import {
   INK,
   line,
   place,
-  ring,
   trace,
   type Point,
   type Stroke,
 } from "./doodle/strokes"
 import { createBackground } from "./background"
 import { createCamera } from "./camera"
+import { createEffects } from "./effects"
 import { fitPage } from "./fit"
 import {
   between,
@@ -95,6 +95,32 @@ const pencilDoodle = (): Stroke[] => [
     "#ee9aa6",
   ),
 ]
+
+/** A shot that flies to the right, with what it leaves behind it. */
+const shotDoodle = (kind: Weapon): Stroke[] => {
+  const color = kind === "water" ? "#2aa9e0" : INK
+  const fill = kind === "water" ? "#a8e0f7" : "#ffffff"
+  const speed = [-7, 6].map((y) =>
+    line(
+      [
+        [-20, y],
+        [-44 + Math.abs(y), y * 0.8],
+      ],
+      color,
+      1.8,
+    ),
+  )
+  const body: Point[] = [
+    [15, 0],
+    [8, -7],
+    [-10, -7],
+    [-13, 0],
+    [-10, 7],
+    [8, 7],
+    [15, 0],
+  ]
+  return [...speed, { ...line(body, color, 3.4, fill), wobble: 0.8 }]
+}
 
 /** The game as a drawing on a page of a notebook. */
 export const createPixiView = async (): Promise<View> => {
@@ -253,9 +279,11 @@ export const createPixiView = async (): Promise<View> => {
   }
 
   const camera = createCamera()
+  const effects = createEffects()
   let stillKey = ""
 
   return {
+    see: effects.see,
     draw(before, game, alpha) {
       const { width, height, scale, pixels } = fitPage(app.canvas)
       if (
@@ -274,11 +302,11 @@ export const createPixiView = async (): Promise<View> => {
       const foe = game.beast && between(before.beast, game.beast, alpha).x
       const seen = camera(at.x, foe, time / STEPS_PER_SECOND)
       const { left, zoom } = seen
-      const shake = shaking(game, time)
+      const jolt = shaking(game, time) * 8 + effects.shake()
       world.scale.set(zoom)
       world.position.set(
-        -left * zoom + Math.sin(time * 1.9) * shake * 8,
-        GROUND_AT - GROUND_Y * zoom + Math.cos(time * 2.3) * shake * 5,
+        -left * zoom + Math.sin(time * 1.9) * jolt,
+        GROUND_AT - GROUND_Y * zoom + Math.cos(time * 2.3) * jolt * 0.6,
       )
 
       // A new game begins on an empty page.
@@ -328,26 +356,31 @@ export const createPixiView = async (): Promise<View> => {
       }
       if (player.safe % 10 <= 5 || game.phase === "dead") {
         const isDead = game.phase === "dead"
-        const doodle = kid({ ...player, ...at }, game.weapon, isDead, time)
+        const doodle = kid(
+          { ...player, ...at },
+          game.weapon,
+          isDead,
+          time,
+          Math.max(0, (game.reload - SHOOT_EVERY + 4) / 4),
+        )
         draw(
           moving,
           place(doodle, [at.x, at.y], { flip: player.facing < 0 }),
           seed,
         )
       }
-      const back = 1 - alpha
+      // They fly straight on, but not while all holds still.
+      const back = before.freeze > 0 ? 0 : 1 - alpha
       for (const { kind, x, y, vx, vy } of game.shots) {
         const spot: Point = [x - vx * back, y - vy * back]
-        const drop =
-          kind === "water"
-            ? ring(spot, 9, 8, "#2aa9e0", 3, "#a8e0f7")
-            : ring(spot, 6, 5, INK, 3, "#8a8a99")
-        draw(moving, [drop], seed)
+        const turn = Math.atan2(vy, vx)
+        draw(moving, place(shotDoodle(kind), spot, { turn }), seed)
       }
       for (const { kind, x, y, vx, vy } of game.fires) {
         const spot: Point = [x - vx * back, y - vy * back]
         draw(moving, place(flame(FIRE_SIZE[kind] * 1.1, time + x), spot), seed)
       }
+      draw(moving, effects.strokes(), seed)
       if (needed) drawPencil()
       app.render()
     },

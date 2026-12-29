@@ -78,6 +78,27 @@ export const crayon = (
   return strokes
 }
 
+/** From 0 to 1, and not the same for one number and the next. */
+export const spread = (index: number) => {
+  const wave = Math.sin(index * 91.7) * 9301.3
+  return wave - Math.floor(wave)
+}
+
+/** The jagged star of a comic, as large as `size`. */
+export const burst = (
+  size: number,
+  seed: number,
+  color = INK,
+  fill = "#ffffff",
+): Stroke => {
+  const points = Array.from({ length: 17 }, (_, index): Point => {
+    const angle = (index / 16) * Math.PI * 2 + spread(seed)
+    const reach = index % 2 ? 0.42 : 0.8 + spread(seed + index) * 0.45
+    return [Math.cos(angle) * size * reach, Math.sin(angle) * size * reach]
+  })
+  return { ...line(points, color, 2.8, fill), wobble: 0.5 }
+}
+
 export const place = (
   strokes: readonly Stroke[],
   [x, y]: Point,

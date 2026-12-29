@@ -7,6 +7,8 @@ import { GROUND_Y } from "@/src/sim/terrain"
 
 /** Shows the game. */
 export type View = Readonly<{
+  /** Is told of each step, so that nothing that happens in one is missed. */
+  see: (game: Game) => void
   /** Shows it between two steps: at the first for 0, and at the second for 1. */
   draw: (before: Game, game: Game, alpha: number) => void
 }>

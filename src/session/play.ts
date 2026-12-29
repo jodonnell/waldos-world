@@ -12,6 +12,7 @@ export const play = (view: View, hear: (game: Game) => void): void => {
     step() {
       before = game
       game = stepGame(game, controls.read())
+      view.see(game)
       hear(game)
     },
   })

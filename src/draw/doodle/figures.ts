@@ -1,8 +1,15 @@
-import { DRAWN_STEPS, type Beast } from "@/src/sim/beast"
+import {
+  DRAGON_HP,
+  DRAWN_STEPS,
+  HURT_STEPS,
+  TIGER_HP,
+  type Beast,
+} from "@/src/sim/beast"
 import type { Goon } from "@/src/sim/goon"
 import { RUN_SPEED, type Player } from "@/src/sim/player"
 import type { Weapon } from "@/src/sim/shots"
 import {
+  burst,
   crayon,
   drawnSoFar,
   INK,
@@ -239,7 +246,12 @@ const face = (aim: Point, isDead: boolean): Stroke[] => {
   ]
 }
 
-const gun = (hand: Point, aim: Point, weapon: Weapon): Stroke[] => {
+const gun = (
+  hand: Point,
+  aim: Point,
+  weapon: Weapon,
+  kick: number,
+): Stroke[] => {
   const turn = Math.atan2(aim[1], aim[0])
   // Aimed backwards or up, it still isn't held upside down.
   const color = weapon === "water" ? "#2aa9e0" : INK
@@ -254,14 +266,21 @@ const gun = (hand: Point, aim: Point, weapon: Weapon): Stroke[] => {
   ]
   const tank =
     weapon === "water" ? [ring([4, -10], 8, 5, color, 3, "#c9ecfa")] : []
-  return place(
+  const flash =
+    kick > 0.3
+      ? place([burst(9 + kick * 10, turn + kick, color)], [32 + kick * 6, -2])
+      : []
+  // The shot throws it back, and its end up.
+  const thrown = place(
     [
       ...tank,
       line(barrel, color, 3, weapon === "water" ? "#8fd6f2" : "#8a8a99"),
+      ...flash,
     ],
-    hand,
-    { turn },
+    [-9 * kick, 0],
+    { turn: -0.22 * kick },
   )
+  return place(thrown, hand, { turn })
 }
 
 /** Large enough for the face to be seen. It is hit in less than that. */
@@ -272,6 +291,8 @@ export const kid = (
   weapon: Weapon,
   isDead: boolean,
   time: number,
+  /** How much of the kick of a shot is left, from 1 to 0. */
+  kick = 0,
 ): Stroke[] => {
   const { facing, grounded, ducking, dashLeft, vx, vy, x } = player
   const aim: Point = [player.aim.x * facing, player.aim.y]
@@ -371,7 +392,7 @@ export const kid = (
     ...pen([shoulder, [shoulder[0] - 14, shoulder[1] + (grounded ? 2 : -8)]]),
     ...place(face(aim, false), neck, { turn: tilt }),
     ...pen([shoulder, hand]),
-    ...gun(hand, aim, weapon),
+    ...gun(hand, aim, weapon, kick),
   ]
   return place(strokes, [0, 0], { scale: KID_SIZE })
 }
@@ -427,7 +448,10 @@ const scribble = (
     width,
   )
 
-type Look = "angry" | "sorry" | "gone"
+type Look = "angry" | "sorry" | "gone" | "ouch"
+
+/** What is hit goes red for a moment. */
+const FLASH = "#ff9d94"
 
 /** Two large eyes that touch, of which the second is smaller. */
 const googly = ([x, y]: Point, size: number, look: Look): Stroke[] => {
@@ -449,6 +473,23 @@ const googly = ([x, y]: Point, size: number, look: Look): Stroke[] => {
           [ex + arm, ey - arm],
           [ex - arm, ey + arm],
         ]),
+      ]
+    }
+    if (look === "ouch") {
+      // Squeezed shut, towards the middle: > <
+      const side = index === 0 ? 1 : -1
+      const wide = reach * 0.5
+      return [
+        ball,
+        scrawl(
+          [
+            [ex - wide * side, ey - wide],
+            [ex + wide * side, ey],
+            [ex - wide * side, ey + wide],
+          ],
+          INK,
+          3,
+        ),
       ]
     }
     const low = look === "sorry" ? 0.35 : 0.05
@@ -491,17 +532,28 @@ const brows = ([x, y]: Point, size: number, look: Look): Stroke[] => {
 }
 
 /** A large mouth, with teeth that are sharp and don't fit. */
-const jaws = ([x, y]: Point, across: number, down: number): Stroke[] => {
+const jaws = (
+  [x, y]: Point,
+  across: number,
+  down: number,
+  fill = "#ffffff",
+): Stroke[] => {
   const teeth = [-0.8, -0.55, -0.35, -0.05, 0.15, 0.45, 0.6, 0.85].map(
     (at, index): Point => [
       x + at * across,
       y + (index % 2 ? 0.45 : -0.62) * down,
     ],
   )
-  return [lumpy([x, y], across, down, 1.9), scrawl(teeth, INK, 1.9)]
+  return [lumpy([x, y], across, down, 1.9, INK, fill), scrawl(teeth, INK, 1.9)]
 }
 
-export const badGuy = (goon: Goon, isStrong: boolean): Stroke[] => {
+export const badGuy = (
+  goon: Goon,
+  isStrong: boolean,
+  isGone = false,
+): Stroke[] => {
+  const look: Look = isGone ? "gone" : goon.hurt > 0 ? "ouch" : "angry"
+  const skin = goon.hurt > 3 && !isGone ? FLASH : "#ffffff"
   const step = goon.walking ? Math.sin(goon.x / 7) * 8 : 0
   const arms = isStrong
     ? [-1, 1].flatMap((side) => [
@@ -543,7 +595,7 @@ export const badGuy = (goon: Goon, isStrong: boolean): Stroke[] => {
       1.9,
     ),
   )
-  return [
+  const strokes = [
     scrawl([
       [-7, -8],
       [-11 + step, 0],
@@ -553,12 +605,15 @@ export const badGuy = (goon: Goon, isStrong: boolean): Stroke[] => {
       [11 - step, 0],
     ]),
     ...arms,
-    lumpy([0, -31], 23, 25, 0.6),
+    lumpy([0, -31], 23, 25, 0.6, INK, skin),
     ...hair,
-    ...googly([3, -37], 9, "angry"),
-    ...brows([3, -46], 9, "angry"),
+    ...googly([3, -37], 9, look),
+    ...brows([3, -46], 9, look),
     ...jaws([3, -18], 15, 7),
   ]
+  return place(strokes, [0, 0], {
+    turn: goon.hurt > 0 && !isGone ? -0.05 * goon.hurt : 0,
+  })
 }
 
 const BODY: Point[] = [
@@ -576,7 +631,30 @@ const BODY: Point[] = [
   [-54, -24],
 ]
 
-const beastHead = (look: Look): Stroke[] => [
+const HOLES: readonly Point[] = [
+  [-12, -8],
+  [22, 3],
+  [-40, 4],
+  [2, -22],
+  [-26, -20],
+  [34, -14],
+]
+
+/** Little stars that go around its head. */
+const dizzy = (time: number): Stroke[] =>
+  [0, 1, 2].map((index) => {
+    const angle = time * 0.16 + (index / 3) * Math.PI * 2
+    const points = Array.from({ length: 6 }, (_, corner): Point => {
+      const at = (corner * 4 * Math.PI) / 5
+      return [
+        56 + Math.cos(angle) * 34 + Math.cos(at) * 7,
+        -58 + Math.sin(angle) * 9 + Math.sin(at) * 7,
+      ]
+    })
+    return scrawl(points, INK, 2)
+  })
+
+const beastHead = (look: Look, skin: string): Stroke[] => [
   scrawl(
     [
       [-20, -14],
@@ -597,7 +675,7 @@ const beastHead = (look: Look): Stroke[] => [
     2.6,
     "#ffffff",
   ),
-  lumpy([0, 0], 28, 26, 0.2),
+  lumpy([0, 0], 28, 26, 0.2, INK, skin),
   ...googly([5, -8], 11, look),
   ...brows([5, -20], 10, look),
   ...jaws([7, 12], 19, 9),
@@ -724,8 +802,15 @@ export const beastDoodle = (beast: Beast, time: number): Stroke[] => {
     )
   })
   const look: Look =
-    mood === "beaten" ? "gone" : mood === "doused" ? "sorry" : "angry"
-  const head = place(beastHead(look), [
+    mood === "beaten"
+      ? "gone"
+      : beast.hurt > 0 || mood === "reeling"
+        ? "ouch"
+        : mood === "doused"
+          ? "sorry"
+          : "angry"
+  const skin = beast.hurt > HURT_STEPS - 4 ? FLASH : "#ffffff"
+  const head = place(beastHead(look, skin), [
     54 + (headDown ? 6 : 0),
     -20 + crouch + headDown,
   ])
@@ -753,14 +838,36 @@ export const beastDoodle = (beast: Beast, time: number): Stroke[] => {
       3.4,
     ),
   )
+  // The more it has been hit, the more holes there are in it.
+  const most = isDragon ? DRAGON_HP : TIGER_HP
+  const shown = Math.floor((1 - beast.hp / most) * HOLES.length)
+  const holes = HOLES.slice(0, Math.max(0, shown)).map(([x, y], index) =>
+    lumpy([x, y + crouch], 4.5, 4, index, INK, INK),
+  )
+  /** It is thrown back from where it looks, and stretched a little. */
+  const jolt = (strokes: Stroke[], scale = 1): Stroke[] =>
+    place(
+      mood === "reeling" ? [...strokes, ...dizzy(time)] : strokes,
+      [-beast.hurt * 1.6, 0],
+      {
+        scale: scale * (1 + beast.hurt * 0.008),
+        turn:
+          mood === "beaten"
+            ? Math.PI
+            : mood === "reeling"
+              ? -0.22 + Math.sin(time * 0.5) * 0.08
+              : -beast.hurt * 0.012,
+      },
+    )
   const tiger = [
     tail,
     ...legs,
-    scrawl(body, INK, 2.6, "#ffffff"),
+    scrawl(body, INK, 2.6, skin),
     ...stripes,
+    ...holes,
     ...head,
   ]
-  if (!isDragon) return isDrawn ? drawnSoFar(tiger, part) : tiger
+  if (!isDragon) return isDrawn ? drawnSoFar(tiger, part) : jolt(tiger)
 
   const flap = isDown ? -0.3 : Math.sin(time * 0.16) * 0.65 + 0.45
   const horns = [-9, 13].map((x) =>
@@ -810,10 +917,7 @@ export const beastDoodle = (beast: Beast, time: number): Stroke[] => {
         ...head,
         ...drops,
       ]
-  return place(dragon, [0, 0], {
-    scale: 1.32,
-    turn: mood === "beaten" ? Math.PI : 0,
-  })
+  return jolt(dragon, 1.32)
 }
 
 /** An edge of loops, as around a cloud or the top of a tree. */
