@@ -1,9 +1,12 @@
+import animeHead from "@/assets/tigers/anime/head.webp"
+import realHead from "@/assets/tigers/real/head.webp"
+import { ARTISTS, progressOf } from "@/src/sim/beast"
 import type { Game } from "@/src/sim/game"
 import { MAX_HP } from "@/src/sim/player"
 import { PAGE_WIDTH } from "@/src/sim/terrain"
 import { FONT } from "./doodle/scenery"
 import { heart } from "./doodle/figures"
-import { INK, paint, place } from "./doodle/strokes"
+import { INK, line, paint, place, ring, type Point } from "./doodle/strokes"
 import { fitPage } from "./fit"
 import { boil, words } from "./view"
 
@@ -26,6 +29,18 @@ const wrap = (context: CanvasRenderingContext2D, text: string): string[] => {
   return lines
 }
 
+/** Whose tigers there are, on the way to the end of them. */
+const HEADS = { anime: animeHead, real: realHead } as const
+const WAY = { left: 330, right: 950, y: 330, size: 92 }
+/** It takes a moment to draw how far it was. */
+const WAY_STEPS = 45
+
+const pictureOf = (src: string) => {
+  const image = new Image()
+  image.src = src
+  return image
+}
+
 /** The hearts and Waldo's words, over whichever view is shown. */
 export const createOverlay = () => {
   const canvas = document.createElement("canvas")
@@ -34,12 +49,116 @@ export const createOverlay = () => {
   document.body.appendChild(canvas)
   const context = canvas.getContext("2d")!
   let shown = ""
+  const heads = { anime: pictureOf(HEADS.anime), real: pictureOf(HEADS.real) }
+
+  /** How far it was to the end of the tiger, once it is over. */
+  const drawWay = (game: Game, seed: number) => {
+    const { beast, phase, phaseSince, step } = game
+    if (phase !== "dead" || beast?.kind !== "tiger") return
+    const { left, right, y, size } = WAY
+    const part = Math.min(1, (step - phaseSince) / WAY_STEPS)
+    const reached = (progressOf(beast) / ARTISTS.length) * part
+    const wide = right - left
+    const paper: Point[] = [
+      [left - 90, y - 96],
+      [right + 90, y - 92],
+      [right + 84, y + 76],
+      [left - 86, y + 80],
+      [left - 90, y - 96],
+    ]
+    const at = left + wide * reached
+    paint(
+      context,
+      [
+        line(paper, INK, 4, "#fffef8"),
+        line(
+          [
+            [left, y],
+            [right, y],
+          ],
+          "#c3c3cf",
+          7,
+        ),
+        line(
+          [
+            [left, y],
+            [at, y],
+          ],
+          "#d8392b",
+          9,
+        ),
+        line(
+          [
+            [right, y - 24],
+            [right, y + 24],
+          ],
+          INK,
+          6,
+        ),
+      ],
+      seed,
+      3,
+    )
+    ARTISTS.forEach((artist, index) => {
+      // Each stands where its own part begins.
+      const x = left + (wide * index) / ARTISTS.length
+      if (artist === "waldo") {
+        const scribble = ring([x, y - 6], 20, 18, INK, 3, "#ffffff")
+        const ears: Point[][] = [-1, 1].map((side) => [
+          [x + side * 17, y - 16],
+          [x + side * 19, y - 36],
+          [x + side * 5, y - 25],
+        ])
+        const eyes = [-7, 7].map((side) =>
+          ring([x + side, y - 9], 3, 3, INK, 3),
+        )
+        const mouth: Point[] = [
+          [x - 7, y + 3],
+          [x, y + 6],
+          [x + 7, y + 2],
+        ]
+        const face = [
+          scribble,
+          ...ears.map((ear) => line(ear, INK, 3)),
+          ...eyes,
+        ]
+        paint(context, [...face, line(mouth, INK, 3)], seed, 3)
+        return
+      }
+      const image = heads[artist]
+      if (!image.complete || image.naturalWidth === 0) return
+      const high = (size * image.naturalHeight) / image.naturalWidth
+      // Those that weren't met yet are only a shadow.
+      const isMet = index <= ARTISTS.indexOf(beast.artist)
+      context.save()
+      context.filter = isMet ? "none" : "brightness(0) opacity(0.35)"
+      context.drawImage(image, x - size / 2, y - high / 2 - 8, size, high)
+      context.restore()
+    })
+    const cross: Point[][] = [
+      [
+        [at - 13, y + 30],
+        [at + 13, y + 56],
+      ],
+      [
+        [at + 13, y + 30],
+        [at - 13, y + 56],
+      ],
+    ]
+    paint(
+      context,
+      cross.map((each) => line(each, "#d8392b", 7)),
+      seed,
+      3,
+    )
+  }
 
   return (game: Game) => {
     const { width, height, scale, pixels } = fitPage(canvas)
     const said = words(game)
     const seed = boil(game.step)
-    const next = [said, game.player.hp, seed, width, pixels].join()
+    const { hp } = game.player
+    const next = [said, hp, seed, width, pixels, game.phase].join()
     if (next === shown) return
     shown = next
     canvas.width = width * pixels
@@ -49,6 +168,7 @@ export const createOverlay = () => {
       const doodle = heart(index < game.player.hp)
       paint(context, place(doodle, [48 + index * 46, 48]), seed, 3)
     }
+    drawWay(game, seed)
     if (!said) return
     context.font = `${TEXT_SIZE}px "${FONT}"`
     context.lineJoin = "round"
