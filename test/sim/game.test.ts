@@ -237,6 +237,25 @@ describe("the beam", () => {
   })
 })
 
+describe("the grass", () => {
+  it("lets shots through where the tiger hides", () => {
+    const hiding = until(
+      createGame(1),
+      botInput,
+      ({ beast }) => beast?.mood === "stalk",
+    )
+    const beast = { ...hiding.beast!, x: hiding.player.x + 300, facing: -1 }
+    const player = { ...hiding.player, facing: 1, aim: { x: 1, y: 0 } }
+    const start = { ...hiding, beast, player, shots: [], reload: 0 } as Game
+    const shot = until(
+      stepGame(start, { ...NO_INPUT, shoot: true }),
+      nothing,
+      ({ shots, player: { x } }) => shots.length === 0 || shots[0].x > x + 420,
+    )
+    expect(shot.shots).toHaveLength(1)
+  })
+})
+
 describe("dying", () => {
   const inLava = (game: Game) =>
     place(game, (LEVEL.pits[0].left + LEVEL.pits[0].right) / 2)

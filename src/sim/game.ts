@@ -6,6 +6,7 @@ import {
   createTiger,
   hitBeast,
   isDangerous,
+  isHidden,
   stepBeast,
   type Beast,
 } from "./beast"
@@ -96,6 +97,9 @@ export type GameEvent =
   | "zip"
   | "charge"
   | "beam"
+  | "growl"
+  | "rustle"
+  | "roar"
   | "win"
 
 /** Where a shot ended, and how it flew. */
@@ -335,7 +339,7 @@ const moveShots = (game: Game): Game => {
       end(kind, shot)
       continue
     }
-    if (beast && overlap(beastBox(beast), box)) {
+    if (beast && !isHidden(beast) && overlap(beastBox(beast), box)) {
       const hit = hitBeast(beast, shot.kind)
       const burnt = hit === beast && beast.kind === "dragon"
       if (hit !== beast || burnt) {
@@ -489,6 +493,9 @@ const tell = (before: Game, game: Game): Game => {
       if (beast.mood === "zip") next = event(next, "zip")
       if (beast.mood === "yell") next = event(next, "charge")
       if (beast.mood === "beam") next = event(next, "beam")
+      if (beast.mood === "crouch") next = event(next, "growl")
+      if (beast.mood === "rush") next = event(next, "rustle")
+      if (beast.mood === "leap") next = event(next, "roar")
       if (beast.mood === "bald") next = once(next, "bald")
       if (beast.mood === "doused") next = exclaim(next, "doused")
       if (beast.mood === "rising" && before.beast.mood === "doused") {

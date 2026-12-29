@@ -1,6 +1,7 @@
 import type { Game } from "@/src/sim/game"
 import { beastBox, YELL_STEPS } from "@/src/sim/beast"
 import { NO_INPUT, type Input } from "@/src/sim/input"
+import { LEVEL } from "@/src/sim/level"
 import { RUN_SPEED } from "@/src/sim/player"
 
 /** Plays the game, not well, but well enough to get to the end of it. */
@@ -48,7 +49,7 @@ export const botInput = (game: Game): Input => {
   const distance = Math.abs(beast.x - player.x)
   if (beast.mood === "swoop") return { ...input, down: true }
   if (beast.mood === "charge" || beast.mood === "skate") {
-    return { ...input, jump: distance < 260 || !player.grounded }
+    return { ...input, jump: distance < 230 || !player.grounded }
   }
   if (beast.mood === "zip") {
     if (beast.plan === "fly") return { ...input, down: true }
@@ -56,10 +57,25 @@ export const botInput = (game: Game): Input => {
   }
   const isYelled = beast.mood === "yell" && beast.since > YELL_STEPS - 12
   if (beast.mood === "beam" || isYelled) return { ...input, down: true }
+  if (beast.mood === "rush") {
+    return { ...input, jump: distance < 210 || !player.grounded }
+  }
+  if (beast.mood === "leap") {
+    const wall = away === "left" ? LEVEL.arena.left : LEVEL.arena.right
+    const isTight = Math.abs(player.x - wall) < 220
+    return { ...input, [isTight ? towards : away]: true, dash: press }
+  }
   if (beast.mood === "pounce") {
     return { ...input, [towards]: true, dash: press }
   }
   if (flame) return { ...input, jump: true }
+  // In a corner there is no way out, so it goes to where there is room.
+  const middle = (LEVEL.arena.left + LEVEL.arena.right) / 2
+  const isCornered = Math.abs(player.x - middle) > 260
+  const isFree = away === (player.x > middle ? "left" : "right")
+  if (beast.kind === "tiger" && isCornered && (isFree || distance > 420)) {
+    return { ...input, [player.x > middle ? "left" : "right"]: true }
+  }
   if (beast.mood === "hover") {
     const box = beastBox(beast)
     const rise = player.y - 50 - (box.top + box.height / 2)

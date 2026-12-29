@@ -117,6 +117,18 @@ const poseOf = ({ mood, plan, since, vy, hurt }: Beast, time: number) => {
         head: -0.1,
       }
     }
+    case "shake": {
+      // Itself off, as when it is wet, and then it gets its breath back.
+      const much = Math.max(0, 1 - since / 70)
+      return {
+        ...still,
+        turn: Math.sin(time * 1.5) * 0.1 * much,
+        squash: 1 + Math.sin(time * 0.3) * 0.02 - much * 0.05,
+        head: Math.sin(time * 1.5 + 1.2) * 0.3 * much + 0.08,
+        tail: Math.sin(time * 1.5 + 2) * 0.5 * much,
+      }
+    }
+    case "leap":
     case "pounce":
       return {
         ...still,

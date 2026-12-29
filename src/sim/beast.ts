@@ -44,6 +44,14 @@ const PANT_STEPS = 80
 /** Between them is where the beam hurts: over who ducks. */
 const BEAM = { top: GROUND_Y - 150, bottom: GROUND_Y - 64 }
 
+/** How near the real one comes through the grass, for how long, and how fast. */
+const STALK = { apart: 400, least: 80, more: 90, speed: 6 }
+/** For so long it holds still before it attacks. */
+export const CROUCH_STEPS = 36
+const LEAP_STEPS = 38
+const RUSH = { speed: 14, far: 850 }
+const SHAKE_STEPS = 105
+
 /** For how long it is torn between the one and the other. */
 export const REDRAWN_STEPS = 100
 export const DRAGON_HP = 50
@@ -85,6 +93,11 @@ type Mood =
   | "zip"
   | "yell"
   | "beam"
+  | "stalk"
+  | "crouch"
+  | "rush"
+  | "leap"
+  | "shake"
   | "stripes"
   | "bald"
   | "rising"
@@ -101,9 +114,11 @@ const FIRM: readonly Mood[] = [
   "stripes",
   "rest",
   "yell",
+  "shake",
 ]
 
-type Plan = "zip" | "fly" | "pounce" | "charge" | "skate" | "stripes"
+type Plan =
+  "leap" | "rush" | "zip" | "fly" | "pounce" | "charge" | "skate" | "stripes"
 
 /** What it can do with what Waldo has drawn on it, to help it. */
 const CHEATS: Readonly<Record<Artist, Plan | null>> = {
@@ -128,6 +143,8 @@ export type Beast = Readonly<{
   bounces: number
   /** How many more times it zips before it yells. */
   zips: number
+  /** For how long it stalks this time. */
+  patience: number
   /** The middle. */
   x: number
   y: number
@@ -160,6 +177,7 @@ export const createTiger = (x: number): Beast => {
     isEager: false,
     bounces: 0,
     zips: 0,
+    patience: 0,
     x,
     y,
     vx: 0,
@@ -200,6 +218,10 @@ export const beamBox = ({ mood, x, facing }: Beast): Box | null =>
       }
     : null
 
+/** Only its eyes are seen, and shots go through the grass. */
+export const isHidden = ({ mood }: Beast): boolean =>
+  ["stalk", "crouch", "rush"].includes(mood)
+
 export const isDangerous = ({ mood }: Beast): boolean =>
   ![
     "drawn",
@@ -209,6 +231,8 @@ export const isDangerous = ({ mood }: Beast): boolean =>
     "dizzy",
     "bald",
     "gleam",
+    "stalk",
+    "crouch",
     "doused",
     "rising",
     "beaten",
@@ -226,6 +250,7 @@ const turn = (beast: Beast, mood: Mood): Beast => ({
 export const hitBeast = (beast: Beast, kind: Weapon): Beast => {
   if (["drawn", "redrawn", "cheated", "beaten"].includes(beast.mood))
     return beast
+  if (isHidden(beast)) return beast
   if (beast.kind === "dragon" && beast.mood !== "doused") {
     if (kind === "bullet" || beast.mood === "rising") return beast
     const wet = { ...beast, heat: beast.heat - 1, hurt: HURT_STEPS }
@@ -306,11 +331,73 @@ export const stepBeast = (
   const next = (now: Beast): Beast =>
     now.artist === "anime"
       ? { ...turn(now, "gleam"), zips: ZIPS }
-      : turn(now, "prowl")
+      : turn(now, now.artist === "real" ? "stalk" : "prowl")
   /** To another height, softly. */
   const drift = (y: number) => mix(beast.y, y, 0.18)
 
   switch (beast.mood) {
+    case "stalk": {
+      if (since === 1) {
+        const side = randomBelow(random, 2)
+        const long = randomBelow(side.random, STALK.more)
+        const kind = randomBelow(long.random, 2)
+        // It doesn't rush twice in a row, as it is to be hit now and then.
+        const rushes = beast.plan !== "rush" && kind.value === 1
+        return {
+          beast: {
+            ...beast,
+            y: standingY("tiger"),
+            facing: side.value === 1 ? 1 : -1,
+            patience: STALK.least + long.value,
+            plan: rushes ? "rush" : "leap",
+          },
+          fires: [],
+          random: kind.random,
+        }
+      }
+      // To the other side, if there is no room on this one.
+      const spot = player.x - beast.facing * STALK.apart
+      const other = beast.facing > 0 ? -1 : 1
+      const facing = spot === inside(spot) ? beast.facing : other
+      const to = inside(player.x - facing * STALK.apart)
+      const far = to - beast.x
+      const x = beast.x + Math.sign(far) * Math.min(STALK.speed, Math.abs(far))
+      const stalking: Beast = { ...beast, x, facing }
+      const isAway = Math.abs(x - player.x) > STALK.apart * 0.75
+      return same(
+        since > beast.patience && isAway ? turn(stalking, "crouch") : stalking,
+      )
+    }
+
+    case "crouch": {
+      if (since < CROUCH_STEPS) return same({ ...beast, facing: towards })
+      if (beast.plan === "rush") {
+        return same({ ...turn(beast, "rush"), vx: beast.facing * RUSH.speed })
+      }
+      return same({
+        ...turn(beast, "leap"),
+        vx: (inside(player.x) - beast.x) / LEAP_STEPS,
+        vy: (-POUNCE_GRAVITY * LEAP_STEPS) / 2,
+      })
+    }
+
+    case "rush": {
+      const to = beast.x + beast.vx
+      const x = inside(to)
+      const isDone = x !== to || Math.abs(x - beast.from.x) > RUSH.far
+      return same(isDone ? next({ ...beast, x }) : { ...beast, x })
+    }
+
+    case "leap": {
+      const vy = beast.vy + POUNCE_GRAVITY
+      const y = Math.min(standingY("tiger"), beast.y + vy)
+      const leaping = { ...beast, x: inside(beast.x + beast.vx), y, vy }
+      return same(y < standingY("tiger") ? leaping : turn(leaping, "shake"))
+    }
+
+    case "shake":
+      return same(since < SHAKE_STEPS ? beast : next(beast))
+
     case "gleam": {
       if (since === 1) {
         const drawn = randomBelow(random, 2)
@@ -456,7 +543,7 @@ export const stepBeast = (
     }
 
     case "bald":
-      return same(since < BALD_STEPS ? beast : turn(beast, "prowl"))
+      return same(since < BALD_STEPS ? beast : next(beast))
 
     case "rest":
       return same(

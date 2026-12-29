@@ -93,7 +93,9 @@ export const touchUp = (
   const goon = goons.find(
     ({ kind, x }) => x > view.left && x < view.right && isAt(grown(seen, kind)),
   )
-  const isBeast = beast && isAt(grown(seen, beast.kind))
+  // Whoever else draws the tiger wouldn't let him.
+  const isHis = beast?.kind === "dragon" || beast?.artist === "waldo"
+  const isBeast = beast && isHis && isAt(grown(seen, beast.kind))
   const at = isBeast ? beast : goon && { x: goon.x, y: goon.y - 40 }
   if (!at) return null
   return {

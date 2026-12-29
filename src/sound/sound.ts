@@ -1,5 +1,5 @@
 import type { Game, GameEvent } from "@/src/sim/game"
-import { YELL_STEPS } from "@/src/sim/beast"
+import { isHidden, YELL_STEPS } from "@/src/sim/beast"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
 import { SCRIPT } from "@/src/sim/lines"
 import { lettersSaid } from "@/src/sim/talk"
@@ -84,6 +84,16 @@ const TONES: Readonly<Record<GameEvent, readonly Tone[]>> = {
     tone("noise", 2600, 500, 1, 0.55),
     tone("triangle", 95, 34, 1, 0.7),
   ],
+  growl: [tone("sawtooth", 74, 48, 0.7, 0.2), tone("noise", 180, 90, 0.7, 0.5)],
+  rustle: [
+    tone("noise", 5200, 2400, 0.6, 0.3),
+    tone("noise", 1800, 3400, 0.8, 0.16),
+  ],
+  roar: [
+    tone("sawtooth", 210, 62, 0.75, 0.22),
+    tone("noise", 900, 160, 0.75, 0.75),
+    tone("triangle", 120, 44, 0.6, 0.5),
+  ],
   sizzle: [tone("noise", 5000, 2500, 0.25, 0.16)],
   scribble: [tone("noise", 2200, 3400, 0.4, 0.2)],
   win: [
@@ -92,6 +102,13 @@ const TONES: Readonly<Record<GameEvent, readonly Tone[]>> = {
     tone("noise", 1600, 90, 0.5, 0.45),
   ],
 }
+
+/** All that is heard while the real tiger hides is a heart. */
+const HEART = [
+  { at: 0, beat: tone("triangle", 66, 38, 0.16, 0.7) },
+  { at: 13, beat: tone("triangle", 54, 34, 0.2, 0.5) },
+]
+const HEART_EVERY = 56
 
 /** Waldo makes a sound for one letter in so many. */
 const LETTERS_PER_MUMBLE = 3
@@ -173,7 +190,15 @@ export const createSound = () => {
     const isCalling =
       said?.text === SCRIPT.intro[0] &&
       lettersSaid(said, game.step) < said.text.length
-    if (!isCalling) band.play(said !== null)
+    // Nobody dares to play while the real one is about.
+    const { beast } = game
+    const isReal = beast?.kind === "tiger" && beast.artist === "real"
+    if (!isCalling && !isReal) band.play(said !== null)
+    if (isReal && isHidden(beast)) {
+      for (const { at, beat } of HEART) {
+        if (game.step % HEART_EVERY === at) play(beat)
+      }
+    }
     if (!said) return
     const count = lettersSaid(said, game.step)
     if (count === lettersSaid(said, game.step - 1)) return

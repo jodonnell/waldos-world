@@ -6,6 +6,7 @@ import {
   createTiger,
   hitBeast,
   isDangerous,
+  isHidden,
   progressOf,
   stepBeast,
   type Artist,
@@ -22,14 +23,19 @@ const ARENA = { left: 1000, right: 2280 }
 const PLAYER = { x: 1300, y: 500 }
 
 /** Goes on until something is so, and gives the beast of each step. */
-const until = (beast: Beast, done: (beast: Beast) => boolean, seed = 1) => {
+const until = (
+  beast: Beast,
+  done: (beast: Beast) => boolean,
+  seed = 1,
+  player = PLAYER,
+) => {
   let now = beast
   let random = seedRandom(seed)
   const fires: Fire[] = []
   const seen = [now]
   while (!done(now)) {
     if (seen.length > 5000) throw new Error(`still ${now.mood}`)
-    const next = stepBeast(now, PLAYER, ARENA, random)
+    const next = stepBeast(now, player, ARENA, random)
     now = next.beast
     random = next.random
     fires.push(...next.fires)
@@ -271,6 +277,90 @@ describe("the anime tiger", () => {
       ({ mood }) => mood === "dizzy",
     )
     expect(seen.map(({ mood }) => mood)).toContain("skate")
+  })
+})
+
+describe("the real tiger", () => {
+  const start = () => drawnBy("real")
+  /** All that it does up to its next rest, with some seeds. */
+  const rounds = () =>
+    [1, 2, 3, 4, 5, 6].map(
+      (seed) => until(start(), ({ mood }) => mood === "shake", seed).seen,
+    )
+
+  it("stalks the player unseen, and can't be hurt or hurt anybody", () => {
+    const stalking = start()
+    expect(stalking.mood).toBe("stalk")
+    expect(isHidden(stalking)).toBe(true)
+    expect(isDangerous(stalking)).toBe(false)
+    expect(hitBeast(stalking, "bullet")).toEqual(stalking)
+    const { seen } = until(stalking, ({ mood }) => mood === "crouch")
+    expect(new Set(seen.map(({ x }) => x)).size).toBeGreaterThan(10)
+  })
+
+  it("gets at who stands near a wall, from wherever it is", () => {
+    for (const x of [ARENA.left + 120, ARENA.right - 120]) {
+      for (let seed = 1; seed < 9; seed += 1) {
+        const stalking = {
+          ...start(),
+          x: x < 1600 ? ARENA.left + 90 : ARENA.right - 90,
+        }
+        const { beast } = until(
+          stalking,
+          ({ mood }) => mood === "crouch",
+          seed,
+          { ...PLAYER, x },
+        )
+        expect(beast.mood).toBe("crouch")
+      }
+    }
+  })
+
+  it("holds still, somewhat away, before it attacks", () => {
+    for (const seen of rounds()) {
+      seen.forEach(({ mood }, index) => {
+        if (index === 0 || !["leap", "rush"].includes(mood)) return
+        const before = seen[index - 1]
+        expect(["crouch", mood]).toContain(before.mood)
+        if (before.mood !== "crouch") return
+        expect(before.since).toBeGreaterThan(STEPS_PER_SECOND / 3)
+        expect(Math.abs(before.x - PLAYER.x)).toBeGreaterThan(150)
+      })
+    }
+  })
+
+  it("leaps at where the player is, and can then be hurt", () => {
+    for (const seen of rounds()) {
+      const landed = seen[seen.length - 1]
+      expect(Math.abs(landed.x - PLAYER.x)).toBeLessThan(20)
+      expect(isHidden(landed)).toBe(false)
+      expect(hitBeast(landed, "bullet").hp).toBeLessThan(landed.hp)
+      const { seen: shaking } = until(landed, ({ mood }) => mood !== "shake")
+      expect(shaking.length).toBeGreaterThan(STEPS_PER_SECOND)
+    }
+  })
+
+  it("rushes past through the grass at times, but not twice in a row", () => {
+    const rushes = rounds().map(
+      (seen) =>
+        seen.filter(
+          ({ mood }, index) =>
+            mood === "crouch" && seen[index + 1].mood === "rush",
+        ).length,
+    )
+    expect(new Set(rushes)).toEqual(new Set([0, 1]))
+    const seen = rounds().find((each) =>
+      each.some(({ mood }) => mood === "rush"),
+    )!
+    const rush = seen.filter(({ mood }) => mood === "rush")
+    const [first, last] = [rush[0], rush[rush.length - 1]]
+    expect(isDangerous(first)).toBe(true)
+    expect(Math.sign(first.x - PLAYER.x)).toBe(-Math.sign(last.x - PLAYER.x))
+  })
+
+  it("hides again once it is dressed", () => {
+    const bald = until(cheated("real"), ({ mood }) => mood === "bald").beast
+    expect(until(bald, ({ mood }) => mood !== "bald").beast.mood).toBe("stalk")
   })
 })
 

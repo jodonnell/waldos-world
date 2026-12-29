@@ -1,5 +1,5 @@
 import { Application, Container, Graphics, Text } from "pixi.js"
-import type { Beast } from "@/src/sim/beast"
+import { isHidden, type Beast } from "@/src/sim/beast"
 import type { Goon } from "@/src/sim/goon"
 import { SHOOT_EVERY, type Game } from "@/src/sim/game"
 import { grown } from "@/src/sim/evolve"
@@ -32,6 +32,7 @@ import { createCamera } from "./camera"
 import { createEffects } from "./effects"
 import { createWorld } from "./paint/world"
 import { createAnime } from "./anime"
+import { createGrass } from "./grass"
 import { createTigerArt } from "./tiger"
 import { fitPage } from "./fit"
 import {
@@ -173,7 +174,9 @@ export const createPixiView = async (): Promise<View> => {
   const front = new Graphics()
   const tiger = await createTigerArt()
   const anime = createAnime(app.renderer, tiger.view)
-  world.addChild(anime.behind, moving, tiger.view, foePens, front, anime.front)
+  const grass = createGrass()
+  world.addChild(anime.behind, grass.behind, moving, tiger.view, foePens)
+  world.addChild(grass.front, front, anime.front)
   page.addChild(world)
   app.stage.addChild(page)
 
@@ -384,7 +387,9 @@ export const createPixiView = async (): Promise<View> => {
           at: goon,
           wide: goon.kind === "strong" ? 48 : 26,
         })),
-        ...(game.beast ? [{ at: game.beast, wide: 74 }] : []),
+        ...(game.beast && !isHidden(game.beast)
+          ? [{ at: game.beast, wide: 74 }]
+          : []),
       ])
 
       const key = [
@@ -439,6 +444,7 @@ export const createPixiView = async (): Promise<View> => {
         })
       } else tiger.show(null, time)
       anime.show(game.beast, tiger.view, time)
+      grass.show(game.beast, tiger.view, time)
       for (const [name, { pen }] of figures) {
         if (shown.has(name)) continue
         pen.destroy()
