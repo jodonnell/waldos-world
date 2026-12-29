@@ -91,6 +91,18 @@ describe("the tiger that is too big for the page", () => {
     expect(hit).toBe(true)
   })
 
+  it("lets shots fly past its legs, so that one has to aim up at it", () => {
+    const { height, top } = playerBox(at(MIDDLE))
+    const ahead = { left: 0, top, width: PAGE_WIDTH, height }
+    const stomp = nth(start, "stomp", 1)
+    for (const state of [start, ...stomp]) {
+      const targets = EATER.targets(state)
+      expect(targets.some(({ box }) => overlap(box, ahead))).toBe(false)
+      const above = { left: MIDDLE, top: 0, width: 1, height: top }
+      expect(targets.some(({ box }) => overlap(box, above))).toBe(true)
+    }
+  })
+
   it("kisses where the player is going, and is sore while it is stuck", () => {
     const kiss = nth(start, "kiss", 1)
     expect(kiss.some((state) => hurts(state, at(MIDDLE)))).toBe(true)

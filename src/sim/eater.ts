@@ -646,15 +646,7 @@ const targets = (s: Eater): readonly Target[] => {
         id: isStuck(s) ? "stuck" : "head",
         box: boxAround(s.head.x, s.head.y + 20, 170, 210),
       },
-      ...ALL.map((i) => ({
-        id: "leg",
-        box: {
-          left: footX(i) - 26,
-          top: 150,
-          width: 56,
-          height: Math.max(10, GROUND_Y - lift(s, i) - 150),
-        },
-      })),
+      // Not its legs, which would stop every shot that isn't aimed up.
       { id: "belly", box: { left: 220, top: -40, width: 840, height: 180 } },
     ]
   }
