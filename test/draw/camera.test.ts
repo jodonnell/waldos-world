@@ -1,14 +1,17 @@
-import { expect, it } from "vitest"
-import { createCamera } from "@/src/draw/camera"
+import { describe, expect, it } from "vitest"
+import { createCamera, viewOf } from "@/src/draw/camera"
 import { LEVEL } from "@/src/sim/level"
-import { PAGE_WIDTH } from "@/src/sim/terrain"
+import { landOf } from "@/src/draw/land"
+import { MOON, NO_FLIGHT, type Flight } from "@/src/sim/moon"
+import { GROUND_Y, PAGE_WIDTH } from "@/src/sim/terrain"
 
 /** What is seen once the camera has come to rest. */
 const settled = (
-  player: number,
+  x: number,
   beast: Parameters<ReturnType<typeof createCamera>>[1],
 ) => {
   const camera = createCamera()
+  const player = { x, y: GROUND_Y }
   let view = camera(player, beast, 0)
   for (let second = 0; second < 20; second += 0.1) {
     view = camera(player, beast, second)
@@ -49,4 +52,29 @@ it("comes nearer when they are near each other", () => {
 it("never shows what is past the ends of the page", () => {
   expect(settled(LEVEL.left, null).left).toBeGreaterThanOrEqual(LEVEL.left)
   expect(settled(right, right - 200).right).toBeLessThanOrEqual(right + 1)
+})
+
+describe("on the moon", () => {
+  const middle = (MOON.column.left + MOON.column.right) / 2
+  const at = (mood: Flight["mood"], high: number) => {
+    const camera = createCamera()
+    const land = landOf({ flight: { ...NO_FLIGHT, mood } })
+    const player = { x: middle, y: GROUND_Y - high }
+    return { player, view: viewOf(camera(player, null, 0, land)) }
+  }
+
+  it.each(["up", "down"] as const)(
+    "follows whoever goes %s, and sees both walls",
+    (mood) => {
+      const { player, view } = at(mood, MOON.top / 2)
+      expect(player.y - 90).toBeGreaterThan(view.top)
+      expect(player.y).toBeLessThan(view.bottom)
+      expect(view.left).toBeCloseTo(MOON.column.left, 0)
+      expect(view.right).toBeCloseTo(MOON.column.right, 0)
+    },
+  )
+
+  it("sees the ground as always while somebody stands on it", () => {
+    expect(at("before", 0).view.top).toBe(viewOf(settled(1000, null)).top)
+  })
 })

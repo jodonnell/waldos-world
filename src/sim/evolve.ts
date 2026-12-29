@@ -1,6 +1,6 @@
 import { STEPS_PER_SECOND } from "./pace"
 
-export type Kind = "hopper" | "thrower" | "strong" | "bird" | "tiger"
+export type Kind = "hopper" | "thrower" | "strong" | "bird" | "jelly" | "tiger"
 
 /** For how many steps each kind has been seen, in all lives together. */
 export type Seen = Readonly<Record<Kind, number>>
@@ -10,6 +10,7 @@ export const NOTHING_SEEN: Seen = {
   thrower: 0,
   strong: 0,
   bird: 0,
+  jelly: 0,
   tiger: 0,
 }
 

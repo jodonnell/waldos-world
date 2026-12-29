@@ -88,23 +88,28 @@ export const SCRIPT = {
   paper: ["FINE! Get the BIG paper!"],
   decide: ["Is it a tiger? Is it a SHOE? DECIDE!"],
   goodPaper: ["...That was my GOOD paper."],
-  // Drafts for the second level: the World's Best Obstacle Course.
-  course: [
-    "Welcome to the WORLD'S BEST OBSTACLE COURSE. I'm racing you.",
-    "You can't see me because I'm SO FAST.",
+  // Drafts for the second level: the moon. That gravity goes is Jacob's own.
+  moon: [
+    "Okay so this is the MOON. My dad owns it.",
+    "He's not home. He's on a rocket. He's really busy.",
+    "And there's not a lot of gravity so you jump SUPER high. You're welcome.",
   ],
-  go: ["Ready, set, I ALREADY WENT!"],
-  myLane: ["There's no obstacles in MY lane. I'm the winner."],
-  myBlocks: ["HEY! Those are MY blocks!"],
-  motorcycle: ["I have a MOTORCYCLE now. It's in the rules."],
-  onPurpose: ["I MEANT to do that."],
-  myBridge: ["That's MY bridge! It's not for YOU!"],
-  runaway: ["The finish line! I WIN! ...BENJI. Why does it have LEGS."],
-  here: ["Fine! I'm MOVING it! The finish line is... over HERE!"],
-  count: ["...No. NO. That doesn't COUNT."],
-  raced: [
-    "Okay but that was the PRACTICE race.",
-    "...You can go again if you want. I'm not even tired.",
+  bowls: ["Those are MOON bad guys. The fishbowls are so they can breathe."],
+  tooGood: ["Okay, that's too high. You're jumping too GOOD."],
+  noGravity: ["NO MORE GRAVITY!"],
+  forever: ["Ha! Now you just go UP. Forever. That's your life now."],
+  jellies: ["Those are moon jellies. They're jellyfish but they're MOON."],
+  dad: [
+    "Wait. Is that my DAD? DAD! DAD! LOOK! I MADE A GAME!",
+    "...He was going really fast.",
+  ],
+  earth: ["Whoa. That's the EARTH. My house is on that."],
+  gravityBack: ["Okay I'm bored. GRAVITY'S BACK!"],
+  landed: ["See? THAT'S why you don't jump."],
+  mansion: ["That's our moon house. It has forty bathrooms."],
+  nobody: [
+    "...Nobody's home. I TOLD you. He's busy.",
+    "The next page isn't done yet. You can go again if you want.",
   ],
   won: [
     "That was the baby one.",

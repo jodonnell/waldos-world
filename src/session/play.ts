@@ -2,7 +2,7 @@ import { createMenuPage } from "@/src/draw/menu"
 import type { View } from "@/src/draw/view"
 import type { Crew } from "@/src/sim/crew"
 import type { Seen } from "@/src/sim/evolve"
-import { FIGHTS } from "@/src/sim/duels"
+import { TIGERS } from "@/src/sim/duels"
 import {
   atDuel,
   createGame,
@@ -34,7 +34,7 @@ export const play = (view: View, hear: (game: Game) => void): void => {
   })
   const start = (seen?: Seen, crew?: Crew, level?: Level): Game => {
     const seed = Date.now()
-    const duel = FIGHTS.find((name) => name === asked)
+    const duel = TIGERS.find((name) => name === asked)
     const isAtDuel = asked !== null
     recorder.begin({ seed, seen, crew, level, isAtDuel, duel })
     const game = createGame(seed, seen, crew, level)

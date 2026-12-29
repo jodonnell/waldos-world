@@ -27,7 +27,7 @@ import {
   stepDuel,
   targetsOf,
   type Fight,
-  type FightName,
+  type Tiger,
   type Tigers,
 } from "./duels"
 import { formOf, NOTHING_SEEN, type Kind, type Seen } from "./evolve"
@@ -42,10 +42,23 @@ import {
 import type { Input } from "./input"
 import { LEVEL } from "./level"
 import { REMARKS, SCRIPT } from "./lines"
+import {
+  heightOf,
+  isAfloat,
+  isGone,
+  MOON,
+  moonTerrain,
+  newFloaters,
+  NO_FLIGHT,
+  retryFlight,
+  showerOn,
+  stepFlight,
+  type Flight,
+} from "./moon"
 import { STEPS_PER_SECOND } from "./pace"
 import { burn, createPlayer, hurt, playerBox, stepPlayer } from "./player"
 import type { Player } from "./player"
-import { seedRandom } from "./random"
+import { randomBelow, seedRandom } from "./random"
 import {
   fireBox,
   fireShot,
@@ -94,6 +107,20 @@ const BEATS: readonly (readonly [number, Beat])[] = [
   [2750, "moreGoons"],
   [3180, "babyLava"],
   [LEVEL.arena.left - 250, "quiet"],
+]
+
+/** And on the moon, on the ground and by how high somebody has gone up. */
+const MOON_BEATS: typeof BEATS = [
+  [MOON.left, "moon"],
+  [700, "bowls"],
+  [2150, "tooGood"],
+  [7100, "mansion"],
+]
+const HIGH_BEATS: typeof BEATS = [
+  [700, "forever"],
+  [1950, "jellies"],
+  [4000, "dad"],
+  [6750, "earth"],
 ]
 
 /** So near, something nearly has the player. */
@@ -153,7 +180,7 @@ export type Level = 1 | 2
 export type Game = Readonly<{
   step: number
   random: number
-  /** The Forest of Death, and then the race. */
+  /** The Forest of Death, and then the moon. */
   level: Level
   phase: "playing" | "dead" | "won"
   /** The step in which this phase began. */
@@ -178,6 +205,10 @@ export type Game = Readonly<{
   beast: Beast | null
   /** Instead of a beast, a fight as large as the page. */
   duel: Fight | null
+  /** What becomes of gravity, on the moon. */
+  flight: Flight | null
+  /** How many of the beats on the way up he has told. */
+  highBeats: number
   /** Those that come in this game. Who dies meets the same one again. */
   tigers: Tigers
   /** The step in which the rocks come that Waldo has told of. */
@@ -215,8 +246,10 @@ const terrainOf = (
   }
 }
 
-const createGoons = (seen: Seen): Goon[] =>
-  LEVEL.goons.map((goon) => createGoon(goon, formOf(seen, goon.kind)))
+const layoutOf = (level: Level) => (level === 1 ? LEVEL : MOON)
+
+const createGoons = (seen: Seen, level: Level): Goon[] =>
+  layoutOf(level).goons.map((goon) => createGoon(goon, formOf(seen, goon.kind)))
 
 export const createGame = (
   seed: number,
@@ -226,27 +259,34 @@ export const createGame = (
 ): Game => {
   const trick = createTrick(LEVEL.trick)
   const { tigers, random } = drawTigers(seedRandom(seed))
-  const game: Game = {
+  const { start } = layoutOf(level)
+  const flight = level === 2 ? NO_FLIGHT : null
+  const player = createPlayer(start)
+  return {
     step: 0,
     random,
-    level: 1,
+    level,
     phase: "playing",
     phaseSince: 0,
-    player: createPlayer(LEVEL.start),
-    terrain: terrainOf(trick, false, false),
+    player,
+    terrain: flight
+      ? moonTerrain(flight, player)
+      : terrainOf(trick, false, false),
     trick,
-    goons: createGoons(seen),
+    goons: createGoons(seen, level),
     seen,
     crew,
     levelUps: [],
     streak: 0,
     misses: 0,
-    furthest: LEVEL.start,
+    furthest: start,
     isClose: false,
     shots: [],
     fires: [],
     beast: null,
     duel: null,
+    flight,
+    highBeats: 0,
     tigers,
     rocksAt: null,
     talk: SILENCE,
@@ -254,7 +294,7 @@ export const createGame = (
     crossed: false,
     told: [],
     remarks: { dead: 0, burnt: 0, idle: 0 },
-    checkpoint: LEVEL.start,
+    checkpoint: start,
     reload: 0,
     idle: 0,
     changedAt: -Infinity,
@@ -262,18 +302,15 @@ export const createGame = (
     impacts: [],
     freeze: 0,
   }
-  return level === 1 ? game : atDuel(game, "race")
 }
 
 /** Leaves out all that comes before the duel, to practise it. */
 export const atDuel = (
   game: Game,
-  tiger: FightName = game.tigers.abstract,
+  tiger: Tiger = game.tigers.abstract,
 ): Game => ({
   ...game,
-  ...(tiger === "race"
-    ? { level: 2 }
-    : { tigers: { ...game.tigers, [makerOf(tiger)]: tiger } }),
+  tigers: { ...game.tigers, [makerOf(tiger)]: tiger },
   player: createPlayer(LEVEL.arena.left + 200),
   duel: beginDuel(tiger),
   // He has said that already.
@@ -324,18 +361,34 @@ const respawn = (game: Game): Game => {
   // Who got that far doesn't have to beat all the tigers before it again.
   const isLate = game.duel !== null
   const start = isLate ? LEVEL.arena.left + 200 : game.checkpoint
+  const flight = game.flight && retryFlight(game.flight)
+  const isUp = flight !== null && isAfloat(flight)
+  const player = createPlayer(start)
+  const placed: Player = isUp
+    ? {
+        ...player,
+        x: (MOON.column.left + MOON.column.right) / 2,
+        y: GROUND_Y - flight.from,
+        grounded: false,
+      }
+    : player
   return {
     ...game,
     phase: "playing",
     phaseSince: game.step,
-    player: createPlayer(start),
-    terrain: terrainOf(
-      game.trick,
-      game.rocksAt !== null && game.step >= game.rocksAt,
-      isLate,
-    ),
+    player: placed,
+    flight,
+    terrain: flight
+      ? moonTerrain(flight, placed)
+      : terrainOf(
+          game.trick,
+          game.rocksAt !== null && game.step >= game.rocksAt,
+          isLate,
+        ),
     // Those that were got past stay away, or they would throw things from behind.
-    goons: createGoons(game.seen).filter(({ max }) => max > start),
+    goons: createGoons(game.seen, game.level).filter(
+      ({ max }) => max > placed.x,
+    ),
     furthest: start,
     isClose: false,
     shots: [],
@@ -459,9 +512,14 @@ const moveShots = (game: Game): Game => {
   return { ...next, shots, goons, fires, beast, duel, impacts, misses }
 }
 
+/** Whoever is high above the page has nothing to do with those on the ground. */
+const isNear = ({ y }: Goon, player: Player) => Math.abs(y - player.y) < 900
+
 const moveEnemies = (game: Game): Game => {
   const { player } = game
-  const stepped = game.goons.map((goon) => stepGoon(goon, player))
+  const stepped = game.goons.map((goon) =>
+    isNear(goon, player) ? stepGoon(goon, player) : { goon, fires: [] },
+  )
   const goons = stepped.map(({ goon }) => goon)
   const thrown = stepped.flatMap((each) => each.fires)
   const isOverPit = ({ kind, x }: Fire) =>
@@ -500,7 +558,10 @@ const watch = (game: Game): Game => {
   const { beast, player } = game
   const kinds = new Set<Kind>(
     game.goons
-      .filter(({ x }) => Math.abs(x - player.x) < IN_SIGHT)
+      .filter(
+        (goon) =>
+          Math.abs(goon.x - player.x) < IN_SIGHT && isNear(goon, player),
+      )
       .map(({ kind }) => kind),
   )
   // Whoever else draws the tiger is done with it at once.
@@ -548,10 +609,7 @@ const hurtPlayer = (game: Game): Game => {
 
 /** What comes after a duel: another kid's tiger, the one by all of them, or the end. */
 const goOn = (game: Game, duel: Fight): Game => {
-  const isRace = duel.name === "race"
-  const round = isRace
-    ? undefined
-    : ROUNDS[ROUNDS.indexOf(makerOf(duel.name)) + 1]
+  const round = ROUNDS[ROUNDS.indexOf(makerOf(duel.name)) + 1]
   if (!round) {
     const { step, talk } = game
     const won: Game = {
@@ -560,7 +618,7 @@ const goOn = (game: Game, duel: Fight): Game => {
       phaseSince: step,
       fires: [],
       // He may still be talking about how it ended.
-      talk: queue(talk, isRace ? SCRIPT.raced : SCRIPT.won),
+      talk: queue(talk, SCRIPT.won),
     }
     return hold(event(won, "win"), FREEZE.win)
   }
@@ -573,8 +631,62 @@ const goOn = (game: Game, duel: Fight): Game => {
   return hold(change(redrawn), FREEZE.turn)
 }
 
+/** Goes up, and down again, and meets whoever is there. */
+const fly = (game: Game): Game => {
+  if (!game.flight) return game
+  const { player, seen } = game
+  const flight = stepFlight(game.flight, player)
+  let left = game.random
+  const roll = (max: number) => {
+    const drawn = randomBelow(left, max)
+    left = drawn.random
+    return drawn.value
+  }
+  const rocks = showerOn(flight, player, roll)
+  const come = newFloaters(game.flight, flight, (kind) => formOf(seen, kind))
+  return {
+    ...game,
+    flight,
+    random: left,
+    goons: [...game.goons.filter((goon) => !isGone(goon, player)), ...come],
+    fires: [...game.fires, ...rocks],
+    terrain: moonTerrain(flight, player),
+  }
+}
+
+/** What he says on the moon. */
+const tellOfMoon = (before: Game, game: Game, flight: Flight): Game => {
+  let next = game
+  const { player, step } = game
+  const [from, beat] = MOON_BEATS[next.beats] ?? []
+  if (beat && !isAfloat(flight) && player.x >= from!) {
+    next = {
+      ...next,
+      talk: queue(next.talk, SCRIPT[beat]),
+      beats: next.beats + 1,
+    }
+  }
+  const [high, above] = HIGH_BEATS[next.highBeats] ?? []
+  if (above && flight.mood === "up" && heightOf(player) >= high!) {
+    next = { ...exclaim(next, above), highBeats: next.highBeats + 1 }
+  }
+  if (flight.mood !== before.flight?.mood) {
+    if (flight.mood === "up") next = change(exclaim(next, "noGravity"))
+    if (flight.mood === "down") next = change(exclaim(next, "gravityBack"))
+    if (flight.mood === "after") {
+      next = hold(event(exclaim(next, "landed"), "slam"), FREEZE.reel)
+    }
+  }
+  if (next.phase === "playing" && player.x >= MOON.door && player.grounded) {
+    const won = exclaim({ ...next, phase: "won", phaseSince: step }, "nobody")
+    return hold(event({ ...won, fires: [] }, "win"), FREEZE.win)
+  }
+  return next
+}
+
 /** Has Waldo tell his story, and change it. */
 const tell = (before: Game, game: Game): Game => {
+  if (game.flight) return tellOfMoon(before, game, game.flight)
   let next = game
   const { step, player } = game
 
@@ -753,25 +865,31 @@ export const stepGame = (before: Game, input: Input): Game => {
   }
 
   game = movePlayer(game, input)
-  const trick = stepTrick(game.trick, game.player)
+  // There is no such lava on the moon.
+  const trick = game.flight ? game.trick : stepTrick(game.trick, game.player)
   const hasRocks = game.rocksAt !== null && step >= game.rocksAt
   game = { ...game, trick }
   game = moveShots(shoot(game, input))
-  game = watch(moveEnemies(game))
+  game = watch(moveEnemies(fly(game)))
   if (game.phase === "playing") game = hurtPlayer(game)
   game = tell(before, game)
 
   const { player } = game
-  const reached = LEVEL.checkpoints.filter((x) => player.x >= x)
+  const isUp = game.flight !== null && isAfloat(game.flight)
+  const reached = layoutOf(game.level).checkpoints.filter(
+    (x) => player.x >= x && !isUp,
+  )
   const isIdle = Object.values(input).every((held) => !held)
   game = {
     ...game,
-    terrain: terrainOf(
-      trick,
-      hasRocks,
-      game.beast !== null || game.duel !== null,
-      game.duel,
-    ),
+    terrain: game.flight
+      ? game.terrain
+      : terrainOf(
+          trick,
+          hasRocks,
+          game.beast !== null || game.duel !== null,
+          game.duel,
+        ),
     checkpoint: Math.max(game.checkpoint, ...reached),
     idle: isIdle && !game.talk.said ? game.idle + 1 : 0,
   }

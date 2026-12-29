@@ -15,4 +15,6 @@ export type Terrain = Readonly<{
   right: number
   pits: readonly Pit[]
   platforms: readonly Platform[]
+  /** How strongly it pulls down: 1 if it is as usual, and 0 if nothing does. */
+  pull?: number
 }>

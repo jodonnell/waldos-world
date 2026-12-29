@@ -4,8 +4,9 @@ import type { Game } from "@/src/sim/game"
 import { YELL_STEPS } from "@/src/sim/beast"
 import { NO_INPUT, type Input } from "@/src/sim/input"
 import { LEVEL } from "@/src/sim/level"
-import { BLOCK, WALL } from "@/src/sim/race"
-import { GROUND_Y } from "@/src/sim/terrain"
+import { goonBox, stepGoon } from "@/src/sim/goon"
+import { isAfloat } from "@/src/sim/moon"
+import { fireBox, stepFire } from "@/src/sim/shots"
 import { playerBox, RUN_SPEED, stepPlayer } from "@/src/sim/player"
 
 /** What it can do in a duel. It holds on to one of these for a moment. */
@@ -51,31 +52,18 @@ const aimed = ({ player, duel }: Game): Partial<Input> => {
   return { lock: true, up: high > Math.abs(far) / 2, ...side }
 }
 
-/** Where a shot up at an angle gets to whoever is up in the lane above. */
-const underneath = (game: Game): Partial<Input> => {
-  const face = faceOf(game.duel!)
-  const far = face.x - game.player.x - (game.player.y - 50 - face.y)
-  if (Math.abs(far) < 70) return { lock: true, up: true, right: true }
-  return { up: true, left: far < 0, right: far > 0 }
-}
-
 /** A duel is different each time, so it tries out what would come of each. */
 const duelInput = (game: Game): Input => {
   if (game.step % HOLDS !== 0) return game.player.last
   const aside = game.player.x - (LEVEL.arena.left + LEVEL.arena.right) / 2
   // To the middle and shooting at its face from there, unless that hurts.
   const home =
-    game.duel?.name === "race"
-      ? underneath(game)
-      : Math.abs(aside) > 60
-        ? { up: true, left: aside > 0, right: aside < 0 }
-        : aimed(game)
+    Math.abs(aside) > 60
+      ? { up: true, left: aside > 0, right: aside < 0 }
+      : aimed(game)
   const wanted = { ...NO_INPUT, shoot: true, ...home }
   let best = { input: wanted, long: lasts(game, wanted) }
-  // Waldo is above it in a race, so it shoots up whatever else it does.
-  const isRace = game.duel?.name === "race"
-  for (const held of DUEL_INPUTS) {
-    const input = isRace && !held.down ? { ...held, up: true } : held
+  for (const input of DUEL_INPUTS) {
     if (best.long === AHEAD) break
     const long = lasts(game, input)
     if (long > best.long) best = { input, long }
@@ -83,35 +71,49 @@ const duelInput = (game: Game): Input => {
   return best.input
 }
 
-/** It climbs what Waldo has dropped, to get over the wall that is behind it. */
-const climb = (game: Game): Input | null => {
-  if (game.duel?.name !== "race") return null
-  const { things } = game.duel.state
-  const x = game.player.x - LEVEL.arena.left
-  const wall = things.find((each) => each.kind === "wall" && each.x > x - 200)
-  const block = things.findLast(
-    ({ kind, x: left }) => kind === "block" && wall && left < wall.x,
-  )
-  if (!wall || !block || block.x > 760) return null
-  const { player } = game
-  const input = { ...NO_INPUT, shoot: true, up: true }
-  if (wall.x + WALL.wide < x) return player.grounded ? null : input
-  const isOver = player.y < GROUND_Y - BLOCK.high
-  const isUp = player.grounded && player.y < GROUND_Y
-  // The page goes by, so it jumps on the spot and what comes gets under it.
-  if (!player.grounded) {
-    return { ...input, right: isOver && wall.x - x < 130, jump: player.vy < 0 }
+/** For how many steps nothing hurts it on the way up, if it goes this way. */
+const floats = (game: Game, input: Input): number => {
+  let { player, goons, fires } = game
+  for (let i = 0; i < AHEAD; i += 1) {
+    player = stepPlayer(player, input, game.terrain)
+    goons = goons.map((goon) => stepGoon(goon, player).goon)
+    fires = fires.map(stepFire)
+    const box = playerBox(player)
+    const isHit = [...goons.map(goonBox), ...fires.map(fireBox)].some((each) =>
+      overlap(each, box),
+    )
+    if (isHit) return i
   }
-  if (isUp) return { ...input, right: true, jump: wall.x - x < 130 }
-  // Not under it as it falls, and with some room for a run-up.
-  if (block.x - x > 145) return { ...input, left: x > 420 }
-  return { ...input, jump: !player.last.jump }
+  return AHEAD
+}
+
+/** Goes to below whoever is above it and shoots, or out of the way. */
+const floatInput = (game: Game): Input => {
+  if (game.step % HOLDS !== 0) return { ...game.player.last, dash: false }
+  const { player, goons } = game
+  const above = goons.find((goon) => goon.floats && goon.y < player.y)
+  const aside = above ? above.x - player.x : 0
+  const wanted = {
+    ...NO_INPUT,
+    shoot: true,
+    up: true,
+    left: aside < -30,
+    right: aside > 30,
+  }
+  let best = { input: wanted, long: floats(game, wanted) }
+  for (const input of DUEL_INPUTS) {
+    if (best.long === AHEAD) break
+    const long = floats(game, input)
+    if (long > best.long) best = { input, long }
+  }
+  return best.input
 }
 
 /** Plays the game, not well, but well enough to get to the end of it. */
 export const botInput = (game: Game): Input => {
   const { player, beast, fires, goons } = game
-  if (game.duel) return climb(game) ?? duelInput(game)
+  if (game.duel) return duelInput(game)
+  if (game.flight && isAfloat(game.flight)) return floatInput(game)
   // Lets go of the buttons now and then, so that they can be pressed again.
   const press = game.step % 4 !== 0
   const input = { ...NO_INPUT, shoot: true }
@@ -131,6 +133,7 @@ export const botInput = (game: Game): Input => {
     // It waits at the lake until there is a way across.
     const lake = game.terrain.pits[1]
     const isStuck =
+      game.level === 1 &&
       game.terrain.platforms.length === 0 &&
       player.x > lake.left - 60 &&
       player.x < lake.left

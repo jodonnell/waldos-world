@@ -15,7 +15,6 @@ import { eater } from "./eater.mjs"
 import { fold } from "./fold.mjs"
 import { paper } from "./morgan.mjs"
 import { drawPage } from "./page.mjs"
-import { race } from "./race.mjs"
 import { shifter } from "./shifter.mjs"
 import { toppler } from "./toppler.mjs"
 import { war } from "./war.mjs"
@@ -84,7 +83,6 @@ for (const [name, art] of Object.entries({
   eater,
   fold,
   page: drawPage,
-  race,
   shifter,
   tigers: drawTigers,
   toppler,

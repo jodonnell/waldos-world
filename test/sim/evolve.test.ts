@@ -9,7 +9,7 @@ import { GROUND_Y } from "@/src/sim/terrain"
 import { botInput } from "./bot"
 
 const HOME = { min: 1000, max: 2000, x: 1500 }
-const near = { x: HOME.x - 350, y: GROUND_Y }
+const near = { x: HOME.x - 350, y: GROUND_Y, vy: 0 }
 
 type Kind = Parameters<typeof createGoon>[0]["kind"]
 const all = (kind: Kind, form: number, steps = 600) => {

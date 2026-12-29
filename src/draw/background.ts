@@ -1,5 +1,6 @@
 import { LEVEL } from "@/src/sim/level"
 import { GROUND_Y } from "@/src/sim/terrain"
+import type { View } from "./camera"
 import type { Drawing } from "./drawings"
 import { FLOATING, STANDING } from "./doodle/fillers"
 import { NOTES, SCENERY } from "./doodle/scenery"
@@ -7,11 +8,14 @@ import { drawnSoFar, place, type Point, type Stroke } from "./doodle/strokes"
 
 /** A place in the background, and what Waldo draws there. */
 export type Spot = Readonly<{
-  name: Drawing
+  /** What the kids call it, if they draw it too. */
+  name?: Drawing
   at: Point
   doodle: (time: number) => Stroke[]
   /** He draws these before the others. */
   isFirst: boolean
+  /** It is so wide that he begins this long before its middle is seen. */
+  early?: number
   /** It is a painting once he is done with it. */
   isPainted: boolean
 }>
@@ -26,6 +30,8 @@ const MOST_STEPS = 50
 /** How much of the way the pencil goes in a step. */
 const HASTE = 0.22
 const THERE = 14
+/** From here on somebody goes up, and what is above is seen for longer. */
+const HIGH_UP = -200
 
 const isFree = ([x, y]: Point): boolean =>
   !NOTES.some(({ at, size, text }) => {
@@ -68,19 +74,21 @@ const fillers = (): Spot[] => {
   return spots
 }
 
+const forestSpots = (): Spot[] => [
+  ...SCENERY.map(({ name, at, doodle, hangs, tree }) => ({
+    name,
+    at,
+    doodle,
+    // The trees, as he talks about them.
+    isFirst: !hangs,
+    isPainted: tree !== undefined,
+  })),
+  ...fillers(),
+]
+
 /** Waldo fills the page while his pencil isn't needed for anything else. */
-export const createBackground = () => {
-  let open: readonly Spot[] = [
-    ...SCENERY.map(({ name, at, doodle, hangs, tree }) => ({
-      name,
-      at,
-      doodle,
-      // The trees, as he talks about them.
-      isFirst: !hangs,
-      isPainted: tree !== undefined,
-    })),
-    ...fillers(),
-  ]
+export const createBackground = (spots: readonly Spot[] = forestSpots()) => {
+  let open = spots
   const done: Spot[] = []
   /** What he has begun. If he was called away from it, he goes on later. */
   const parts = new Map<Spot, number>()
@@ -90,18 +98,22 @@ export const createBackground = () => {
   const strokesOf = (spot: Spot, time: number) =>
     place(spot.doodle(time), spot.at)
 
-  const choose = (
-    view: Readonly<{ left: number; right: number }>,
-    player: number,
-  ): Spot | null => {
+  const choose = (view: View, player: number): Spot | null => {
+    const isHigh = view.top < HIGH_UP
+    const middle = (view.top + view.bottom) / 2
     const from = tip ?? { x: player, y: 0 }
     const cost = ({ at: [x, y], isFirst }: Spot) =>
       Math.hypot(x - from.x, y - from.y) +
       // What is ahead is seen for longer.
-      (x < player ? 500 : 0) -
+      (x < player ? 500 : 0) +
+      (isHigh && y > middle ? 500 : 0) -
       (isFirst ? 2000 : 0)
     const seen = open.filter(
-      ({ at: [x] }) => x > view.left + 60 && x < view.right - 30,
+      ({ at: [x, y], early = 0 }) =>
+        x > view.left + 60 &&
+        x < view.right - 30 + early &&
+        y > view.top + 40 &&
+        y < view.bottom,
     )
     return seen.length === 0
       ? null
@@ -112,7 +124,7 @@ export const createBackground = () => {
     /** Lets steps go by. `busy` is where the pencil is needed, if it is. */
     pass(
       steps: number,
-      view: Readonly<{ left: number; right: number }>,
+      view: View,
       player: number,
       busy: Place | null,
     ): Place | null {
@@ -131,7 +143,10 @@ export const createBackground = () => {
       }
       const isGone =
         current &&
-        (current.at[0] < view.left + 20 || current.at[0] > view.right + 60)
+        (current.at[0] < view.left + 20 ||
+          current.at[0] > view.right + 60 + (current.early ?? 0) ||
+          current.at[1] < view.top ||
+          current.at[1] > view.bottom + 60)
       if (!current || isGone) current = choose(view, player)
       if (!current) {
         tip = null

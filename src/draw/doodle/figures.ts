@@ -981,6 +981,36 @@ const bird = (goon: Goon, look: Look, skin: string, time: number): Stroke[] => {
   })
 }
 
+const jelly = (goon: Goon, look: Look, skin: string, time: number) => {
+  const paint = skin === FLASH ? HIT : AZURE
+  // It has just pushed itself on.
+  const push = Math.max(0, 1 - goon.since / 26)
+  const arms = [-22, -8, 7, 21].flatMap((x, index) => {
+    const points = Array.from({ length: 6 }, (_, part): Point => [
+      x * (1 - push * 0.35) +
+        Math.sin(time * 0.12 + part * 1.1 + index) * (2 + part),
+      -38 + part * (6.5 + push * 2),
+    ])
+    return flesh(scrawl(points, INK, 2.6), 3.4, index % 2 ? VIOLET : AZURE, 0.2)
+  })
+  const [wide, high] = [33 - push * 6, 27 + push * 6]
+  const bell = Array.from({ length: 13 }, (_, index): Point => {
+    const angle = Math.PI * (1 + index / 12)
+    return [Math.cos(angle) * wide, -38 + Math.sin(angle) * high]
+  })
+  const hem = [0.6, 0.2, -0.2, -0.6].map((at, index): Point => [
+    at * wide,
+    index % 2 ? -41 : -34,
+  ])
+  const shape = [...bell, ...hem, bell[0]]
+  return [
+    ...arms,
+    ...coat(scrawl(shape, INK, 2.6, skin), paint),
+    ...googly([2, -52], 9, look),
+    ...brows([2, -62], 9, look),
+  ]
+}
+
 export const badGuy = (
   goon: Goon,
   time: number,
@@ -995,6 +1025,7 @@ export const badGuy = (
     thrower: () => thrower(goon, look, skin),
     strong: () => strongOne(goon, look, skin),
     bird: () => bird(goon, look, skin, time),
+    jelly: () => jelly(goon, look, skin, time),
   }[goon.kind]()
   // What is heavy isn't thrown back as much.
   const lean = goon.kind === "strong" ? 0.012 : 0.05

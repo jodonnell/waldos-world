@@ -6,7 +6,8 @@ import { GROUND_Y } from "@/src/sim/terrain"
 const HOME = { min: 1000, max: 2000, x: 1500 }
 const at = (x: number) => ({ x, y: GROUND_Y })
 
-const watch = (goon: Goon, player: { x: number; y: number }, steps: number) => {
+const watch = (goon: Goon, at: { x: number; y: number }, steps: number) => {
+  const player = { ...at, vy: 0 }
   const seen = [goon]
   const fires: Fire[] = []
   for (let i = 0; i < steps; i += 1) {

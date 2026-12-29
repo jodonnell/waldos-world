@@ -38,18 +38,21 @@ export const shotBox = ({ x, y }: Shot): Box =>
  * and spiky balls.
  */
 export type Fire = Readonly<{
-  kind: "wave" | "stripe" | "spiky"
+  kind: "wave" | "stripe" | "spiky" | "meteor"
   x: number
   y: number
   vx: number
   vy: number
   life: number
+  /** Nothing pulls it down. */
+  floats?: boolean
 }>
 
 export const FIRE_SIZE: Readonly<Record<Fire["kind"], number>> = {
   wave: 40,
   stripe: 34,
   spiky: 32,
+  meteor: 64,
 }
 /** What stays on the ground: how fast it is and how long it lasts. */
 const WAVE = { speed: 7, life: 62 }
@@ -59,11 +62,7 @@ const SPIKY_GRAVITY = 0.5
 
 type Place = Readonly<{ x: number; y: number }>
 
-export const spit = (
-  kind: Exclude<Fire["kind"], "spiky">,
-  from: Place,
-  to: Place,
-): Fire => {
+export const spit = (kind: "wave" | "stripe", from: Place, to: Place): Fire => {
   if (kind === "wave") {
     const { speed, life } = WAVE
     const vx = to.x < from.x ? -speed : speed
@@ -98,6 +97,36 @@ export const throwAt = (from: Place, to: Place, steps: number): Fire => ({
   life: FIRE_LIFE,
 })
 
+/** The same ball where nothing pulls it down, turned aside by so much. */
+export const hurl = (
+  from: Place,
+  to: Place,
+  speed: number,
+  aside: number,
+): Fire => {
+  const angle = Math.atan2(to.y - from.y, to.x - from.x) + aside
+  return {
+    kind: "spiky",
+    x: from.x,
+    y: from.y,
+    vx: Math.cos(angle) * speed,
+    vy: Math.sin(angle) * speed,
+    life: FIRE_LIFE,
+    floats: true,
+  }
+}
+
+const METEOR_SPEED = 2.4
+export const meteor = ({ x, y }: Place, vx: number): Fire => ({
+  kind: "meteor",
+  x,
+  y,
+  vx,
+  vy: METEOR_SPEED,
+  life: FIRE_LIFE,
+  floats: true,
+})
+
 /** Bullets break these, and fly through what is only the ground that shakes. */
 export const isSolid = ({ kind }: Fire): boolean => kind !== "wave"
 
@@ -105,7 +134,7 @@ export const stepFire = (fire: Fire): Fire => ({
   ...fire,
   x: fire.x + fire.vx,
   y: fire.y + fire.vy,
-  vy: fire.vy + (fire.kind === "spiky" ? SPIKY_GRAVITY : 0),
+  vy: fire.vy + (fire.kind === "spiky" && !fire.floats ? SPIKY_GRAVITY : 0),
   life: fire.y > GROUND_Y ? 0 : fire.life - 1,
 })
 

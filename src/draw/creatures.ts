@@ -156,8 +156,25 @@ const bird = ({ mood, since }: Goon, time: number): Pose => {
   }
 }
 
+const jelly = ({ since, vx, vy }: Goon, time: number): Pose => {
+  const push = Math.max(0, 1 - since / 30)
+  const swing = (shift: number) => ({
+    turn: Math.sin(time * 0.09 + shift) * 0.22 - vx * 0.05,
+    long: 1 + push * 0.3 + Math.abs(vy) * 0.02,
+  })
+  return {
+    squash: 1 + push * 0.16 + Math.sin(time * 0.1) * 0.03,
+    turn: vx * 0.04,
+    parts: {
+      armBack: swing(0),
+      armMiddle: swing(1.4),
+      armFront: swing(2.6),
+    },
+  }
+}
+
 const poseOf = (goon: Goon, time: number): Pose =>
-  ({ hopper, thrower, strong, bird })[goon.kind](goon, time)
+  ({ hopper, thrower, strong, bird, jelly })[goon.kind](goon, time)
 
 /** All of the bad guys that the kids have drawn, each by whoever happened to. */
 export const createCreatures = (drawings: Drawings) => {

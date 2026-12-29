@@ -102,8 +102,6 @@ export const createOverlay = () => {
   const drawWay = (game: Game, seed: number) => {
     const { beast, duel, phase, phaseSince, step } = game
     if (phase !== "dead" || (!duel && beast?.kind !== "tiger")) return
-    // The race has its own ways to say how far it was.
-    if (duel?.name === "race") return
     const artist = duel ? makerOf(duel.name) : beast!.artist
     const got = duel
       ? STOPS.indexOf(artist) + 1 - healthOf(duel)

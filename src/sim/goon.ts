@@ -1,5 +1,6 @@
 import { boxAround, type Box } from "./box"
 import { powerOf, sizeOf } from "./evolve"
+import { stepFloater } from "./floater"
 import { spit, throwAt, type Fire } from "./shots"
 import { GROUND_Y } from "./terrain"
 
@@ -8,7 +9,7 @@ const SIGHT = 640
 const HURT_STEPS = 7
 const GRAVITY = 0.7
 
-type Kind = "hopper" | "thrower" | "strong" | "bird"
+type Kind = "hopper" | "thrower" | "strong" | "bird" | "jelly"
 
 const KINDS: Readonly<
   Record<Kind, { hp: number; knock: number; width: number; height: number }>
@@ -17,6 +18,7 @@ const KINDS: Readonly<
   thrower: { hp: 4, knock: 10, width: 42, height: 56 },
   strong: { hp: 18, knock: 2, width: 84, height: 100 },
   bird: { hp: 3, knock: 14, width: 54, height: 38 },
+  jelly: { hp: 6, knock: 8, width: 70, height: 84 },
 }
 
 const HOP = { rest: 16, ready: 14, up: 10.5, along: 5.5 }
@@ -54,6 +56,9 @@ export type Goon = Readonly<{
   form: number
   /** How often it has done the same again at once. */
   again: number
+  /** Nothing pulls it down, and for how many steps that is so. */
+  floats: boolean
+  age: number
 }>
 
 export const createGoon = (
@@ -73,6 +78,8 @@ export const createGoon = (
   facing: -1,
   form,
   again: 0,
+  floats: false,
+  age: 0,
 })
 
 /** Changes while it lives. */
@@ -124,8 +131,9 @@ const shake = ({ x, y }: Goon): Fire[] =>
 
 export const stepGoon = (
   before: Goon,
-  player: Readonly<{ x: number; y: number }>,
+  player: Readonly<{ x: number; y: number; vy: number }>,
 ): { goon: Goon; fires: Fire[] } => {
+  if (before.floats) return stepFloater(before, player)
   const only = (goon: Goon) => ({ goon, fires: [] as Fire[] })
   const away = Math.abs(player.x - before.x)
   const isUp = before.y < GROUND_Y
@@ -257,5 +265,9 @@ export const stepGoon = (
       const fire = throwAt(next, { x: player.x, y: GROUND_Y }, THROW.flight)
       return { goon: next, fires: [fire] }
     }
+
+    // On the ground it can't do anything.
+    case "jelly":
+      return only(goon)
   }
 }

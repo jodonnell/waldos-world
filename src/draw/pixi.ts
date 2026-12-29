@@ -30,7 +30,10 @@ import {
 import { warmUp } from "./warmUp"
 import { createArsenal } from "./arsenal"
 import { createBackground } from "./background"
-import { createCamera } from "./camera"
+import { createCamera, viewOf } from "./camera"
+import { landOf, type Land } from "./land"
+import { createMoon } from "./moon/moon"
+import { MOON_NOTES, moonSpots } from "./moon/spots"
 import { createShadows } from "./shadows"
 import { createFeelings } from "./feelings"
 import { createEffects } from "./effects"
@@ -42,7 +45,6 @@ import { createCreatures, turnsOf } from "./creatures"
 import { loadDrawings } from "./drawings"
 import { createGallery } from "./gallery"
 import { createDuelArt } from "./duels/duels"
-import { runsBy } from "./duels/race"
 import { fitPage } from "./fit"
 import {
   between,
@@ -56,9 +58,6 @@ import {
 
 /** Bad guys are drawn anew after so many steps. */
 const STEPS_PER_DRAWING = 3
-
-/** Where the ground is on the screen, however near it is seen. */
-const GROUND_AT = 600
 
 const pencilDoodle = (): Stroke[] => [
   line(
@@ -170,36 +169,42 @@ export const createPixiView = async (): Promise<View> => {
   const moving = new Graphics()
   const drawings = await loadDrawings()
   const painted = createWorld(drawings)
+  const moon = await createMoon(drawings)
   const shadows = createShadows()
   const gallery = createGallery(drawings)
   const creatures = createCreatures(drawings)
   const arsenal = createArsenal(drawings)
-  world.addChild(paper, painted.behind, gallery.behind)
-  world.addChild(painted.front, shadows.view, still)
-  for (const { at, text, size } of NOTES) {
-    const note = new Text({
-      text,
-      resolution: 2,
-      style: {
-        fontFamily: FONT,
-        fontSize: size,
-        fill: NOTE_COLOR,
-        align: "center",
-        // Paper around it, where it goes over a painting.
-        stroke: { color: "#fbf9f1", width: size / 5, join: "round" },
-      },
-    })
-    note.anchor.set(0.5)
-    note.position.set(...at)
-    world.addChild(note)
-  }
+  world.addChild(paper, painted.behind, moon.behind, gallery.behind)
+  world.addChild(painted.front, moon.front, shadows.view, still)
+  /** How to play is written on the page. */
+  const [notes, moonNotes] = [NOTES, MOON_NOTES].map((all) => {
+    const holder = world.addChild(new Container())
+    for (const { at, text, size } of all) {
+      const note = new Text({
+        text,
+        resolution: 2,
+        style: {
+          fontFamily: FONT,
+          fontSize: size,
+          fill: NOTE_COLOR,
+          align: "center",
+          // Paper around it, where it goes over a painting.
+          stroke: { color: "#fbf9f1", width: size / 5, join: "round" },
+        },
+      })
+      note.anchor.set(0.5)
+      note.position.set(...at)
+      holder.addChild(note)
+    }
+    return holder
+  })
   const foePens = new Container()
   const front = new Graphics()
   const [tiger, duels] = await Promise.all([createTigerArt(), createDuelArt()])
   const anime = createAnime(tiger.view)
   const grass = createGrass()
   world.addChild(anime.behind, grass.behind, moving, tiger.view, foePens)
-  world.addChild(creatures.view, gallery.front, duels.behind)
+  world.addChild(creatures.view, moon.near, gallery.front, duels.behind)
   world.addChild(grass.front, arsenal.behind, front, arsenal.front)
   world.addChild(anime.front, duels.front)
   page.addChild(world)
@@ -284,22 +289,31 @@ export const createPixiView = async (): Promise<View> => {
     ]
   }
 
-  let background = createBackground()
+  const emptyPage = (level: Game["level"]) =>
+    createBackground(level === 2 ? moonSpots() : undefined)
+  let level: Game["level"] = 1
+  let background = emptyPage(level)
   /** The time up to which he has drawn it. */
   let drawnUpTo = 0
 
-  const drawStill = (game: Game, left: number, seed: number) => {
+  const drawStill = (
+    game: Game,
+    land: Land,
+    { left, top, bottom }: ReturnType<typeof viewOf>,
+    seed: number,
+  ) => {
     still.clear()
     const isSeen = (from: number, to: number) =>
       to > left - 200 && from < left + PAGE_WIDTH + 200
     for (const spot of background.done()) {
       const { at, doodle, isPainted } = spot
       if (isPainted || gallery.isTaken(spot)) continue
+      if (at[1] < top - 150 || at[1] > bottom + 150) continue
       if (isSeen(at[0] - 100, at[0] + 100)) {
         draw(still, place(doodle(game.step), at), seed + at[0])
       }
     }
-    let from: number = LEVEL.left
+    let from = land.left
     const solid = (to: number) => {
       const start = Math.max(from, left - 100)
       const end = Math.min(to, left + PAGE_WIDTH + 100)
@@ -313,7 +327,7 @@ export const createPixiView = async (): Promise<View> => {
       }
       from = pit.right
     }
-    solid(LEVEL.arena.right)
+    solid(land.right)
     LEVEL.rocks.forEach(({ left: x, right, y }, index) => {
       const part = rocksDrawn(game) * LEVEL.rocks.length - index
       if (part > 0 && !gallery.isRockTaken(index)) {
@@ -353,6 +367,7 @@ export const createPixiView = async (): Promise<View> => {
     ...drawings.textures,
     ...tiger.textures,
     ...duels.textures,
+    ...moon.textures,
   ])
 
   const camera = createCamera()
@@ -385,24 +400,28 @@ export const createPixiView = async (): Promise<View> => {
       const foe = game.duel
         ? "everywhere"
         : game.beast && between(before.beast, game.beast, alpha).x
-      const seen = camera(at.x, foe, time / STEPS_PER_SECOND)
-      const { left, zoom } = seen
+      const land = landOf(game)
+      const seen = camera(at, foe, time / STEPS_PER_SECOND, land)
+      const { left, zoom, up } = seen
+      const view = viewOf(seen)
+      const isMoon = game.level === 2
       const jolt = shaking(game, time) * 8 + effects.shake()
       world.scale.set(zoom)
       world.position.set(
         -left * zoom + Math.sin(time * 1.9) * jolt,
-        GROUND_AT - GROUND_Y * zoom + Math.cos(time * 2.3) * jolt * 0.6,
+        -view.top * zoom + Math.cos(time * 2.3) * jolt * 0.6,
       )
 
       // A new game begins on an empty page.
-      if (time < drawnUpTo - 1) {
-        background = createBackground()
+      if (time < drawnUpTo - 1 || game.level !== level) {
+        level = game.level
+        background = emptyPage(level)
         painted.clear()
+        moon.clear()
         gallery.clear()
       }
       const needed = pencil(game, time)
       const passed = Math.max(0, Math.min(5, time - drawnUpTo))
-      const view = { left, right: left + PAGE_WIDTH / zoom }
       const tip = background.pass(
         passed,
         view,
@@ -426,9 +445,15 @@ export const createPixiView = async (): Promise<View> => {
           .map((spot) => [spot.at[0], gallery.isTaken(spot) ? 0 : 1] as const),
       ])
       gallery.begin()
-      gallery.showSpots(background.done(), view, time, seed)
+      gallery.showSpots(background.done(), view, time, seed, isMoon)
       if (rocksDrawn(game) === 1) gallery.showRocks(time)
-      painted.draw(game, view, time, seed, (x) => drawn.get(x) ?? 0)
+      painted.behind.visible = painted.front.visible = !isMoon
+      moon.behind.visible = moon.front.visible = moon.near.visible = isMoon
+      notes.visible = !isMoon
+      moonNotes.visible = isMoon
+      const partAt = (x: number) => drawn.get(x) ?? 0
+      if (isMoon) moon.draw(game, view, up, time, seed, partAt)
+      else painted.draw(game, view, time, seed, partAt)
       shadows.draw(game.terrain, [
         { at, wide: 24 },
         ...game.goons.map((goon) => ({
@@ -443,6 +468,8 @@ export const createPixiView = async (): Promise<View> => {
       const key = [
         seed,
         Math.floor(left / 90),
+        Math.floor(up / 90),
+        level,
         game.trick.pit.right,
         background.done().length,
         background.done().filter(gallery.isTaken).length,
@@ -450,7 +477,7 @@ export const createPixiView = async (): Promise<View> => {
       ].join()
       if (key !== stillKey) {
         stillKey = key
-        drawStill(game, left, seed)
+        drawStill(game, land, view, seed)
       }
 
       moving.clear()
@@ -475,14 +502,18 @@ export const createPixiView = async (): Promise<View> => {
           (each) => each.kind === kind && each.min === min,
         )
         if (goon.x < view.left - 150 || goon.x > view.right + 150) continue
+        if (goon.y < view.top - 50 || goon.y > view.bottom + 250) continue
         const name = `${kind} ${min}`
         shown.add(name)
         const spot = between(was ?? null, goon, alpha)
         const turns = turnsOf(name, goon, game.seen)
         if (turns > 0) creatures.show(name, goon, spot, time, turns)
-        drawFoe(name, goon, spot, time, seed, () =>
-          turns > 0 ? [] : goonDoodle(goon, time, game.seen),
-        )
+        drawFoe(name, goon, spot, time, seed, () => {
+          if (turns > 0) return []
+          const doodle = goonDoodle(goon, time, game.seen)
+          return isMoon ? [...doodle.map(paperOf), ...doodle] : doodle
+        })
+        if (isMoon) moon.showBowl(goon, spot)
       }
       if (game.beast) {
         const { beast } = game
@@ -515,12 +546,7 @@ export const createPixiView = async (): Promise<View> => {
       const isWaldosGun = arsenal.isWaldos(time)
       if (player.safe % 10 <= 5 || game.phase === "dead") {
         const isDead = game.phase === "dead"
-        const still = { ...player, ...at }
-        const [was, race] = [before.duel, game.duel]
-        const posed =
-          was?.name === "race" && race?.name === "race"
-            ? runsBy(still, was.state, race.state, alpha)
-            : still
+        const posed = { ...player, ...at }
         const feeling = feelings.now(game)
         const kick = Math.max(0, (game.reload - SHOOT_EVERY + 4) / 4)
         const doodle = kid(posed, isWaldosGun, isDead, feeling, time, kick)
@@ -530,8 +556,8 @@ export const createPixiView = async (): Promise<View> => {
           arsenal.showGun(posed, hand, kick, time)
         }
         const placed = place(doodle, [at.x, at.y], { flip: player.facing < 0 })
-        // Its thin lines would be lost in a mouth, so there is paper around them.
-        if (game.duel) draw(front, placed.map(paperOf), seed)
+        // Its thin lines would be lost in a mouth or in the dark, so there is paper around them.
+        if (game.duel || isMoon) draw(front, placed.map(paperOf), seed)
         draw(front, placed, seed)
       }
       // They fly straight on, but not while all holds still.
@@ -553,11 +579,16 @@ export const createPixiView = async (): Promise<View> => {
         const { kind, x, y, vx, vy } = fire
         const spot: Point = [x - vx * back, y - vy * back]
         const at = { x: spot[0], y: spot[1] }
+        if (kind === "meteor") {
+          draw(moving, moon.showMeteor(fire, at, time), seed)
+          continue
+        }
         if (best >= 1 && gallery.showFire(fire, at, time)) continue
         const flip = vx < 0
         draw(front, place(hazard(kind, time, finest), spot, { flip }), seed)
       }
       draw(front, effects.strokes(), seed)
+      if (isMoon) draw(moving, moon.streaks(game, view, seed), seed)
       arsenal.showBooms(time)
       if (needed) drawPencil(front)
       app.render()

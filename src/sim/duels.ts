@@ -9,7 +9,6 @@ import type { Duel, News, Target } from "./duel"
 import { EATER, UVULA, type Eater } from "./eater"
 import { faceAt as foldAt, FOLDED, type Fold } from "./fold"
 import { faceAt, PAGE, type Page } from "./page"
-import { bannerAt, RACE, rivalAt, type Race } from "./race"
 import { BODY, HEAD, SHIFTER, type Shifter } from "./shifter"
 import { headAt, TOPPLER, type Toppler } from "./toppler"
 import { headOf, WAR, type War } from "./war"
@@ -22,17 +21,14 @@ type States = {
   war: War
   page: Page
   fold: Fold
-  race: Race
 }
-/** All that is fought so, which the race against Waldo is as well. */
-export type FightName = keyof States
-export type Tiger = Exclude<FightName, "race">
+export type Tiger = keyof States
 /** A duel that is being fought. */
 export type Fight = {
-  [Name in FightName]: Readonly<{ name: Name; state: States[Name] }>
-}[FightName]
+  [Name in Tiger]: Readonly<{ name: Name; state: States[Name] }>
+}[Tiger]
 
-const DUELS: Readonly<{ [Name in FightName]: Duel<States[Name]> }> = {
+const DUELS: Readonly<{ [Name in Tiger]: Duel<States[Name]> }> = {
   builder: BUILDER,
   shifter: SHIFTER,
   eater: EATER,
@@ -40,7 +36,6 @@ const DUELS: Readonly<{ [Name in FightName]: Duel<States[Name]> }> = {
   war: WAR,
   page: PAGE,
   fold: FOLDED,
-  race: RACE,
 }
 /** Whose they are, one after the other. The last one is by all four kids at once. */
 export const ROUNDS = [...DUELISTS, "all"] as const
@@ -52,7 +47,6 @@ const MADE: Readonly<Record<Round, readonly Tiger[]>> = {
   all: ["war", "page", "fold"],
 }
 export const TIGERS = Object.values(MADE).flat()
-export const FIGHTS: readonly FightName[] = [...TIGERS, "race"]
 export const makerOf = (tiger: Tiger): Round =>
   ROUNDS.find((round) => MADE[round].includes(tiger))!
 
@@ -83,7 +77,7 @@ const inArena = <Place extends { left: number }>(place: Place): Place => ({
   left: place.left + DUEL_LEFT,
 })
 
-export const beginDuel = (name: FightName): Fight =>
+export const beginDuel = (name: Tiger): Fight =>
   ({ name, state: DUELS[name].create() }) as Fight
 
 /** The same fight for whoever has died in it. */
@@ -160,8 +154,6 @@ const facing = ({ name, state }: Fight) => {
       return faceAt(state)
     case "fold":
       return foldAt(state)
-    case "race":
-      return state.leg === 2 ? bannerAt(state) : rivalAt(state)
   }
 }
 export const faceOf = (fight: Fight) => {

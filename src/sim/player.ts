@@ -22,6 +22,10 @@ const COYOTE_STEPS = 6
 /** A jump pressed this many steps before landing still counts. */
 const JUMP_BUFFER = 7
 
+/** Where nothing pulls it down it goes up by itself, faster or slower, and swims. */
+const AFLOAT = { up: 4.6, faster: 2.2, slower: 2.8, ease: 0.07, side: 0.12 }
+const KICK = 6
+
 const LAVA_BOUNCE = 21
 export const MAX_HP = 3
 const SAFE_STEPS = 100
@@ -127,11 +131,59 @@ const landing = (x: number, from: number, to: number, terrain: Terrain) => {
   return reached.length > 0 ? Math.min(...reached) : undefined
 }
 
+/** Goes up and up. Nothing is there to stand on, so it can dash whenever it has rested. */
+const floatOn = (before: Player, input: Input, terrain: Terrain): Player => {
+  const pressed = (key: keyof Input) => input[key] && !before.last[key]
+  const direction = Number(input.right) - Number(input.left)
+  let { facing, vx, vy, dashLeft, dashRest } = before
+  if (direction !== 0 && dashLeft === 0) facing = direction > 0 ? 1 : -1
+  if (dashLeft > 0) dashLeft -= 1
+  else if (dashRest > 0) dashRest -= 1
+  if (pressed("dash") && dashLeft === 0 && dashRest === 0) {
+    dashLeft = DASH_STEPS
+    dashRest = DASH_REST
+  }
+  const isStill = input.lock
+  const { up, faster, slower, ease, side } = AFLOAT
+  const wanted =
+    -up +
+    (isStill ? 0 : Number(input.down) * slower - Number(input.up) * faster)
+  vy += (wanted - vy) * ease
+  if (pressed("jump")) vy = Math.min(vy, -up) - KICK
+  vx += ((isStill ? 0 : direction * RUN_SPEED) - vx) * side
+  if (dashLeft > 0) vx = facing * DASH_SPEED
+  return {
+    ...before,
+    x: clamp(
+      before.x + vx,
+      terrain.left + HALF_WIDTH,
+      terrain.right - HALF_WIDTH,
+    ),
+    y: before.y + vy,
+    vx,
+    vy,
+    facing,
+    aim: aimOf(input, facing, false),
+    grounded: false,
+    ducking: false,
+    inLava: false,
+    coyote: 0,
+    jumpBuffer: 0,
+    dashLeft,
+    dashRest,
+    canDash: true,
+    safe: Math.max(0, before.safe - 1),
+    last: input,
+  }
+}
+
 export const stepPlayer = (
   before: Player,
   input: Input,
   terrain: Terrain,
 ): Player => {
+  const { pull = 1 } = terrain
+  if (pull === 0) return floatOn(before, input, terrain)
   const pressed = (key: keyof Input) => input[key] && !before.last[key]
   const direction = Number(input.right) - Number(input.left)
   let { x, y, vx, vy, facing, grounded, canDash, dashLeft, dashRest } = before
@@ -172,7 +224,7 @@ export const stepPlayer = (
     } else if (vy < 0 && !input.jump && before.last.jump) {
       vy *= CUT_JUMP
     }
-    vy = Math.min(MAX_FALL, vy + GRAVITY)
+    vy = Math.min(MAX_FALL * Math.max(1, pull), vy + GRAVITY * pull)
   }
 
   // Below the ground, the sides of the pit are walls.

@@ -3,6 +3,7 @@ import { STEPS_PER_SECOND } from "@/src/sim/pace"
 import type { Fire } from "@/src/sim/shots"
 import { turnOf } from "./artists"
 import type { Spot } from "./background"
+import type { View } from "./camera"
 import { createWall, popOf, type Drawings } from "./drawings"
 import { spread } from "./doodle/strokes"
 
@@ -11,11 +12,10 @@ const PACE = { wait: 1.2 * STEPS_PER_SECOND, every: 4.5 * STEPS_PER_SECOND }
 /** Paler than who plays and who attacks, so that they stand out. */
 const FAINT = 0.52
 const TREE = 0.68
+const CLEAR = 0.86
 
 /** How wide the rock is that the kids draw. */
 const ROCK_WIDTH = 176
-
-type View = Readonly<{ left: number; right: number }>
 
 /** What Waldo has drawn that the kids then draw as well, over and over. */
 export const createGallery = (drawings: Drawings) => {
@@ -42,7 +42,7 @@ export const createGallery = (drawings: Drawings) => {
     known.set(name, now)
     return { kid, pop: popOf(time - now.at) }
   }
-  const nameOf = ({ name, at }: Spot) => `${name} ${at[0]}`
+  const nameOf = ({ name, at }: Spot) => `${name} ${at.join(" ")}`
 
   return {
     behind: behind.view,
@@ -59,26 +59,31 @@ export const createGallery = (drawings: Drawings) => {
     isTaken: (spot: Spot): boolean => (known.get(nameOf(spot))?.turn ?? 0) > 0,
     showSpots(
       spots: readonly Spot[],
-      { left, right }: View,
+      { left, right, top, bottom }: View,
       time: number,
       seed: number,
+      /** On dark paper they press harder. */
+      isDark = false,
     ) {
       for (const spot of spots) {
         const [x, y] = spot.at
+        const { name } = spot
+        if (!name) continue
         const isTree = spot.isPainted
         const wide = isTree ? 330 : 110
         if (x < left - wide || x > right + wide) continue
+        if (y < top - 110 || y > bottom + 110) continue
         const now = handled(nameOf(spot), time)
         if (!now) continue
         const turn = (spread(seed + x) - 0.5) * (isTree ? 0.008 : 0.035)
         behind.hang(
           now.kid,
-          spot.name,
+          name,
           { x, y },
           {
             size: now.pop,
             turn,
-            alpha: isTree ? TREE : FAINT,
+            alpha: isTree ? TREE : isDark ? CLEAR : FAINT,
           },
         )
       }

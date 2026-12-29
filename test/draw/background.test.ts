@@ -6,7 +6,7 @@ import { RUN_SPEED } from "@/src/sim/player"
 
 const SECOND = 60
 const { left } = LEVEL.arena
-const VIEW = { left, right: left + 1000 }
+const VIEW = { left, right: left + 1000, top: 118, bottom: 672 }
 const PLAYER = left + 300
 const ELSEWHERE = { x: left + 100, y: 500 }
 
@@ -57,7 +57,8 @@ it("has the three trees ready for somebody who runs past them", () => {
   const last = Math.max(...trees.map(({ at }) => at[0]))
   for (let x: number = LEVEL.start; x < last + 350; x += RUN_SPEED) {
     const from = Math.max(LEVEL.left, x - 350)
-    background.pass(1, { left: from, right: from + 1000 }, x, null)
+    const view = { ...VIEW, left: from, right: from + 1000 }
+    background.pass(1, view, x, null)
     for (const { at } of background.done()) drawn.add(at[0])
   }
   for (const { at } of trees) expect(drawn).toContain(at[0])
