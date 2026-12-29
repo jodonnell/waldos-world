@@ -43,14 +43,15 @@ import {
 import { range } from "./shapes"
 import { createStage, cut, type Cut, type Point, type Stage } from "./stage"
 
-type On = Stage<keyof typeof places | Shared>
+export type Name = keyof typeof places | Shared
+type On = Stage<Name>
 
 const KIDS: readonly Kid[] = [...STYLES, "waldo"]
 /** Where one had better be. */
-const SAFE = "#12b5a0"
-const GOLD = "#ffc21a"
-const DARK = "#3a1420"
-const PAPER = "#fffdf4"
+export const SAFE = "#12b5a0"
+export const GOLD = "#ffc21a"
+export const DARK = "#3a1420"
+export const PAPER = "#fffdf4"
 const PURPLE = "#8a3fc0"
 /** As far down as anyone can see. */
 const DEEP = 1140
@@ -94,7 +95,7 @@ const outlineOf = (s: Page, strip: Strip): Point[] => {
 
 // ---- What each kid's strip is made of
 
-const drawGround = (on: On, kid: Kid, s: Page) => {
+export const drawGround = (on: On, kid: Kid, time: number) => {
   const under = box(LEFT, GROUND_Y, RIGHT, DEEP)
   if (kid === "anime") {
     on.cuts([plain(under, "#ff9cc6")])
@@ -114,7 +115,7 @@ const drawGround = (on: On, kid: Kid, s: Page) => {
       on.put("soil", LEFT + i * 398, GROUND_Y + 382)
     }
     for (const i of range(6)) {
-      const wind = Math.sin(s.time / 45 + i * 2) * 0.05
+      const wind = Math.sin(time / 45 + i * 2) * 0.05
       on.put("grassNear", LEFT + 60 + i * 380, GROUND_Y + 6, {
         high: 0.42 + wind,
       })
@@ -496,7 +497,7 @@ const drawWarning = (
 /** All that is in the strips of one kid. */
 const drawStrips = (on: On, kid: Kid, s: Page) => {
   drawWorld(on, kid, s)
-  drawGround(on, kid, s)
+  drawGround(on, kid, s.time)
   if (kid === "abstract") {
     drawTiles(on, s, s.arms.at(-1)?.isOdd ?? s.isOdd)
   }
@@ -901,14 +902,19 @@ const isAlong = (before: Page, now: Page) =>
   before.strips.map(({ kid }) => kid).join() ===
     now.strips.map(({ kid }) => kid).join()
 
-export const createPageArt = async () => {
+export const loadPage = async () => {
   const data = { autoGenerateMipmaps: true }
   const [own, kids] = await Promise.all([
     Assets.load<Texture>({ src: sheet, data }),
     loadKids(),
   ])
   const pieces = { ...kids.pieces, ...cut<keyof typeof places>(own, places) }
-  const stageOf = (): On => createStage(pieces, kids.paper)
+  return { pieces, paper: kids.paper, own }
+}
+
+export const createPageArt = async () => {
+  const { pieces, paper, own } = await loadPage()
+  const stageOf = (): On => createStage(pieces, paper)
   const view = new Container()
   /** All strips of a kid are one picture, which is seen where they are. */
   const layers = KIDS.map((kid) => {

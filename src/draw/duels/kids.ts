@@ -22,7 +22,7 @@ export const INK: Readonly<Record<Style, string>> = {
   real: "#8a5326",
   weird: "#5fb52f",
 }
-const PAGE: Readonly<Record<Style, string>> = {
+export const PAGE: Readonly<Record<Style, string>> = {
   anime: "#ffdcec",
   abstract: "#f4e3b2",
   real: "#93a7ab",
