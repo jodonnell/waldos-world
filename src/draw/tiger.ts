@@ -67,6 +67,43 @@ const poseOf = ({ mood, plan, since, vy, hurt }: Beast, time: number) => {
         head: -0.22,
         legs: [0, 0, Math.sin(run * 1.6) * 0.4, 0],
       }
+    case "gleam": {
+      const isHigh = plan === "fly"
+      return {
+        ...still,
+        squash: isHigh ? 1 : 0.8,
+        head: isHigh ? 0.12 : -0.1,
+        tail: 0.45,
+        legs: isHigh ? [0.8, 0.5, 0.65, 0.35] : [0.2, -0.3, 0.3, -0.2],
+      }
+    }
+    case "zip":
+      return {
+        ...still,
+        squash: 0.86,
+        reach: -14,
+        tail: 0.5,
+        legs: [0.95, -0.95, 0.8, -0.8],
+      }
+    case "yell": {
+      const shake = Math.sin(time * 2.3) * Math.min(1, since / 90)
+      return {
+        ...still,
+        turn: 0.06 + shake * 0.02,
+        head: 0.16 + shake * 0.06,
+        legs: [0.25, -0.2, 0.2, -0.25],
+        tail: 0.5 + shake * 0.1,
+      }
+    }
+    case "beam":
+      return {
+        ...still,
+        turn: -0.04 + Math.sin(time * 2.7) * 0.02,
+        head: -0.08,
+        reach: 6 + Math.sin(time * 2.1) * 2,
+        legs: [0.35, -0.35, 0.3, -0.3],
+        tail: 0.6,
+      }
     case "charge": {
       const lift = -Math.abs(Math.sin(run)) * 8
       const reach = -6

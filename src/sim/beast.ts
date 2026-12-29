@@ -30,6 +30,20 @@ const TIGER_HP: Readonly<Record<Artist, number>> = {
   anime: 80,
   real: 56,
 }
+
+/** The anime one shows for so long where it zips next, so many times in a row. */
+const GLEAM_STEPS = 34
+const ZIP_SPEED = 26
+const ZIPS = 3
+/** Low enough that only ducking gets under it. */
+const FLY_Y = GROUND_Y - 100
+/** It has to yell the whole name of what it does. */
+export const YELL_STEPS = 150
+export const BEAM_STEPS = 55
+const PANT_STEPS = 80
+/** Between them is where the beam hurts: over who ducks. */
+const BEAM = { top: GROUND_Y - 150, bottom: GROUND_Y - 64 }
+
 /** For how long it is torn between the one and the other. */
 export const REDRAWN_STEPS = 100
 export const DRAGON_HP = 50
@@ -67,6 +81,10 @@ type Mood =
   | "cheated"
   | "skate"
   | "dizzy"
+  | "gleam"
+  | "zip"
+  | "yell"
+  | "beam"
   | "stripes"
   | "bald"
   | "rising"
@@ -76,9 +94,16 @@ type Mood =
   | "beaten"
 
 /** While it stands on its feet, so that it can be thrown off them. */
-const FIRM: readonly Mood[] = ["prowl", "charge", "skate", "stripes", "rest"]
+const FIRM: readonly Mood[] = [
+  "prowl",
+  "charge",
+  "skate",
+  "stripes",
+  "rest",
+  "yell",
+]
 
-type Plan = "pounce" | "charge" | "skate" | "stripes"
+type Plan = "zip" | "fly" | "pounce" | "charge" | "skate" | "stripes"
 
 /** What it can do with what Waldo has drawn on it, to help it. */
 const CHEATS: Readonly<Record<Artist, Plan | null>> = {
@@ -101,6 +126,8 @@ export type Beast = Readonly<{
   /** It hasn't shown the last of them yet. */
   isEager: boolean
   bounces: number
+  /** How many more times it zips before it yells. */
+  zips: number
   /** The middle. */
   x: number
   y: number
@@ -132,6 +159,7 @@ export const createTiger = (x: number): Beast => {
     isCheating: false,
     isEager: false,
     bounces: 0,
+    zips: 0,
     x,
     y,
     vx: 0,
@@ -161,6 +189,17 @@ export const beastBox = ({ kind, x, y }: Beast): Box =>
 export const biteBox = ({ kind, x, y }: Beast): Box =>
   boxAround(x, y, SIZE[kind].width * 0.75, SIZE[kind].height * 0.8)
 
+/** Where its beam hurts: from its mouth on, as far as anybody can go. */
+export const beamBox = ({ mood, x, facing }: Beast): Box | null =>
+  mood === "beam"
+    ? {
+        left: facing < 0 ? x - PAGE_WIDTH : x,
+        top: BEAM.top,
+        width: PAGE_WIDTH,
+        height: BEAM.bottom - BEAM.top,
+      }
+    : null
+
 export const isDangerous = ({ mood }: Beast): boolean =>
   ![
     "drawn",
@@ -169,6 +208,7 @@ export const isDangerous = ({ mood }: Beast): boolean =>
     "cheated",
     "dizzy",
     "bald",
+    "gleam",
     "doused",
     "rising",
     "beaten",
@@ -262,7 +302,55 @@ export const stepBeast = (
     bounces: beast.bounces - 1,
   })
 
+  /** What each of them does when it is done with something. */
+  const next = (now: Beast): Beast =>
+    now.artist === "anime"
+      ? { ...turn(now, "gleam"), zips: ZIPS }
+      : turn(now, "prowl")
+  /** To another height, softly. */
+  const drift = (y: number) => mix(beast.y, y, 0.18)
+
   switch (beast.mood) {
+    case "gleam": {
+      if (since === 1) {
+        const drawn = randomBelow(random, 2)
+        const plan = drawn.value === 1 ? "fly" : "zip"
+        return {
+          beast: { ...beast, plan, facing: towards },
+          fires: [],
+          random: drawn.random,
+        }
+      }
+      const y = beast.plan === "fly" ? FLY_Y : standingY("tiger")
+      if (since < GLEAM_STEPS) return same({ ...beast, y: drift(y) })
+      return same({ ...turn(beast, "zip"), y, vx: beast.facing * ZIP_SPEED })
+    }
+
+    case "zip": {
+      const to = beast.x + beast.vx
+      const x = inside(to)
+      if (x === to) return same({ ...beast, x })
+      const zips = beast.zips - 1
+      return same({
+        ...turn({ ...beast, x }, zips > 0 ? "gleam" : "yell"),
+        zips,
+      })
+    }
+
+    case "yell": {
+      const y = drift(standingY("tiger"))
+      // Once it is nearly there, it no longer turns around.
+      const facing = since < YELL_STEPS - GLEAM_STEPS ? towards : beast.facing
+      const yelling = { ...beast, y, facing }
+      return same(since < YELL_STEPS ? yelling : turn(yelling, "beam"))
+    }
+
+    case "beam": {
+      if (since < BEAM_STEPS) return same(beast)
+      if (!beast.isCheating) return same(turn(beast, "rest"))
+      return same({ ...turn(beast, "prowl"), isEager: true })
+    }
+
     case "drawn":
       if (since < DRAWN_STEPS) return same(beast)
       return same(turn(beast, beast.kind === "tiger" ? "prowl" : "rising"))
@@ -270,8 +358,8 @@ export const stepBeast = (
     case "redrawn": {
       // It may have been in the air.
       const y = Math.min(standingY("tiger"), beast.y + since * 0.8)
-      const next = { ...beast, y }
-      return same(since < REDRAWN_STEPS ? next : turn(next, "prowl"))
+      const fallen = { ...beast, y }
+      return same(since < REDRAWN_STEPS ? fallen : next(fallen))
     }
 
     case "prowl": {
@@ -287,7 +375,7 @@ export const stepBeast = (
         }
       }
       if (since < PROWL_STEPS) return same({ ...beast, facing: towards })
-      const ready = turn(beast, beast.plan)
+      const ready = turn(beast, beast.plan === "fly" ? "zip" : beast.plan)
       if (beast.plan === "stripes") return same(ready)
       if (beast.plan === "skate") {
         const vx = beast.facing * SKATE_SPEED
@@ -351,7 +439,7 @@ export const stepBeast = (
     }
 
     case "dizzy":
-      return same(since < DIZZY_STEPS ? beast : turn(beast, "prowl"))
+      return same(since < DIZZY_STEPS ? beast : next(beast))
 
     case "stripes": {
       if (since > THROWS_AT[THROWS_AT.length - 1]) {
@@ -371,7 +459,11 @@ export const stepBeast = (
       return same(since < BALD_STEPS ? beast : turn(beast, "prowl"))
 
     case "rest":
-      return same(since < REST_STEPS ? beast : turn(beast, "prowl"))
+      return same(
+        since < (beast.artist === "anime" ? PANT_STEPS : REST_STEPS)
+          ? beast
+          : next(beast),
+      )
 
     case "rising": {
       const home =

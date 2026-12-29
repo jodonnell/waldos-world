@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest"
 import {
   ARTISTS,
+  beamBox,
+  biteBox,
   createTiger,
   hitBeast,
   isDangerous,
@@ -9,7 +11,11 @@ import {
   type Artist,
   type Beast,
 } from "@/src/sim/beast"
+import { boxAround, overlap, type Box } from "@/src/sim/box"
+import { STEPS_PER_SECOND } from "@/src/sim/pace"
+import { createPlayer, playerBox } from "@/src/sim/player"
 import type { Fire } from "@/src/sim/shots"
+import { GROUND_Y } from "@/src/sim/terrain"
 import { seedRandom } from "@/src/sim/random"
 
 const ARENA = { left: 1000, right: 2280 }
@@ -132,7 +138,10 @@ describe("the tiger", () => {
     expect(reeling.hp).toBeLessThanOrEqual(start.hp / 2)
     expect(isDangerous(reeling)).toBe(false)
     const drawn = until(reeling, ({ mood }) => mood === "cheated").beast
-    expect(Math.sign(drawn.x - reeling.x)).toBe(-reeling.facing)
+    // At a wall it can't go back any further.
+    expect(drawn.x * reeling.facing).toBeLessThanOrEqual(
+      reeling.x * reeling.facing,
+    )
     expect(isDangerous(drawn)).toBe(false)
     expect(hitBeast(drawn, "bullet")).toEqual(drawn)
   })
@@ -194,6 +203,74 @@ describe("the tiger", () => {
     const end = beaten(drawnBy(LAST), ({ kind }) => kind === "dragon")
     expect(end.mood).toBe("drawn")
     expect(isDangerous(end)).toBe(false)
+  })
+})
+
+/** Where the head of the player is, standing or ducking, and jumping over. */
+const reaches = (box: Box, feet: number, tall: number) =>
+  overlap(box, { left: box.left, top: feet - tall, width: 1, height: tall })
+const TALL = playerBox(createPlayer(0)).height
+const DUCKED = playerBox({ ...createPlayer(0), ducking: true }).height
+
+describe("the anime tiger", () => {
+  const start = () => drawnBy("anime")
+
+  it("zips from wall to wall, which it shows before", () => {
+    const { seen } = until(start(), ({ mood }) => mood === "yell")
+    const zips = seen.filter(
+      ({ mood }, index) => mood === "zip" && seen[index - 1].mood !== "zip",
+    )
+    expect(zips.length).toBeGreaterThan(1)
+    for (const [index, { mood }] of seen.entries()) {
+      if (mood === "zip")
+        expect(["gleam", "zip"]).toContain(seen[index - 1].mood)
+      if (mood === "gleam") expect(isDangerous(seen[index])).toBe(false)
+    }
+  })
+
+  it("is ducked under when it zips high, and jumped over when low", () => {
+    const boxes = { zip: new Set<string>(), fly: new Set<string>() }
+    for (let seed = 1; seed < 9; seed += 1) {
+      const { seen } = until(start(), ({ mood }) => mood === "yell", seed)
+      for (const now of seen.filter(({ mood }) => mood === "zip")) {
+        const box = biteBox(now)
+        expect(reaches(box, GROUND_Y, TALL)).toBe(true)
+        const ducks = !reaches(box, GROUND_Y, DUCKED)
+        boxes[now.plan === "fly" ? "fly" : "zip"].add(String(ducks))
+      }
+    }
+    expect([...boxes.fly]).toEqual(["true"])
+    expect([...boxes.zip]).toEqual(["false"])
+  })
+
+  it("yells for far too long, and then has a beam that only ducking helps", () => {
+    const yelling = until(start(), ({ mood }) => mood === "yell").beast
+    expect(beamBox(yelling)).toBeNull()
+    const firing = until(yelling, ({ mood }) => mood === "beam")
+    expect(firing.seen.length).toBeGreaterThan(STEPS_PER_SECOND)
+    const beam = beamBox(firing.beast)!
+    expect(reaches(beam, GROUND_Y, TALL)).toBe(true)
+    expect(reaches(beam, GROUND_Y, DUCKED)).toBe(false)
+    const wall = firing.beast.facing < 0 ? ARENA.left : ARENA.right
+    expect(overlap(beam, boxAround(wall, beam.top + 5, 10, 10))).toBe(true)
+    // It lasts for longer than anybody stays in the air.
+    const { seen } = until(firing.beast, ({ mood }) => mood !== "beam")
+    expect(seen.length).toBeGreaterThan(40)
+  })
+
+  it("has to catch its breath after that", () => {
+    const firing = until(start(), ({ mood }) => mood === "beam").beast
+    expect(until(firing, ({ mood }) => mood !== "beam").beast.mood).toBe("rest")
+  })
+
+  it("skates after its beam once it has skates", () => {
+    const skating = cheated("anime")
+    const crashed = until(skating, ({ mood }) => mood === "dizzy").beast
+    const { seen } = until(
+      until(crashed, ({ mood }) => mood === "beam").beast,
+      ({ mood }) => mood === "dizzy",
+    )
+    expect(seen.map(({ mood }) => mood)).toContain("skate")
   })
 })
 

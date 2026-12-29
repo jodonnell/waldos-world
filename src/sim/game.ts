@@ -1,4 +1,5 @@
 import {
+  beamBox,
   beastBox,
   biteBox,
   createDragon,
@@ -92,6 +93,9 @@ export type GameEvent =
   | "sizzle"
   | "scribble"
   | "evolve"
+  | "zip"
+  | "charge"
+  | "beam"
   | "win"
 
 /** Where a shot ended, and how it flew. */
@@ -409,10 +413,12 @@ const watch = (game: Game): Game => {
 const hurtPlayer = (game: Game): Game => {
   const { player, beast } = game
   const box = playerBox(player)
+  const beam = beast && beamBox(beast)
   const touched =
     game.goons.some((goon) => overlap(goonBox(goon), box)) ||
     game.fires.some((fire) => overlap(fireBox(fire), box)) ||
-    (beast && isDangerous(beast) && overlap(biteBox(beast), box))
+    (beast && isDangerous(beast) && overlap(biteBox(beast), box)) ||
+    (beam && overlap(beam, box))
   if (!touched || player.safe > 0) return game
   const hit = event({ ...game, player: hurt(player) }, "hurt")
   return hold(hit, FREEZE.hurt)
@@ -480,6 +486,9 @@ const tell = (before: Game, game: Game): Game => {
       if (beast.mood === "dizzy") {
         next = hold(event(once(next, "crash"), "crash"), FREEZE.reel)
       }
+      if (beast.mood === "zip") next = event(next, "zip")
+      if (beast.mood === "yell") next = event(next, "charge")
+      if (beast.mood === "beam") next = event(next, "beam")
       if (beast.mood === "bald") next = once(next, "bald")
       if (beast.mood === "doused") next = exclaim(next, "doused")
       if (beast.mood === "rising" && before.beast.mood === "doused") {

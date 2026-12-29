@@ -217,6 +217,26 @@ describe("Waldo's rules", () => {
   })
 })
 
+describe("the beam", () => {
+  it("hurts who stands in it, and not who ducks", () => {
+    const start = until(
+      createGame(1),
+      botInput,
+      ({ beast }) => beast?.mood === "beam",
+    )
+    const { hp } = start.player
+    const safe = { ...start.player, safe: 0 }
+    const under = (input: Input) =>
+      until(
+        { ...start, player: safe },
+        () => input,
+        ({ beast }) => beast?.mood !== "beam",
+      ).player.hp
+    expect(under(NO_INPUT)).toBeLessThan(hp)
+    expect(under({ ...NO_INPUT, down: true })).toBe(hp)
+  })
+})
+
 describe("dying", () => {
   const inLava = (game: Game) =>
     place(game, (LEVEL.pits[0].left + LEVEL.pits[0].right) / 2)

@@ -31,6 +31,7 @@ import { createBackground } from "./background"
 import { createCamera } from "./camera"
 import { createEffects } from "./effects"
 import { createWorld } from "./paint/world"
+import { createAnime } from "./anime"
 import { createTigerArt } from "./tiger"
 import { fitPage } from "./fit"
 import {
@@ -171,7 +172,8 @@ export const createPixiView = async (): Promise<View> => {
   const foePens = new Container()
   const front = new Graphics()
   const tiger = await createTigerArt()
-  world.addChild(moving, tiger.view, foePens, front)
+  const anime = createAnime(app.renderer, tiger.view)
+  world.addChild(anime.behind, moving, tiger.view, foePens, front, anime.front)
   page.addChild(world)
   app.stage.addChild(page)
 
@@ -436,6 +438,7 @@ export const createPixiView = async (): Promise<View> => {
           return beast.mood === "reeling" ? dizzy(time) : []
         })
       } else tiger.show(null, time)
+      anime.show(game.beast, tiger.view, time)
       for (const [name, { pen }] of figures) {
         if (shown.has(name)) continue
         pen.destroy()

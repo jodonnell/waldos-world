@@ -1,5 +1,5 @@
 import type { Game } from "@/src/sim/game"
-import { beastBox } from "@/src/sim/beast"
+import { beastBox, YELL_STEPS } from "@/src/sim/beast"
 import { NO_INPUT, type Input } from "@/src/sim/input"
 import { RUN_SPEED } from "@/src/sim/player"
 
@@ -50,6 +50,12 @@ export const botInput = (game: Game): Input => {
   if (beast.mood === "charge" || beast.mood === "skate") {
     return { ...input, jump: distance < 260 || !player.grounded }
   }
+  if (beast.mood === "zip") {
+    if (beast.plan === "fly") return { ...input, down: true }
+    return { ...input, jump: distance < 380 || !player.grounded }
+  }
+  const isYelled = beast.mood === "yell" && beast.since > YELL_STEPS - 12
+  if (beast.mood === "beam" || isYelled) return { ...input, down: true }
   if (beast.mood === "pounce") {
     return { ...input, [towards]: true, dash: press }
   }

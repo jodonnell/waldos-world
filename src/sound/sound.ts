@@ -1,4 +1,6 @@
 import type { Game, GameEvent } from "@/src/sim/game"
+import { YELL_STEPS } from "@/src/sim/beast"
+import { STEPS_PER_SECOND } from "@/src/sim/pace"
 import { SCRIPT } from "@/src/sim/lines"
 import { lettersSaid } from "@/src/sim/talk"
 import { createBand } from "./band/band"
@@ -18,6 +20,8 @@ const tone = (
   seconds: number,
   volume: number,
 ): Tone => ({ type, from, to, seconds, volume })
+
+const YELL_SECONDS = YELL_STEPS / STEPS_PER_SECOND
 
 /** What is heard at once for each. A low one under it is what gives it weight. */
 const TONES: Readonly<Record<GameEvent, readonly Tone[]>> = {
@@ -66,6 +70,19 @@ const TONES: Readonly<Record<GameEvent, readonly Tone[]>> = {
     tone("sawtooth", 180, 720, 0.4, 0.07),
     tone("square", 360, 1440, 0.4, 0.04),
     tone("triangle", 90, 360, 0.45, 0.25),
+  ],
+  zip: [
+    tone("noise", 1200, 6000, 0.18, 0.35),
+    tone("sawtooth", 300, 1500, 0.14, 0.07),
+  ],
+  charge: [
+    tone("sawtooth", 70, 900, YELL_SECONDS, 0.09),
+    tone("triangle", 60, 420, YELL_SECONDS, 0.3),
+  ],
+  beam: [
+    tone("sawtooth", 520, 90, 1, 0.16),
+    tone("noise", 2600, 500, 1, 0.55),
+    tone("triangle", 95, 34, 1, 0.7),
   ],
   sizzle: [tone("noise", 5000, 2500, 0.25, 0.16)],
   scribble: [tone("noise", 2200, 3400, 0.4, 0.2)],

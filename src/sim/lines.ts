@@ -53,6 +53,9 @@ export const SCRIPT = {
   ],
 } as const
 
+/** What the anime tiger yells, one after the other. Drafts, too. */
+export const ATTACK = ["ULTIMATE", "TIGER", "FOREVER", "BEEEEAM!!!"] as const
+
 /** One of these at a time, in turn. */
 export const REMARKS = {
   dead: [
