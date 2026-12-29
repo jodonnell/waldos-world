@@ -3,7 +3,7 @@ import { TELL_STEPS, type Game } from "@/src/sim/game"
 import type { Goon } from "@/src/sim/goon"
 import { LEVEL } from "@/src/sim/level"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
-import { GROUND_Y, PAGE_WIDTH } from "@/src/sim/terrain"
+import { GROUND_Y } from "@/src/sim/terrain"
 
 /** Shows the game. */
 export type View = Readonly<{
@@ -25,23 +25,6 @@ export const between = (
   before && Math.hypot(now.x - before.x, now.y - before.y) < 100
     ? { x: mix(before.x, now.x, alpha), y: mix(before.y, now.y, alpha) }
     : now
-
-/** The left edge of what is seen, with the player a little left of the middle. */
-export const createCamera = () => {
-  let left: number | null = null
-  let last = 0
-  return (x: number, seconds: number): number => {
-    const to = Math.max(
-      LEVEL.left,
-      Math.min(LEVEL.arena.right - PAGE_WIDTH, x - 480),
-    )
-    const passed = Math.max(0, seconds - last)
-    last = seconds
-    const isFar = left === null || Math.abs(to - left) > PAGE_WIDTH
-    left = isFar ? to : mix(to, left!, Math.exp(-passed * 9))
-    return left
-  }
-}
 
 /** Doodles are drawn anew this many times a second, so that they are alive. */
 const BOILS = 8

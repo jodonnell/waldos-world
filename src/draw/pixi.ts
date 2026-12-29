@@ -24,11 +24,11 @@ import {
   type Point,
   type Stroke,
 } from "./doodle/strokes"
+import { createCamera } from "./camera"
 import { fitPage } from "./fit"
 import {
   between,
   boil,
-  createCamera,
   isStrong,
   pencil,
   rocksDrawn,
@@ -36,7 +36,8 @@ import {
   type View,
 } from "./view"
 
-const DEEP = PAGE_HEIGHT - GROUND_Y
+/** Where the ground is on the screen, however near it is seen. */
+const GROUND_AT = 600
 
 const pencilDoodle = (): Stroke[] => [
   line(
@@ -170,9 +171,9 @@ export const createPixiView = async (): Promise<View> => {
       top[0],
     ]
     return [
-      line(shape, "#e8481c", 4, "#ffb066"),
-      ...crayon(shape, "#f0602c", 15, 7),
-      line(wave(LAVA_Y + 14, 2), "#ffe08a", 4),
+      line(shape, "#d3342b", 3, "#ffe9e2"),
+      ...crayon(shape, "#d3342b", 10, 2.4),
+      line(wave(LAVA_Y + 8, 2), "#d3342b", 3),
       line(
         [
           [left, GROUND_Y],
@@ -206,22 +207,19 @@ export const createPixiView = async (): Promise<View> => {
       const start = Math.max(from, left - 100)
       const end = Math.min(to, left + PAGE_WIDTH + 100)
       if (start >= end) return
-      // The crayon lines stay where they are, whatever part of them is seen.
-      const snapped = Math.max(from, Math.floor(start / 90) * 90)
-      still.rect(snapped, GROUND_Y, end - snapped, DEEP).fill("#efe3cf")
       const shape: Point[] = [
         [from, GROUND_Y + 6],
         [to, GROUND_Y + 6],
         [to, PAGE_HEIGHT + 6],
         [from, PAGE_HEIGHT + 6],
       ]
-      const lines = crayon(shape, "#d9bd98", 24, 5).filter(({ points }) =>
+      const lines = crayon(shape, "#b3b0bb", 34, 1.6).filter(({ points }) =>
         isSeen(
           Math.min(points[0][0], points[1][0]),
           Math.max(points[0][0], points[1][0]),
         ),
       )
-      draw(still, lines, 3)
+      draw(still, lines, seed)
       const top = groundLine(from, to)
       draw(still, top.slice(0, 1), seed)
       draw(
@@ -269,11 +267,14 @@ export const createPixiView = async (): Promise<View> => {
       const seed = boil(time)
       const { player } = game
       const at = between(before.player, player, alpha)
-      const left = camera(at.x, time / STEPS_PER_SECOND)
+      const foe = game.beast && between(before.beast, game.beast, alpha).x
+      const seen = camera(at.x, foe, time / STEPS_PER_SECOND)
+      const { left, zoom } = seen
       const shake = shaking(game, time)
+      world.scale.set(zoom)
       world.position.set(
-        -left + Math.sin(time * 1.9) * shake * 8,
-        Math.cos(time * 2.3) * shake * 5,
+        -left * zoom + Math.sin(time * 1.9) * shake * 8,
+        GROUND_AT - GROUND_Y * zoom + Math.cos(time * 2.3) * shake * 5,
       )
 
       const key = [seed, Math.floor(left / 90), game.trick.pit.right].join()
