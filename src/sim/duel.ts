@@ -32,6 +32,8 @@ export type Cue = Readonly<{ lead: Style | "all" | null; wild: number }>
  */
 export type Duel<State> = Readonly<{
   create: () => State
+  /** How it begins for whoever has died in it, if not from its start. */
+  again?: (state: State) => State
   step: (state: State, context: Context) => State
   /** What hurts the player: a little smaller than it looks. */
   hazards: (state: State) => readonly Box[]

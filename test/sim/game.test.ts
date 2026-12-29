@@ -156,7 +156,7 @@ describe("the duel of a game", () => {
     const game = until(
       atDuel(createGame(1), TIGERS[0]),
       botInput,
-      ({ duel }) => duel !== null && makerOf(duel.name) === last,
+      ({ duel, tigers }) => duel !== null && duel.name === tigers[last],
     )
     expect(game.duel!.name).toBe(game.tigers[last])
   })

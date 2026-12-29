@@ -22,10 +22,12 @@ import {
   hitDuel,
   landOf,
   makerOf,
+  retryDuel,
   ROUNDS,
   stepDuel,
   targetsOf,
   type Fight,
+  type FightName,
   type Tigers,
 } from "./duels"
 import { formOf, NOTHING_SEEN, type Kind, type Seen } from "./evolve"
@@ -139,9 +141,13 @@ export type Impact = Readonly<{
   goon?: Goon
 }>
 
+export type Level = 1 | 2
+
 export type Game = Readonly<{
   step: number
   random: number
+  /** The Forest of Death, and then the race. */
+  level: Level
   phase: "playing" | "dead" | "won"
   /** The step in which this phase began. */
   phaseSince: number
@@ -209,12 +215,14 @@ export const createGame = (
   seed: number,
   seen = NOTHING_SEEN,
   crew = NEW_CREW,
+  level: Level = 1,
 ): Game => {
   const trick = createTrick(LEVEL.trick)
   const { tigers, random } = drawTigers(seedRandom(seed))
-  return {
+  const game: Game = {
     step: 0,
     random,
+    level: 1,
     phase: "playing",
     phaseSince: 0,
     player: createPlayer(LEVEL.start),
@@ -247,12 +255,18 @@ export const createGame = (
     impacts: [],
     freeze: 0,
   }
+  return level === 1 ? game : atDuel(game, "race")
 }
 
 /** Leaves out all that comes before the duel, to practise it. */
-export const atDuel = (game: Game, tiger = game.tigers.abstract): Game => ({
+export const atDuel = (
+  game: Game,
+  tiger: FightName = game.tigers.abstract,
+): Game => ({
   ...game,
-  tigers: { ...game.tigers, [makerOf(tiger)]: tiger },
+  ...(tiger === "race"
+    ? { level: 2 }
+    : { tigers: { ...game.tigers, [makerOf(tiger)]: tiger } }),
   player: createPlayer(LEVEL.arena.left + 200),
   duel: beginDuel(tiger),
   // He has said that already.
@@ -319,7 +333,7 @@ const respawn = (game: Game): Game => {
     shots: [],
     fires: [],
     beast: null,
-    duel: game.duel && beginDuel(game.duel.name),
+    duel: game.duel && retryDuel(game.duel),
     idle: 0,
   }
 }
@@ -526,7 +540,10 @@ const hurtPlayer = (game: Game): Game => {
 
 /** What comes after a duel: another kid's tiger, the one by all of them, or the end. */
 const goOn = (game: Game, duel: Fight): Game => {
-  const round = ROUNDS[ROUNDS.indexOf(makerOf(duel.name)) + 1]
+  const isRace = duel.name === "race"
+  const round = isRace
+    ? undefined
+    : ROUNDS[ROUNDS.indexOf(makerOf(duel.name)) + 1]
   if (!round) {
     const { step, talk } = game
     const won: Game = {
@@ -535,7 +552,7 @@ const goOn = (game: Game, duel: Fight): Game => {
       phaseSince: step,
       fires: [],
       // He may still be talking about how it ended.
-      talk: queue(talk, SCRIPT.won),
+      talk: queue(talk, isRace ? SCRIPT.raced : SCRIPT.won),
     }
     return hold(event(won, "win"), FREEZE.win)
   }
@@ -710,7 +727,13 @@ export const stepGame = (before: Game, input: Input): Game => {
   }
   const isNewPress = input.jump && !before.player.last.jump
   if (game.phase === "won" && !game.talk.said && isNewPress) {
-    return createGame(game.random, game.seen, game.crew)
+    // The next page, or the first one again.
+    return createGame(
+      game.random,
+      game.seen,
+      game.crew,
+      game.level === 1 ? 2 : 1,
+    )
   }
 
   game = movePlayer(game, input)

@@ -88,6 +88,24 @@ export const SCRIPT = {
   paper: ["FINE! Get the BIG paper!"],
   decide: ["Is it a tiger? Is it a SHOE? DECIDE!"],
   goodPaper: ["...That was my GOOD paper."],
+  // Drafts for the second level: the World's Best Obstacle Course.
+  course: [
+    "Welcome to the WORLD'S BEST OBSTACLE COURSE. I'm racing you.",
+    "You can't see me because I'm SO FAST.",
+  ],
+  go: ["Ready, set, I ALREADY WENT!"],
+  myLane: ["There's no obstacles in MY lane. I'm the winner."],
+  myBlocks: ["HEY! Those are MY blocks!"],
+  motorcycle: ["I have a MOTORCYCLE now. It's in the rules."],
+  onPurpose: ["I MEANT to do that."],
+  myBridge: ["That's MY bridge! It's not for YOU!"],
+  runaway: ["The finish line! I WIN! ...BENJI. Why does it have LEGS."],
+  here: ["Fine! I'm MOVING it! The finish line is... over HERE!"],
+  count: ["...No. NO. That doesn't COUNT."],
+  raced: [
+    "Okay but that was the PRACTICE race.",
+    "...You can go again if you want. I'm not even tired.",
+  ],
   won: [
     "That was the baby one.",
     "The real one's on the next page and it's way bigger.",
