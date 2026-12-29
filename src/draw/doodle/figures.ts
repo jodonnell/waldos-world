@@ -1630,7 +1630,7 @@ const HOLES: readonly Point[] = [
 ]
 
 /** Little stars that go around its head. */
-const dizzy = (time: number): Stroke[] =>
+export const dizzy = (time: number): Stroke[] =>
   [0, 1, 2].map((index) => {
     const angle = time * 0.16 + (index / 3) * Math.PI * 2
     const points = Array.from({ length: 6 }, (_, corner): Point => {
@@ -1880,6 +1880,46 @@ const flames = (heat: number, time: number): Stroke[] =>
     )
 
 /** Beast is given with `time` going on evenly between steps. */
+/** What a tiger wears under its stripes. */
+export const underpants = (crouch: number): Stroke[] => [
+  scrawl(
+    [
+      [-58, -14 + crouch],
+      [-24, -30 + crouch],
+      [-14, 18 + crouch],
+      [-27, 32 + crouch],
+      [-46, 32 + crouch],
+      [-60, 10 + crouch],
+      [-58, -14 + crouch],
+    ],
+    RED,
+    2.6,
+    "#ffffff",
+  ),
+  ...[
+    [-46, -8],
+    [-28, -14],
+    [-44, 12],
+    [-26, 8],
+  ].flatMap(([x, y]) => place(heart(true), [x, y + crouch], { scale: 0.28 })),
+  scrawl(
+    [
+      [32, -4 + crouch],
+      [38, -8 + crouch],
+    ],
+    RED,
+    2,
+  ),
+  scrawl(
+    [
+      [38, -2 + crouch],
+      [44, -6 + crouch],
+    ],
+    RED,
+    2,
+  ),
+]
+
 export const beastDoodle = (
   beast: Beast,
   time: number,
@@ -2102,48 +2142,7 @@ export const beastDoodle = (
   const isNew = mood === "cheated" && beast.cheats === 1
   const worn = isNew ? drawnSoFar(skates, since / CHEAT_STEPS) : skates
   // Without its stripes, it turns out to wear something.
-  const pants = !isBald
-    ? []
-    : [
-        scrawl(
-          [
-            [-58, -14 + crouch],
-            [-24, -30 + crouch],
-            [-14, 18 + crouch],
-            [-27, 32 + crouch],
-            [-46, 32 + crouch],
-            [-60, 10 + crouch],
-            [-58, -14 + crouch],
-          ],
-          RED,
-          2.6,
-          "#ffffff",
-        ),
-        ...[
-          [-46, -8],
-          [-28, -14],
-          [-44, 12],
-          [-26, 8],
-        ].flatMap(([x, y]) =>
-          place(heart(true), [x, y + crouch], { scale: 0.28 }),
-        ),
-        scrawl(
-          [
-            [32, -4 + crouch],
-            [38, -8 + crouch],
-          ],
-          RED,
-          2,
-        ),
-        scrawl(
-          [
-            [38, -2 + crouch],
-            [44, -6 + crouch],
-          ],
-          RED,
-          2,
-        ),
-      ]
+  const pants = isBald ? underpants(crouch) : []
   /** It is thrown back from where it looks, and stretched a little. */
   const jolt = (strokes: Stroke[], scale = 1): Stroke[] =>
     place(

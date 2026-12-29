@@ -1,0 +1,287 @@
+{
+  "ratio": 0.8,
+  "anime": {
+    "joints": {
+      "neck": [
+        410,
+        375
+      ],
+      "tail": [
+        708,
+        362
+      ],
+      "nearFront": [
+        455,
+        462
+      ],
+      "nearHind": [
+        671,
+        462
+      ],
+      "farFront": [
+        524,
+        455
+      ],
+      "farHind": [
+        619,
+        455
+      ]
+    },
+    "ground": 561,
+    "middle": 478,
+    "scale": 0.3,
+    "parts": {
+      "tail": [
+        701.25,
+        203.75
+      ],
+      "farFront": [
+        483.75,
+        446.25
+      ],
+      "farHind": [
+        578.75,
+        446.25
+      ],
+      "body": [
+        378.75,
+        290
+      ],
+      "bald": [
+        378.75,
+        290
+      ],
+      "nearFront": [
+        410,
+        451.25
+      ],
+      "nearHind": [
+        626.25,
+        451.25
+      ],
+      "head": [
+        183.75,
+        77.5
+      ]
+    },
+    "feet": {
+      "nearFront": 561,
+      "farFront": 561,
+      "nearHind": 561,
+      "farHind": 561
+    }
+  },
+  "abstract": {
+    "joints": {
+      "neck": [
+        395,
+        335
+      ],
+      "tail": [
+        782,
+        398
+      ],
+      "nearFront": [
+        410,
+        428
+      ],
+      "farFront": [
+        498,
+        428
+      ],
+      "farHind": [
+        665,
+        428
+      ],
+      "nearHind": [
+        763,
+        428
+      ]
+    },
+    "ground": 570,
+    "middle": 440,
+    "scale": 0.28,
+    "parts": {
+      "tail": [
+        743.75,
+        181.25
+      ],
+      "farFront": [
+        453.75,
+        422.5
+      ],
+      "farHind": [
+        623.75,
+        422.5
+      ],
+      "body": [
+        358.75,
+        125
+      ],
+      "bald": [
+        358.75,
+        125
+      ],
+      "nearFront": [
+        368.75,
+        422.5
+      ],
+      "nearHind": [
+        718.75,
+        422.5
+      ],
+      "head": [
+        17.5,
+        38.75
+      ]
+    },
+    "feet": {
+      "nearFront": 570,
+      "farFront": 570,
+      "nearHind": 570,
+      "farHind": 570
+    }
+  },
+  "real": {
+    "joints": {
+      "neck": [
+        295,
+        245
+      ],
+      "tail": [
+        588,
+        255
+      ],
+      "nearFront": [
+        336,
+        326
+      ],
+      "farFront": [
+        318,
+        317
+      ],
+      "nearHind": [
+        584,
+        293
+      ],
+      "farHind": [
+        519,
+        287
+      ]
+    },
+    "ground": 530,
+    "middle": 400,
+    "scale": 0.33,
+    "parts": {
+      "tail": [
+        541.25,
+        160
+      ],
+      "farFront": [
+        260,
+        258.75
+      ],
+      "farHind": [
+        438.75,
+        227.5
+      ],
+      "body": [
+        161.25,
+        135
+      ],
+      "bald": [
+        181.25,
+        153.75
+      ],
+      "nearFront": [
+        246.25,
+        267.5
+      ],
+      "nearHind": [
+        521.25,
+        231.25
+      ],
+      "head": [
+        50,
+        48.75
+      ]
+    },
+    "feet": {
+      "nearFront": 534,
+      "farFront": 500,
+      "nearHind": 478,
+      "farHind": 458
+    }
+  },
+  "weird": {
+    "joints": {
+      "neck": [
+        318,
+        372
+      ],
+      "tail": [
+        785,
+        322
+      ],
+      "nearFront": [
+        352,
+        425
+      ],
+      "farFront": [
+        455,
+        430
+      ],
+      "farHind": [
+        640,
+        430
+      ],
+      "nearHind": [
+        752,
+        405
+      ]
+    },
+    "ground": 574,
+    "middle": 450,
+    "scale": 0.28,
+    "parts": {
+      "tail": [
+        762.5,
+        82.5
+      ],
+      "farFront": [
+        353.75,
+        432.5
+      ],
+      "farHind": [
+        533.75,
+        422.5
+      ],
+      "body": [
+        292.5,
+        245
+      ],
+      "bald": [
+        292.5,
+        245
+      ],
+      "nearFront": [
+        293.75,
+        423.75
+      ],
+      "nearHind": [
+        693.75,
+        402.5
+      ],
+      "head": [
+        60,
+        0
+      ]
+    },
+    "feet": {
+      "nearFront": 574,
+      "farFront": 574,
+      "nearHind": 574,
+      "farHind": 574
+    }
+  }
+}

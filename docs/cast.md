@@ -30,14 +30,16 @@ How each plays is in `src/sound/band/kids.ts`.
 
 ## The artists
 
-They don't agree on what anything looks like, and each is sure that theirs is best.
+They don't agree on what anything looks like, and each is sure that theirs is best. Waldo starts a bad guy as a scribble.
+Then each of them has it for a while, and after that they fight over it, one drawing the head and another the legs. So far
+that is only so for the tiger: see `src/draw/artists.ts`. Its pictures come from `scripts/tigers/`.
 
-| Who        | Draws with         | Is                                               | Style                                                              | Loves to add                    |
-| ---------- | ------------------ | ------------------------------------------------ | ------------------------------------------------------------------ | ------------------------------- |
-| **Benji**  | Crayons            | The youngest. Everything he draws is his friend. | Waxy scribbles, wobbly and wide, never inside the lines            | A sun in the corner, extra legs |
-| **Morgan** | A scratchy ink pen | Wears black. Says that it is "about death".      | Black hatching, tall and thin, with only the eyes and teeth in red | Antlers, spikes, dead trees     |
-| **Juno**   | Watercolors        | A dreamer. Is sorry for the monsters.            | Soft colors that run into each other, and hardly any lines         | Flowers, jewels, big sad eyes   |
-| **Dash**   | Fat markers        | Reads only comics. Shouts while drawing.         | Thick black outlines, loud flat colors, dots                       | Muscles, flames, "RAAAH!"       |
+| Who        | Draws          | Is                                                                     | Style                                                     |
+| ---------- | -------------- | ---------------------------------------------------------------------- | --------------------------------------------------------- |
+| **Dash**   | Anime          | Has seen every episode of everything. Every monster has a tragic past. | Huge shiny eyes, spiky hair, hard shadows                 |
+| **Morgan** | Abstract       | Wears black. "You wouldn't get it."                                    | Circles, triangles and blocks, a few flat colors          |
+| **Juno**   | Photorealistic | Eight years old and freakishly good. Nobody talks about it.            | Real fur, wet eyes, sunlight                              |
+| **Benji**  | Weird          | The sweetest, quietest kid. Nobody knows where this comes from.        | Eyes, hands, teeth and shoes where there shouldn't be any |
 
 ## Sound
 

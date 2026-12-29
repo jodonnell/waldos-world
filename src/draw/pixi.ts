@@ -7,7 +7,7 @@ import { LEVEL } from "@/src/sim/level"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
 import type { Weapon } from "@/src/sim/shots"
 import { GROUND_Y, LAVA_Y, PAGE_HEIGHT, PAGE_WIDTH } from "@/src/sim/terrain"
-import { hazard, kid } from "./doodle/figures"
+import { dizzy, hazard, kid, underpants } from "./doodle/figures"
 import { foeDoodle, goonDoodle } from "./doodle/foes"
 import {
   FONT,
@@ -31,6 +31,7 @@ import { createBackground } from "./background"
 import { createCamera } from "./camera"
 import { createEffects } from "./effects"
 import { createWorld } from "./paint/world"
+import { createTigerArt } from "./tiger"
 import { fitPage } from "./fit"
 import {
   between,
@@ -169,7 +170,8 @@ export const createPixiView = async (): Promise<View> => {
   }
   const foePens = new Container()
   const front = new Graphics()
-  world.addChild(moving, foePens, front)
+  const tiger = await createTigerArt()
+  world.addChild(moving, tiger.view, foePens, front)
   page.addChild(world)
   app.stage.addChild(page)
 
@@ -425,10 +427,15 @@ export const createPixiView = async (): Promise<View> => {
         const { beast } = game
         shown.add(beast.kind)
         const spot = between(before.beast, beast, alpha)
-        drawFoe(beast.kind, beast, spot, time, seed, () =>
-          foeDoodle(beast, time, game.seen),
-        )
-      }
+        const isArt = tiger.show(beast, time)
+        tiger.view.position.set(spot.x, spot.y)
+        tiger.view.scale.x = beast.facing
+        drawFoe(beast.kind, beast, spot, time, seed, () => {
+          if (!isArt) return foeDoodle(beast, time, game.seen)
+          if (beast.mood === "bald") return underpants(0)
+          return beast.mood === "reeling" ? dizzy(time) : []
+        })
+      } else tiger.show(null, time)
       for (const [name, { pen }] of figures) {
         if (shown.has(name)) continue
         pen.destroy()
