@@ -3,6 +3,7 @@ import { execSync } from "node:child_process"
 import { mkdirSync, writeFileSync } from "node:fs"
 import { fileURLToPath, URL } from "node:url"
 import type { Plugin } from "vite"
+import { keepVoice } from "./src/voice/keep"
 
 /** Keeps every game that is played on this computer in `plays/`, to tune the game by. */
 const keepPlays: Plugin = {
@@ -31,7 +32,7 @@ const keepPlays: Plugin = {
 
 export default defineConfig({
   base: "./",
-  plugins: [keepPlays],
+  plugins: [keepPlays, keepVoice],
   resolve: {
     alias: {
       "@": fileURLToPath(new URL(".", import.meta.url)),

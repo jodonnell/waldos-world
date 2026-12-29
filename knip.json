@@ -2,6 +2,7 @@
   "$schema": "./node_modules/knip/schema.json",
   "entry": [
     "electron/main.cjs",
+    "src/voice/record.ts",
     "scripts/tigers/make.mjs",
     "scripts/drawings/make.mjs",
     "scripts/duels/make.mjs"
