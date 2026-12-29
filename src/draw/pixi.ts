@@ -5,6 +5,8 @@ import { SHOOT_EVERY, type Game } from "@/src/sim/game"
 import { grown } from "@/src/sim/evolve"
 import { LEVEL } from "@/src/sim/level"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
+import { MOON } from "@/src/sim/moon"
+import { turned } from "@/src/sim/player"
 import { GROUND_Y, LAVA_Y, PAGE_HEIGHT, PAGE_WIDTH } from "@/src/sim/terrain"
 import { dizzy, hazard, underpants } from "./doodle/figures"
 import { handOf, kid } from "./doodle/kid"
@@ -451,11 +453,14 @@ export const createPixiView = async (): Promise<View> => {
       moon.behind.visible = moon.front.visible = moon.near.visible = isMoon
       notes.visible = !isMoon
       moonNotes.visible = isMoon
-      const partAt = (x: number) => drawn.get(x) ?? 0
+      // Once it fights, it is drawn along with all that it does.
+      const isUp = game.duel?.name === "house"
+      const partAt = (x: number) =>
+        isUp && x === MOON.door ? 0 : (drawn.get(x) ?? 0)
       if (isMoon) moon.draw(game, view, up, time, seed, partAt)
       else painted.draw(game, view, time, seed, partAt)
       shadows.draw(game.terrain, [
-        { at, wide: 24 },
+        ...(player.isUpside ? [] : [{ at, wide: 24 }]),
         ...game.goons.map((goon) => ({
           at: goon,
           wide: goon.kind === "strong" ? 48 : 26,
@@ -483,6 +488,7 @@ export const createPixiView = async (): Promise<View> => {
       moving.clear()
       front.clear()
       for (const [{ at: spot, doodle }, part] of background.begun()) {
+        if (isUp && spot[0] === MOON.door) continue
         const strokes = drawnSoFar(place(doodle(time), spot), part)
         draw(moving, strokes, seed + spot[0])
       }
@@ -535,7 +541,7 @@ export const createPixiView = async (): Promise<View> => {
       }
       creatures.sweep()
       anime.show(game.beast, tiger.view, time)
-      duels.show(before.duel, game.duel, alpha, time)
+      duels.show(before.duel, game.duel, alpha, time, at)
       grass.show(game.beast, tiger.view, time)
       for (const [name, { pen }] of figures) {
         if (shown.has(name)) continue
@@ -546,16 +552,26 @@ export const createPixiView = async (): Promise<View> => {
       const isWaldosGun = arsenal.isWaldos(time)
       if (player.safe % 10 <= 5 || game.phase === "dead") {
         const isDead = game.phase === "dead"
+        // On the ceiling it is drawn as on the ground, and then turned over.
+        const { isUpside } = player
+        const way = isUpside ? -1 : 1
         const posed = { ...player, ...at }
-        const feeling = feelings.now(game)
+        const felt = feelings.now(game)
+        const { look } = felt
+        const feeling = { ...felt, look: { x: look.x, y: look.y * way } }
+        const upright = isUpside ? { ...turned(player), ...at } : posed
         const kick = Math.max(0, (game.reload - SHOOT_EVERY + 4) / 4)
-        const doodle = kid(posed, isWaldosGun, isDead, feeling, time, kick)
+        const doodle = kid(upright, isWaldosGun, isDead, feeling, time, kick)
         if (!isWaldosGun && !isDead) {
-          const [x, y] = handOf(posed, feeling, time)
-          const hand = { x: at.x + x, y: at.y + y }
+          const [x, y] = handOf(upright, feeling, time)
+          const hand = { x: at.x + x, y: at.y + y * way }
           arsenal.showGun(posed, hand, kick, time)
         }
-        const placed = place(doodle, [at.x, at.y], { flip: player.facing < 0 })
+        const placed = place(doodle, [at.x, at.y], {
+          // Half a turn, and the other side of it.
+          flip: player.facing < 0 !== isUpside,
+          turn: isUpside ? Math.PI : 0,
+        })
         // Its thin lines would be lost in a mouth or in the dark, so there is paper around them.
         if (game.duel || isMoon) draw(front, placed.map(paperOf), seed)
         draw(front, placed, seed)

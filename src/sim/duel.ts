@@ -3,7 +3,7 @@ import type { GameEvent } from "./game"
 import type { Style } from "./chimera"
 import type { SCRIPT } from "./lines"
 import type { Player } from "./player"
-import type { Pit, Platform } from "./terrain"
+import type { Terrain } from "./terrain"
 
 export type Context = Readonly<{
   /** Its place counts from the left of the arena, too. */
@@ -48,9 +48,7 @@ export type Duel<State> = Readonly<{
   /** From 1 down to 0, when it is won. */
   health: (state: State) => number
   /** What there is to stand on, and to fall into. */
-  land: (
-    state: State,
-  ) => Readonly<{ pits: readonly Pit[]; platforms: readonly Platform[] }>
+  land: (state: State) => Omit<Terrain, "left" | "right">
   news: (before: State, after: State) => News
   /** Without this the band plays what it always does. */
   cue?: (state: State) => Cue

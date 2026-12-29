@@ -1,5 +1,5 @@
 import { overlap } from "@/src/sim/box"
-import { faceOf, hazardsOf, landOf, stepDuel } from "@/src/sim/duels"
+import { arenaOf, faceOf, hazardsOf, landOf, stepDuel } from "@/src/sim/duels"
 import type { Game } from "@/src/sim/game"
 import { YELL_STEPS } from "@/src/sim/beast"
 import { NO_INPUT, type Input } from "@/src/sim/input"
@@ -20,6 +20,11 @@ const DUEL_INPUTS: readonly Input[] = [
   { down: true },
   { dash: true, left: true },
   { dash: true, right: true },
+  { up: true },
+  { up: true, left: true },
+  { up: true, right: true },
+  { down: true, left: true },
+  { down: true, right: true },
 ].map((held) => ({ ...NO_INPUT, shoot: true, ...held }))
 const HOLDS = 8
 const AHEAD = 70
@@ -30,7 +35,7 @@ const AHEAD = 70
  */
 const lasts = (game: Game, input: Input): number => {
   let { player, duel, random } = game
-  const { left, right } = LEVEL.arena
+  const { left, right } = duel ? arenaOf(duel) : LEVEL.arena
   for (let i = 0; i < AHEAD && duel; i += 1) {
     const now = i < HOLDS * 2 ? input : { ...input, jump: false, dash: false }
     player = stepPlayer(player, now, { left, right, ...landOf(duel) })
@@ -46,16 +51,31 @@ const lasts = (game: Game, input: Input): number => {
 /** Stands still and points at its face. */
 const aimed = ({ player, duel }: Game): Partial<Input> => {
   const face = faceOf(duel!)
-  const [far, high] = [face.x - player.x, player.y - 50 - face.y]
+  const chest = player.y - (player.isUpside ? -50 : 50)
+  const [far, high] = [face.x - player.x, chest - face.y]
   const side = { left: far < 0, right: far > 0 }
-  if (high > Math.abs(far) * 2) return { up: true }
-  return { lock: true, up: high > Math.abs(far) / 2, ...side }
+  const aim = { up: high > Math.abs(far) / 2, down: -high > Math.abs(far) / 2 }
+  if (Math.abs(high) > Math.abs(far) * 2) return { lock: true, ...aim }
+  return { lock: true, ...aim, ...side }
 }
 
 /** A duel is different each time, so it tries out what would come of each. */
 const duelInput = (game: Game): Input => {
   if (game.step % HOLDS !== 0) return game.player.last
-  const aside = game.player.x - (LEVEL.arena.left + LEVEL.arena.right) / 2
+  const duel = game.duel!
+  const { left, right } = arenaOf(duel)
+  // The house has sat down, and somebody has to go in.
+  const isOpen = duel.name === "house" && duel.state.mood === "end"
+  const goal = isOpen ? faceOf(duel).x : (left + right) / 2
+  const aside = game.player.x - goal
+  if (isOpen) {
+    const isThere = Math.abs(aside) < 20
+    return {
+      ...NO_INPUT,
+      left: !isThere && aside > 0,
+      right: !isThere && aside < 0,
+    }
+  }
   // To the middle and shooting at its face from there, unless that hurts.
   const home =
     Math.abs(aside) > 60

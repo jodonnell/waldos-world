@@ -1,5 +1,6 @@
 import type { Kind } from "./evolve"
 import { createGoon, type Goon } from "./goon"
+import { HOME_X } from "./house"
 import { HALF_WIDTH, type Player } from "./player"
 import { meteor, type Fire } from "./shots"
 import { GROUND_Y, PAGE_WIDTH, type Pit, type Terrain } from "./terrain"
@@ -36,8 +37,10 @@ export const MOON = {
     { kind: "hopper", min: 6920, max: 7500, x: 7200 },
   ] as const,
   checkpoints: [140, 2000, 3960, 5080, 6900],
-  /** Whoever is at the door of the house is through. */
+  /** Where the door of the house is. */
   door: 8010,
+  /** Where the house fights whoever comes to it. */
+  arena: { left: 8010 - HOME_X, right: 8010 - HOME_X + PAGE_WIDTH },
   /** The page that one goes up on. */
   column: { left: MIDDLE - PAGE_WIDTH / 2, right: MIDDLE + PAGE_WIDTH / 2 },
   /** So high up he brings gravity back. */

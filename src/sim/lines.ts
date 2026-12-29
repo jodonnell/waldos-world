@@ -88,7 +88,7 @@ export const SCRIPT = {
   paper: ["FINE! Get the BIG paper!"],
   decide: ["Is it a tiger? Is it a SHOE? DECIDE!"],
   goodPaper: ["...That was my GOOD paper."],
-  // Drafts for the second level: the moon. That gravity goes is Jacob's own.
+  // The second level: the moon. That gravity goes is Jacob's own.
   moon: [
     "Okay so this is the MOON. My dad owns it.",
     "He's not home. He's on a rocket. He's really busy.",
@@ -107,6 +107,15 @@ export const SCRIPT = {
   gravityBack: ["Okay I'm bored. GRAVITY'S BACK!"],
   landed: ["See? THAT'S why you don't jump."],
   mansion: ["That's our moon house. It has forty bathrooms."],
+  // Drafts for the house, which Jacob hasn't seen yet.
+  houseUp: ["HEY! Sit DOWN! You're a HOUSE!"],
+  bathrooms: ["Uh oh. That's all forty bathrooms."],
+  ceiling: ["Okay the CEILING'S the floor now!"],
+  onHead: ["Not the HOUSE! Who drops a HOUSE?!"],
+  floorAgain: ["Fine! The FLOOR'S the floor!"],
+  nobodyGets: ["That's IT. NOBODY gets gravity."],
+  gold: ["Careful! That toilet is REAL GOLD!"],
+  goIn: ["...It sat down. I think you can go in."],
   nobody: [
     "...Nobody's home. I TOLD you. He's busy.",
     "The next page isn't done yet. You can go again if you want.",

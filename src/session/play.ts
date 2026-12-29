@@ -2,7 +2,7 @@ import { createMenuPage } from "@/src/draw/menu"
 import type { View } from "@/src/draw/view"
 import type { Crew } from "@/src/sim/crew"
 import type { Seen } from "@/src/sim/evolve"
-import { TIGERS } from "@/src/sim/duels"
+import { TIGERS, type Boss } from "@/src/sim/duels"
 import {
   atDuel,
   createGame,
@@ -17,11 +17,13 @@ import { createRecorder } from "./recorder"
 
 /**
  * While it is being made, a game can begin at the duel: http://localhost:5173/?duel, or
- * ?duel=toppler for a certain one.
+ * ?duel=toppler for a certain one, or ?duel=house for the end of the moon.
  */
 const asked = import.meta.env.DEV
   ? new URLSearchParams(location.search).get("duel")
   : null
+
+const BOSSES: readonly Boss[] = [...TIGERS, "house"]
 
 /** Plays the game: reads the controls, runs the steps and shows them. */
 export const play = (view: View, hear: (game: Game) => void): void => {
@@ -34,7 +36,7 @@ export const play = (view: View, hear: (game: Game) => void): void => {
   })
   const start = (seen?: Seen, crew?: Crew, level?: Level): Game => {
     const seed = Date.now()
-    const duel = TIGERS.find((name) => name === asked)
+    const duel = BOSSES.find((name) => name === asked)
     const isAtDuel = asked !== null
     recorder.begin({ seed, seen, crew, level, isAtDuel, duel })
     const game = createGame(seed, seen, crew, level)

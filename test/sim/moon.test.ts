@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest"
-import { createGame, stepGame, type Game } from "@/src/sim/game"
+import { atDuel, createGame, stepGame, type Game } from "@/src/sim/game"
 import { NO_INPUT, type Input } from "@/src/sim/input"
 import { SCRIPT } from "@/src/sim/lines"
 import { heightOf, isAfloat, MOON } from "@/src/sim/moon"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
 import { MAX_HP } from "@/src/sim/player"
 import { PAGE_HEIGHT } from "@/src/sim/terrain"
+import { stepsFor } from "@/src/sim/talk"
 import { botInput } from "./bot"
 
 const MINUTE = 60 * STEPS_PER_SECOND
@@ -174,5 +175,68 @@ describe("over the great pit", () => {
     const early = dieAt(MOON.halfway - 1500)
     expect(early.grounded).toBe(true)
     expect(early.x).toBeLessThan(MOON.great.left)
+  })
+})
+
+describe("the house of his dad", () => {
+  const fight = () => atDuel(createGame(1), "house")
+  /** Back on the ground, and near to it. */
+  const nearly = (): Game => {
+    const start = place(moon(), MOON.great.right + 60)
+    const flight = { ...start.flight!, mood: "after" as const }
+    const walks = { ...start, flight, goons: [] }
+    // By now he has told all that came before.
+    const isTold = ({ talk, beats }: Game) =>
+      beats > 0 && !talk.said && talk.next.length === 0
+    const told = until(walks, nothing, isTold, safe).now
+    return { ...place(told, 6700), goons: [] }
+  }
+
+  it("gets up once somebody comes to it", () => {
+    const near = until(
+      nearly(),
+      () => ({ right: true }),
+      ({ duel }) => duel !== null,
+      safe,
+    ).now
+    expect(near.player.x).toBeLessThan(MOON.door - 200)
+    expect(near.goons).toEqual([])
+  })
+
+  it("lets Waldo say how many bathrooms it has first", () => {
+    const { seen } = until(
+      nearly(),
+      () => ({ right: true }),
+      ({ duel }) => duel !== null,
+      safe,
+    )
+    const [line] = SCRIPT.mansion
+    const said = seen.filter(({ talk }) => talk.said?.text === line)
+    expect(said.length).toBeGreaterThanOrEqual(stepsFor(line))
+    expect(seen.at(-1)!.talk.said?.text).toBe(SCRIPT.houseUp[0])
+  })
+
+  it("is where one begins again who dies there", () => {
+    const start = fight()
+    const dead = { ...start, player: { ...start.player, hp: 0 } }
+    const { now } = until(
+      stepGame(dead, NO_INPUT),
+      nothing,
+      ({ phase }) => phase === "playing",
+    )
+    expect(now.duel!.name).toBe("house")
+    expect(now.player.x).toBeGreaterThan(MOON.arena.left)
+    expect(now.goons).toEqual([])
+  })
+
+  it.each([1, 2, 3, 4, 5])("can be beaten with seed %s", (seed) => {
+    const { now, seen } = until(
+      atDuel(createGame(seed), "house"),
+      botInput,
+      ({ phase }) => phase === "won",
+    )
+    expect(now.talk.said?.text).toBe(SCRIPT.nobody[0])
+    expect(seen.some(({ player }) => player.isUpside)).toBe(true)
+    expect(seen.some(({ terrain }) => terrain.pull === 0)).toBe(true)
   })
 })

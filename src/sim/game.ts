@@ -14,6 +14,7 @@ import {
 import { around, overlap, type Box } from "./box"
 import { NEW_CREW, practise, type Crew, type LevelUp } from "./crew"
 import {
+  arenaOf,
   beginDuel,
   drawTigers,
   faceOf,
@@ -26,8 +27,8 @@ import {
   ROUNDS,
   stepDuel,
   targetsOf,
+  type Boss,
   type Fight,
-  type Tiger,
   type Tigers,
 } from "./duels"
 import { formOf, NOTHING_SEEN, type Kind, type Seen } from "./evolve"
@@ -114,7 +115,7 @@ const MOON_BEATS: typeof BEATS = [
   [MOON.left, "moon"],
   [700, "bowls"],
   [2150, "tooGood"],
-  [7100, "mansion"],
+  [6800, "mansion"],
 ]
 const HIGH_BEATS: typeof BEATS = [
   [700, "forever"],
@@ -246,6 +247,10 @@ const terrainOf = (
   }
 }
 
+/** There, too, a duel has rules of its own. */
+const onMoon = (flight: Flight, player: Player, duel: Fight | null): Terrain =>
+  duel ? { ...arenaOf(duel), ...landOf(duel) } : moonTerrain(flight, player)
+
 const layoutOf = (level: Level) => (level === 1 ? LEVEL : MOON)
 
 const createGoons = (seen: Seen, level: Level): Goon[] =>
@@ -307,18 +312,40 @@ export const createGame = (
 /** Leaves out all that comes before the duel, to practise it. */
 export const atDuel = (
   game: Game,
-  tiger: Tiger = game.tigers.abstract,
-): Game => ({
-  ...game,
-  tigers: { ...game.tigers, [makerOf(tiger)]: tiger },
-  player: createPlayer(LEVEL.arena.left + 200),
-  duel: beginDuel(tiger),
-  // He has said that already.
-  trick: { ...game.trick, sprung: true },
-  beats: BEATS.length,
-  crossed: true,
-  rocksAt: 0,
-})
+  tiger: Boss = game.tigers.abstract,
+): Game => {
+  if (tiger === "house") {
+    const { random, seen, crew } = game
+    const there = createGame(random, seen, crew, 2)
+    const player = createPlayer(MOON.arena.left + 200)
+    const flight: Flight = { ...NO_FLIGHT, mood: "after" }
+    return meetHouse({
+      ...there,
+      player,
+      flight,
+      beats: MOON_BEATS.length,
+      terrain: moonTerrain(flight, player),
+    })
+  }
+  return {
+    ...game,
+    tigers: { ...game.tigers, [makerOf(tiger)]: tiger },
+    player: createPlayer(LEVEL.arena.left + 200),
+    duel: beginDuel(tiger),
+    // He has said that already.
+    trick: { ...game.trick, sprung: true },
+    beats: BEATS.length,
+    crossed: true,
+    rocksAt: 0,
+  }
+}
+
+/** The house of Waldo's dad has had enough of all that shooting. */
+const meetHouse = (game: Game): Game => {
+  const duel = beginDuel("house")
+  const met = { ...exclaim(game, "houseUp"), duel, goons: [], fires: [] }
+  return hold(change(met), FREEZE.turn)
+}
 
 /** Has Waldo say at once what he says to something that just happened. */
 const exclaim = (game: Game, ...beats: Beat[]): Game => ({
@@ -360,7 +387,7 @@ const change = (game: Game): Game =>
 const respawn = (game: Game): Game => {
   // Who got that far doesn't have to beat all the tigers before it again.
   const isLate = game.duel !== null
-  const start = isLate ? LEVEL.arena.left + 200 : game.checkpoint
+  const start = game.duel ? arenaOf(game.duel).left + 200 : game.checkpoint
   const flight = game.flight && retryFlight(game.flight)
   const isUp = flight !== null && isAfloat(flight)
   const player = createPlayer(start)
@@ -372,6 +399,7 @@ const respawn = (game: Game): Game => {
         grounded: false,
       }
     : player
+  const duel = game.duel && retryDuel(game.duel)
   return {
     ...game,
     phase: "playing",
@@ -379,22 +407,25 @@ const respawn = (game: Game): Game => {
     player: placed,
     flight,
     terrain: flight
-      ? moonTerrain(flight, placed)
+      ? onMoon(flight, placed, duel)
       : terrainOf(
           game.trick,
           game.rocksAt !== null && game.step >= game.rocksAt,
           isLate,
         ),
     // Those that were got past stay away, or they would throw things from behind.
-    goons: createGoons(game.seen, game.level).filter(
-      ({ max }) => max > placed.x,
-    ),
+    goons:
+      isLate && game.flight
+        ? []
+        : createGoons(game.seen, game.level).filter(
+            ({ max }) => max > placed.x,
+          ),
     furthest: start,
     isClose: false,
     shots: [],
     fires: [],
     beast: null,
-    duel: game.duel && retryDuel(game.duel),
+    duel,
     idle: 0,
   }
 }
@@ -419,9 +450,10 @@ const shoot = (game: Game, input: Input): Game => {
   if (!input.shoot || reload > 0 || player.dashLeft > 0) {
     return { ...game, reload }
   }
-  const chest = player.y - (player.ducking ? 24 : 50)
+  const way = player.isUpside ? -1 : 1
+  const chest = player.y - (player.ducking ? 24 : 50) * way
   // Aimed up, the gun is held beside the head, as that is large.
-  const beside = player.aim.y < 0 ? player.facing * 30 : 0
+  const beside = player.aim.y * way < 0 ? player.facing * 30 : 0
   const from = {
     x: player.x + player.aim.x * 40 + beside,
     y: chest + player.aim.y * 40,
@@ -609,6 +641,11 @@ const hurtPlayer = (game: Game): Game => {
 
 /** What comes after a duel: another kid's tiger, the one by all of them, or the end. */
 const goOn = (game: Game, duel: Fight): Game => {
+  if (duel.name === "house") {
+    const { step } = game
+    const won = exclaim({ ...game, phase: "won", phaseSince: step }, "nobody")
+    return hold(event({ ...won, fires: [] }, "win"), FREEZE.win)
+  }
   const round = ROUNDS[ROUNDS.indexOf(makerOf(duel.name)) + 1]
   if (!round) {
     const { step, talk } = game
@@ -650,14 +687,14 @@ const fly = (game: Game): Game => {
     random: left,
     goons: [...game.goons.filter((goon) => !isGone(goon, player)), ...come],
     fires: [...game.fires, ...rocks],
-    terrain: moonTerrain(flight, player),
+    terrain: onMoon(flight, player, game.duel),
   }
 }
 
 /** What he says on the moon. */
 const tellOfMoon = (before: Game, game: Game, flight: Flight): Game => {
   let next = game
-  const { player, step } = game
+  const { player } = game
   const [from, beat] = MOON_BEATS[next.beats] ?? []
   if (beat && !isAfloat(flight) && player.x >= from!) {
     next = {
@@ -677,11 +714,17 @@ const tellOfMoon = (before: Game, game: Game, flight: Flight): Game => {
       next = hold(event(exclaim(next, "landed"), "slam"), FREEZE.reel)
     }
   }
-  if (next.phase === "playing" && player.x >= MOON.door && player.grounded) {
-    const won = exclaim({ ...next, phase: "won", phaseSince: step }, "nobody")
-    return hold(event({ ...won, fires: [] }, "win"), FREEZE.win)
+  if (next.phase === "playing" && next.duel && healthOf(next.duel) <= 0) {
+    return goOn(next, next.duel)
   }
-  return next
+  // It lets him finish, unless somebody is about to go in.
+  const { said, next: more } = next.talk
+  const isQuiet = !said && more.length === 0
+  const isThere =
+    player.grounded &&
+    player.x >= MOON.arena.left + 330 &&
+    (isQuiet || player.x >= MOON.door)
+  return !next.duel && isThere ? meetHouse(next) : next
 }
 
 /** Has Waldo tell his story, and change it. */

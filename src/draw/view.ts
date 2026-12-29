@@ -1,13 +1,14 @@
-import { DUEL_LEFT } from "@/src/sim/duels"
+import { arenaOf } from "@/src/sim/duels"
 import { bodyAt, CHEAT, FEET } from "@/src/sim/toppler"
 import { scribbledTo } from "@/src/sim/builder"
 import { lettersSaid } from "@/src/sim/talk"
 import { TELL_STEPS, type Game } from "@/src/sim/game"
 import { WALDOS } from "./creatures"
+import { ceilingDrawn } from "./duels/house"
 import { grown } from "@/src/sim/evolve"
 import { LEVEL } from "@/src/sim/level"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
-import { GROUND_Y, PAGE_WIDTH } from "@/src/sim/terrain"
+import { CEILING_Y, GROUND_Y, PAGE_WIDTH } from "@/src/sim/terrain"
 
 /** Shows the game. */
 export type View = Readonly<{
@@ -74,12 +75,18 @@ export const pencil = (game: Game, time: number): Place | null => {
     const next = (duel.state.t - CHEAT.reel) / CHEAT.each
     const slot = Math.max(0, Math.min(FEET.length - 1, Math.floor(next)))
     const body = bodyAt(duel.state)
-    const x = DUEL_LEFT + body.x + FEET[slot] * 0.9
+    const x = arenaOf(duel).left + body.x + FEET[slot] * 0.9
     return scribble(x, body.y - 150, 12, 40)
+  }
+  if (duel?.name === "house" && duel.state.mood === "warn") {
+    const part = ceilingDrawn(duel.state)
+    const x = arenaOf(duel).left + PAGE_WIDTH * part
+    if (part < 1) return { x, y: CEILING_Y + flick(time) * 0.3 }
   }
   if (duel?.name === "builder" && duel.state.mood === "lava") {
     const at = scribbledTo(duel.state.t)
-    if (at < 1) return { x: DUEL_LEFT + PAGE_WIDTH * at, y: 645 + flick(time) }
+    if (at < 1)
+      return { x: arenaOf(duel).left + PAGE_WIDTH * at, y: 645 + flick(time) }
   }
   const part = rocksDrawn(game)
   if (part > 0 && part < 1) {

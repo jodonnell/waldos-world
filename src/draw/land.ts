@@ -1,4 +1,5 @@
 import type { Game } from "@/src/sim/game"
+import { arenaOf } from "@/src/sim/duels"
 import { LEVEL } from "@/src/sim/level"
 import { isAfloat, MOON } from "@/src/sim/moon"
 
@@ -21,13 +22,17 @@ export const FOREST: Land = {
 }
 
 /** Where the game is being played, as far as it matters for how it is shown. */
-export const landOf = ({ flight }: Pick<Game, "flight">): Land =>
+export const landOf = ({
+  flight,
+  duel = null,
+}: Pick<Game, "flight"> & Partial<Pick<Game, "duel">>): Land =>
   flight
     ? {
         left: MOON.left,
         right: MOON.right,
-        room: MOON.column,
-        isHigh: true,
+        room: duel ? arenaOf(duel) : MOON.column,
+        // In a fight all of the page is seen anyway.
+        isHigh: !duel,
         isAfloat: isAfloat(flight),
       }
     : FOREST

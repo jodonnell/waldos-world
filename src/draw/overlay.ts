@@ -5,6 +5,7 @@ import weirdHead from "@/assets/tigers/weird/head.webp"
 import { ARTISTS, progressOf } from "@/src/sim/beast"
 import { healthOf, makerOf } from "@/src/sim/duels"
 import type { Game } from "@/src/sim/game"
+import { FROM, HP } from "@/src/sim/house"
 import { MAX_HP } from "@/src/sim/player"
 import { PAGE_WIDTH } from "@/src/sim/terrain"
 import { FONT } from "./doodle/scenery"
@@ -49,6 +50,7 @@ const HEADS = {
 } as const
 /** Each of them in turn, and then all four at once. */
 const STOPS = [...ARTISTS, "all"] as const
+const HOUSE_TURNS = [FROM.ceiling, FROM.afloat].map((hp) => 1 - hp / HP)
 /** How the four heads of the last one are put together. */
 const HEAP = [
   { who: "real", x: -24, y: -26 },
@@ -102,10 +104,13 @@ export const createOverlay = () => {
   const drawWay = (game: Game, seed: number) => {
     const { beast, duel, phase, phaseSince, step } = game
     if (phase !== "dead" || (!duel && beast?.kind !== "tiger")) return
-    const artist = duel ? makerOf(duel.name) : beast!.artist
-    const got = duel
-      ? STOPS.indexOf(artist) + 1 - healthOf(duel)
-      : progressOf(beast!)
+    const isHouse = duel?.name === "house"
+    const artist = isHouse ? null : duel ? makerOf(duel.name) : beast!.artist
+    const got = isHouse
+      ? (1 - healthOf(duel)) * STOPS.length
+      : duel
+        ? STOPS.indexOf(artist!) + 1 - healthOf(duel)
+        : progressOf(beast!)
     const { left, right, y, size } = WAY
     const part = Math.min(1, (step - phaseSince) / WAY_STEPS)
     const reached = (got / STOPS.length) * part
@@ -150,7 +155,17 @@ export const createOverlay = () => {
       seed,
       3,
     )
+    // Where Waldo takes gravity from it, and then from everyone.
+    for (const part of isHouse ? HOUSE_TURNS : []) {
+      const x = left + wide * part
+      const tick: Point[] = [
+        [x, y - 20],
+        [x, y + 20],
+      ]
+      paint(context, [line(tick, INK, 5)], seed, 3)
+    }
     STOPS.forEach((each, index) => {
+      if (!artist) return
       // Each stands where its own part begins.
       const x = left + (wide * index) / STOPS.length
       if (each === "waldo") {
@@ -253,8 +268,9 @@ export const createOverlay = () => {
     if (!said) return
     context.font = `${TEXT_SIZE}px "${FONT}"`
     context.lineJoin = "round"
-    // The one that has legs on its back as well leaves room only below it.
-    const isBelow = game.duel?.name === "toppler" && game.phase === "playing"
+    // The one that has legs on its back leaves room only below it, and at the house one stands on the ceiling, too.
+    const isTall = game.duel?.name === "toppler" || game.duel?.name === "house"
+    const isBelow = isTall && game.phase === "playing"
     const lines = wrap(
       context,
       game.talk.said?.text ?? "",
