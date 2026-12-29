@@ -112,44 +112,6 @@ const bird = {
   body: `${poly("170,366 70,316 96,366", R)}${poly("170,370 60,372 96,416", K)}${rect(216, 412, 8, 28, K)}${rect(252, 412, 8, 28, K)}${rect(208, 433, 26, 8, O)}${rect(246, 433, 26, 8, O)}<path d="M146 352 A102 76 0 0 1 350 352Z" fill="${B}"/><path d="M146 352 A102 72 0 0 0 350 352Z" fill="${T}"/><path d="M248 352 L350 352 A102 72 0 0 1 248 424Z" fill="${Y}"/>${poly("342,312 428,340 342,350", O)}${poly("342,350 412,352 342,378", K)}${poly("236,284 252,216 272,280", K)}${poly("268,280 296,226 304,290", R)}${roundEye(284, 326, 31, O)}${circle(190, 372, 12, C)}${circle(222, 388, 9, C)}${rect(254, 290, 70, 10, K, 16)}`,
 }
 
-const sail = (colors) =>
-  colors
-    .map((c, i) => {
-      const [a, b] = [-172 + i * 24, -148 + i * 24].map(
-        (v) => (v * Math.PI) / 180,
-      )
-      const r = 200 - (i % 2) * 34
-      return `<path d="M302 214 L${302 + Math.cos(a) * r} ${214 + Math.sin(a) * r} A${r} ${r} 0 0 1 ${302 + Math.cos(b) * r} ${214 + Math.sin(b) * r}Z" fill="${c}"/>`
-    })
-    .join("") + circle(302, 214, 20, C)
-const pillar = (x, c, d) =>
-  rect(x - 24, 334, 48, 84, c) +
-  poly(`${x - 24},334 ${x + 24},334 ${x - 24},418`, d) +
-  poly(`${x - 32},434 ${x - 10},408 ${x + 12},434`, K) +
-  poly(`${x + 2},434 ${x + 24},408 ${x + 46},434`, K)
-const dragon = {
-  wingFar: sail([K, P, B, C]),
-  wingNear: sail([R, Y, O, K]),
-  tail: `<g fill="none" stroke-width="34"><path d="M170 290 A74 74 0 0 1 84 216" stroke="${T}"/><path d="M84 218 A62 62 0 0 1 134 150" stroke="${K}"/></g>${poly("120,170 82,84 176,122", O)}`,
-  legBack: pillar(215, B, T),
-  legFront: pillar(425, O, R),
-  fire: [0, 1, 2, 3, 4]
-    .map(
-      (i) =>
-        poly(
-          `${148 + i * 52},214 ${204 + i * 52},214 ${170 + i * 54},${[110, 50, 88, 40, 104][i]}`,
-          [R, O, Y, R, O][i],
-        ) +
-        poly(
-          `${162 + i * 52},214 ${192 + i * 52},214 ${174 + i * 53},${[160, 120, 150, 116, 158][i]}`,
-          [Y, C, R, Y, C][i],
-        ),
-    )
-    .join(""),
-  body: `<path d="M124 282 A196 118 0 0 1 516 282Z" fill="${T}"/><path d="M124 280 A196 92 0 0 0 516 280Z" fill="${Y}"/><path d="M320 280 H516 A196 92 0 0 1 320 372Z" fill="${O}"/>${rect(228, 186, 86, 86, B, 14)}${circle(404, 236, 44, R)}${half(404, 236, 44, P)}${[0, 1, 2, 3, 4, 5, 6].map((i) => rect(172 + i * 44, 292, i % 3 ? 10 : 20, 70 - Math.abs(i - 3) * 9, K)).join("")}${half(178, 256, 26, K, -90)}`,
-  head: `${poly("478,120 502,16 548,108", K)}${poly("552,104 606,14 616,118", Y)}${circle(556, 190, 92, T)}${half(556, 190, 92, B, 180)}${poly("560,150 700,186 560,220", O)}${poly("560,222 684,214 574,276", R)}${[0, 1, 2, 3].map((i) => poly(`${584 + i * 26},${219} ${606 + i * 24},${218} ${596 + i * 25},${242 - i * 3}`, C)).join("")}${squareEye(520, 164, 32, 10, R)}${roundEye(596, 158, 27, O)}${circle(676, 184, 7, K)}${rect(476, 116, 80, 13, K, 18)}${rect(562, 116, 66, 13, K, -20)}`,
-}
-
 export const tools = {
   circle,
   poly,
@@ -170,5 +132,5 @@ export const tools = {
 }
 export const abstract = {
   defs: "",
-  creatures: { hopper, thrower, strong, bird, dragon },
+  creatures: { hopper, thrower, strong, bird },
 }

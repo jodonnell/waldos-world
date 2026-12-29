@@ -143,36 +143,6 @@ const bird = {
   )}${tube("M282 304 C276 280 284 270 280 254", 9)}${tube("M318 302 C326 280 318 266 328 250", 9)}${eye(280, 246, 23, 0.3)}${eye(330, 240, 27, 0.2, "#3f86b0")}<path d="M282 372 C306 366 330 362 350 352 C350 374 320 390 292 390Z" fill="#5a1226" ${st}/>${teeth(292, 370, 48, 9, 6)}`,
 }
 
-const ear = `<path d="M302 226 C250 230 176 214 146 160 C112 96 150 34 216 40 C284 46 326 120 322 206Z" fill="url(#flesh)" ${st}/><path d="M286 206 C232 204 184 184 170 142 C158 94 184 66 222 72 C262 78 288 118 290 160" fill="none" stroke="${DARK}" stroke-width="12" stroke-linecap="round"/><path d="M262 178 C222 176 206 150 212 126 C218 104 244 106 252 126 C258 146 244 158 236 150" fill="none" stroke="${LINE}" stroke-width="6" stroke-linecap="round"/><path d="M262 178 C240 176 226 164 224 150 C240 158 254 150 252 134 C264 150 270 166 262 178Z" fill="#5a1226"/><circle cx="142" cy="172" r="13" fill="none" stroke="#e2b02c" stroke-width="6"/>`
-const chicken = (x) =>
-  `<path d="M${x - 34} 326 C${x - 30} 372 ${x + 26} 372 ${x + 34} 326Z" fill="#fff4dc" ${st}/><path d="M${x} 366 V414 M${x} 414 L${x - 26} 432 M${x} 414 L${x + 6} 434 M${x} 414 L${x + 34} 430" fill="none" stroke="${LINE}" stroke-width="15" stroke-linecap="round"/><path d="M${x} 366 V414 M${x} 414 L${x - 26} 432 M${x} 414 L${x + 6} 434 M${x} 414 L${x + 34} 430" fill="none" stroke="#ffb12e" stroke-width="8" stroke-linecap="round"/>`
-const dragon = {
-  wingFar: ear,
-  wingNear: ear,
-  // It is plugged in.
-  tail:
-    tube(
-      "M168 292 C108 316 92 262 128 244 C160 228 146 188 106 196 C72 202 60 166 74 138",
-      15,
-      "#6b6b78",
-      "#2f2f3a",
-    ) +
-    `<g transform="translate(74 120) rotate(-14)"><path d="M-18 -8 h36 v24 c0 12 -36 12 -36 0Z" fill="#f2f2ea" ${st}/><path d="M-9 -8 v-24 M9 -8 v-24" stroke="${LINE}" stroke-width="11"/><path d="M-9 -9 v-22 M9 -9 v-22" stroke="#e2b02c" stroke-width="6"/></g>`,
-  legBack: chicken(215),
-  legFront: chicken(425),
-  fire: [0, 1, 2, 3, 4, 5]
-    .map((i) => {
-      const x = 166 + i * 44
-      const top = [120, 72, 104, 58, 98, 126][i]
-      return `<path d="M${x - 22} 214 C${x - 30} 180 ${x - 6} 160 ${x} ${top} C${x + 10} 160 ${x + 30} 180 ${x + 22} 214Z" fill="url(#gas)" stroke="#2436b0" stroke-width="4"/><path d="M${x - 9} 214 C${x - 12} 196 ${x - 2} 188 ${x} 168 C${x + 4} 188 ${x + 12} 196 ${x + 9} 214Z" fill="#ff9a3c"/>`
-    })
-    .join(""),
-  // A brain, sort of.
-  body: `<path d="M132 280 C116 226 164 186 210 190 C232 160 296 160 316 180 C350 158 410 168 424 194 C480 192 516 230 504 280 C512 330 460 362 416 354 C386 380 322 378 300 362 C262 382 206 374 194 350 C150 352 124 322 132 280Z" fill="url(#gum)" ${st}/><path d="M160 262 C180 236 200 262 218 238 C236 214 214 206 236 198 M178 322 C196 296 226 322 238 290 C250 262 282 288 272 246 C266 220 290 208 300 190 M256 352 C270 320 306 340 314 304 C322 272 294 262 318 238 C338 220 326 200 344 190 M346 356 C344 322 384 330 372 294 C362 266 398 262 388 230 C382 210 400 204 408 196 M420 336 C416 306 452 312 444 278 C440 256 470 252 462 224" fill="none" stroke="#8f2340" stroke-width="8" stroke-linecap="round"/><path d="M176 236 C186 216 204 210 220 212" fill="none" stroke="#ffd0d4" stroke-width="9" stroke-linecap="round"/>${eye(260, 300, 20, 1.2)}${eye(420, 270, 16, -0.6, "#3f86b0")}${eye(188, 290, 13, 2.4, "#8a4f9c")}`,
-  // An old boot that has come open at its toe.
-  head: `<path d="M456 84 C486 70 540 70 566 84 L570 164 C606 168 668 160 690 196 C694 210 690 220 684 222 L476 224 C458 180 462 130 456 84Z" fill="#8a5a34" ${st}/><path d="M476 236 L690 236 C688 262 676 272 660 274 L494 274 C480 266 474 250 476 236Z" fill="#8a5a34" ${st}/><path d="M476 224 L688 222 L690 238 L476 238Z" fill="#5a1226"/>${teeth(540, 222, 142, 17, 9)}${teeth(548, 250, 130, 13, 9, false)}<path d="M488 274 H662 L660 288 H488Z" fill="#1a0c10"/><path d="M454 84 C490 98 536 98 568 84 L568 102 C536 114 490 114 456 102Z" fill="#c48a54" ${st}/><path d="M530 120 l44 10 M530 138 l46 10 M534 156 l46 8" stroke="#fff4dc" stroke-width="7" stroke-linecap="round"/>${tube("M490 84 C484 68 500 58 492 42", 12)}${tube("M538 84 C550 70 536 58 552 44", 12)}${eye(492, 38, 25, 0.2)}${eye(556, 40, 30, 0.4, "#b0563c")}`,
-}
-
 export const tools = {
   eye,
   tube,
@@ -188,5 +158,5 @@ export const tools = {
 }
 export const weird = {
   defs: DEFS,
-  creatures: { hopper, thrower, strong, bird, dragon },
+  creatures: { hopper, thrower, strong, bird },
 }

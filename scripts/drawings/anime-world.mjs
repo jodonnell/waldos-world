@@ -78,7 +78,6 @@ export const animeWorld = {
   cloud: `${cel("M60 190 C14 190 8 138 48 126 C34 84 88 58 116 82 C130 22 222 16 240 74 C284 52 324 92 306 126 C350 134 346 190 302 190Z", "#fff", "#a9c4ff", [-10, -20], '<path d="M100 128 q22 -26 50 -8 M196 104 q26 -22 48 4 M214 150 q26 -14 44 4" fill="none" stroke="#cfe0ff" stroke-width="9" stroke-linecap="round"/>')}${twinkle(300, 50, 20)}`,
   sun: `${Array.from({ length: 12 }, (_, i) => `<path d="M164 90 L180 ${i % 2 ? 34 : 8} L196 90Z" fill="${i % 2 ? "#ff5c8a" : "#ff9a1f"}" ${st} transform="rotate(${i * 30} 180 180)"/>`).join("")}${cel("M180 80 A100 100 0 1 1 179.9 80Z", "#ffe14f", "#ff9a1f", [-10, -14])}${eye(144, 172, 0.72, 1, 16)}${eye(216, 172, 0.72, -1, 16)}${blush(110, 212)}${blush(250, 212)}${shout(180, 222, 0.7)}${glint("M100 146 q12 -30 36 -42")}`,
   rock: `${cel("M4 20 L40 8 H322 L356 22 L332 70 L262 78 L220 112 L150 84 L62 76Z", "#9d94e0", "#4d3f8f", [-8, -26])}<path d="M4 20 L40 8 H322 L356 22 L300 32 L240 24 L170 36 L96 26 L44 34Z" fill="#e4deff" ${st}/><path d="M120 50 l18 16 l-8 14 M250 46 l-14 18" fill="none" ${st}/>`,
-  ball: `<path d="M232 60 C196 74 176 58 142 54 C96 48 44 72 30 122 C24 176 74 214 126 200 C166 190 182 164 226 178 C206 156 206 148 218 134 C200 138 192 130 196 118 C204 96 218 84 232 60Z" fill="url(#hot)" transform="matrix(-1 0 0 1 240 0)" stroke="#c4203f" stroke-width="7" stroke-linejoin="round"/><circle cx="136" cy="128" r="46" fill="#fff6b0"/>${eye(124, 122, 0.42, 1, 20)}${eye(162, 122, 0.4, -1, 20)}`,
   spiky: `<path d="${Array.from({ length: 24 }, (_, i) => {
     const r = i % 2 ? 66 : 114
     const t = (i / 24) * Math.PI * 2
@@ -86,7 +85,6 @@ export const animeWorld = {
   }).join(
     " ",
   )}Z" fill="#8a35c9" ${st}/>${cel("M120 56 A64 64 0 1 1 119.9 56Z", "#b48aff", "#5b2bd6", [-8, -10])}${eye(98, 118, 0.46, 1, 20)}${eye(144, 118, 0.46, -1, 20)}<path d="M100 152 l10 -8 l10 8 l10 -8 l10 8" fill="none" ${st}/>`,
-  fire: `<path d="M32 228 C6 180 40 150 40 100 C64 120 72 138 78 158 C80 100 112 66 112 14 C156 56 158 104 156 142 C172 128 178 108 178 90 C216 130 230 180 204 228Z" fill="url(#hot)" stroke="#c4203f" stroke-width="7" stroke-linejoin="round"/><path d="M70 228 C50 196 78 180 86 160 C94 176 98 184 102 192 C104 156 122 140 124 112 C150 142 146 172 148 188 C158 180 162 172 164 164 C184 192 182 212 172 228Z" fill="#fff6b0"/>${eye(102, 200, 0.4, 1, 20)}${eye(144, 200, 0.4, -1, 20)}`,
   tree0: tree("#a5f5a0", "#48cf86", "#167a78", 0.2),
   tree1: tree("#ffe3f2", "#ff9fce", "#c4488f", 0.9),
   tree2: tree("#fff3a0", "#ffb84d", "#d9504a", 1.7),

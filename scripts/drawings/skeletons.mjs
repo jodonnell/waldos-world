@@ -1,7 +1,7 @@
 /*
  * How large each drawing is, where the game puts it, and where the parts of a creature hold on to each other. All who draw it keep to these, so that
  * the parts of one fit those of another. It looks to the right. `at` is what the game says it is
- * at: the middle of the feet, or the middle of the dragon.
+ * at: the middle of the feet.
  */
 const PAGE = { width: 480, height: 460, at: [240, 440] }
 
@@ -54,22 +54,6 @@ export const skeletons = {
     scale: 0.27,
     joints: { wingFar: [250, 335], body: [240, 365], wingNear: [225, 350] },
   },
-  dragon: {
-    width: 700,
-    height: 520,
-    at: [320, 304],
-    scale: 0.36,
-    joints: {
-      wingFar: [345, 200],
-      tail: [150, 285],
-      legBack: [215, 345],
-      legFront: [425, 345],
-      fire: [300, 185],
-      body: [320, 270],
-      head: [475, 225],
-      wingNear: [300, 205],
-    },
-  },
   ...Object.fromEntries(
     [
       ["birds", 0.42],
@@ -81,7 +65,6 @@ export const skeletons = {
       ["bolt", 0.44],
       ["skull", 0.44],
       ["saucer", 0.46],
-      ["ball", 0.3],
       ["spiky", 0.2],
     ].map(([name, scale]) => [name, prop([120, 120], scale)]),
   ),
@@ -94,14 +77,11 @@ export const skeletons = {
       ["cactus", 0.46],
       ["snail", 0.46],
       ["grass", 0.26],
-      ["fire", 0.3],
     ].map(([name, scale]) => [name, prop([120, 226], scale)]),
   ),
   // They are held by the handle, and the shots are where their heads are.
   gun: { ...prop([108, 102], 0.3), width: 360, height: 180 },
-  soaker: { ...prop([108, 102], 0.3), width: 360, height: 180 },
   bullet: { ...prop([292, 60], 0.3), width: 360, height: 120 },
-  drop: { ...prop([292, 60], 0.3), width: 360, height: 120 },
   boom: prop([120, 120], 0.5),
   puff: prop([120, 120], 0.45),
   cloud: { ...prop([180, 110], 0.55), width: 360, height: 220 },

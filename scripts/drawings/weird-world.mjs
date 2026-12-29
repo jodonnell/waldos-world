@@ -200,11 +200,7 @@ export const weirdWorld = {
   sun: `${Array.from({ length: 12 }, (_, i) => `<g transform="rotate(${i * 30} 180 180)">${i % 2 ? hand(180, 78, 0, 0.78, "#d8a02c") : tube("M180 90 L180 34", 17) + `<ellipse cx="180" cy="30" rx="6" ry="8" fill="#ffd23b" ${st} stroke-width="2"/>`}</g>`).join("")}<circle cx="180" cy="180" r="106" fill="#ffb12e" ${st}/>${eye(180, 170, 72, 1.1, "#d8842c")}<path d="M128 244 q52 30 104 0" fill="none" ${st} stroke-width="7"/>`,
   // Somebody's jaw.
   rock: `<path d="M4 20 C40 6 320 6 356 22 C350 76 300 70 262 82 C230 114 150 112 118 82 C60 76 10 70 4 20Z" fill="url(#gum)" ${st}/>${teeth(14, 6, 330, 30, 13)}${eye(134, 66, 15, 0.8)}${eye(230, 64, 13, 2.2, "#b0563c")}`,
-  // Meatball!
-  ball: `<path d="M8 90 q40 -14 70 6 M4 128 q40 10 70 0 M14 170 q40 -10 66 -8" fill="none" stroke="#f6dca4" stroke-width="12" stroke-linecap="round"/><circle cx="150" cy="124" r="76" fill="#8a4c2c" ${st}/><path d="M104 74 C140 40 210 60 222 112 C200 100 196 130 176 116 C160 134 146 100 128 112 C112 116 100 96 104 74Z" fill="#d3342b" ${st}/>${eye(128, 132, 20, 0.2)}${eye(182, 130, 24, 0.4)}<path d="M120 168 q30 -18 60 0 q-30 26 -60 0Z" fill="#5a1226" ${st}/>${teeth(132, 160, 36, 10, 4)}`,
   spiky: `${Array.from({ length: 14 }, (_, i) => `<g transform="rotate(${(i * 360) / 14} 120 120)"><path d="M106 60 L104 20 C108 4 132 4 136 20 L134 60Z" fill="#fff8e2" ${st}/><path d="M112 58 q8 -12 16 0" fill="none" stroke="#d8c08a" stroke-width="4"/></g>`).join("")}<circle cx="120" cy="120" r="66" fill="url(#gum)" ${st}/>${eye(120, 118, 38, 0.6)}`,
-  // Hot sauce, spilled.
-  fire: `<path d="M26 226 C0 180 44 150 40 104 C74 122 70 144 82 156 C78 100 116 70 110 12 C160 54 160 110 154 142 C176 128 178 106 180 88 C220 130 232 180 208 226Z" fill="#e2452c" ${st}/>${eye(92, 172, 20, 0.6)}${eye(146, 166, 24, 0.4, "#d8a02c")}<path d="M70 200 C100 190 140 190 176 200 C166 228 84 228 70 200Z" fill="#5a1226" ${st}/>${teeth(86, 197, 76, 11, 7)}${tube("M116 212 C120 232 140 228 136 210", 9, "#ff9aa2", "#e0566c")}`,
   tree0: trees[0],
   tree1: trees[1],
   tree2: trees[2],

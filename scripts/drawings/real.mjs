@@ -124,44 +124,6 @@ const bird = {
 }
 
 /* A lizard, as large as a horse, with the wings of a bat. */
-const GREEN = "mix(vec3(.07,.2,.06),vec3(.26,.42,.1),fbm(p*.03))"
-const leather = (dark) =>
-  thing(
-    `{vec3 S=vec3(300,216,0);vec3 E=vec3(270,112,6);vec3 tips[5]=vec3[5](vec3(226,30,0),vec3(168,74,4),vec3(126,126,6),vec3(116,178,6),vec3(168,222,4));
-     float sk=1e4;for(int i=0;i<4;i++){vec2 a=tips[i].xy,b=tips[i+1].xy,c=E.xy;vec2 e0=b-a,e1=c-b,e2=a-c,v0=p.xy-a,v1=p.xy-b,v2=p.xy-c;float s=sign(e0.x*e2.y-e0.y*e2.x);
-      float k=min(min(s*(v0.x*e0.y-v0.y*e0.x)/length(e0),s*(v1.x*e1.y-v1.y*e1.x)/length(e1)),s*(v2.x*e2.y-v2.y*e2.x)/length(e2));vec2 mid=(a+b)*.5+(c-(a+b)*.5)*-.35;float bite=length(p.xy-mid)-length(e0)*.52;sk=min(sk,max(-k,-bite));}
-     {vec2 a=tips[4].xy,b=S.xy,c=E.xy;vec2 e0=b-a,e1=c-b,e2=a-c,v0=p.xy-a,v1=p.xy-b,v2=p.xy-c;float s=sign(e0.x*e2.y-e0.y*e2.x);float k=min(min(s*(v0.x*e0.y-v0.y*e0.x)/length(e0),s*(v1.x*e1.y-v1.y*e1.x)/length(e1)),s*(v2.x*e2.y-v2.y*e2.x)/length(e2));sk=min(sk,-k);}
-     float an=atan(p.y-E.y,p.x-E.x);float web=max(sk,abs(p.z-5.*sin(an*7.))-1.6)*.6;
-     float vein=smoothstep(.06,.0,abs(fbm(p*.035)-.5));put(d,web,SKIN,mix(vec3(.5,.13,.06),vec3(.22,.04,.03),vein*.8)*${dark});
-     float b=sm(cap(p,S,E,12.,8.),cap(p,E,tips[0],7.,2.5),6.);for(int i=1;i<5;i++)b=sm(b,cap(p,E,tips[i],5.,1.8),4.);put(d,b,SCALE,${GREEN}*${dark});
-     put(d,cap(p,E,E+vec3(20,-24,6),4.5,.6),BONE,vec3(.16,.13,.1));}`,
-    { pace: 0.7 },
-  )
-const limb = (x) =>
-  thing(`{float b=sm(ell(p,${x}.,350.,0.,36.,34.,26.),cap(p,vec3(${x + 6}.,366,2),vec3(${x - 4}.,404,2),19.,13.),14.);b=sm(b,ell(p,${x + 10}.,422.,8.,28.,11.,20.),10.);put(d,b,SCALE,${GREEN});
-    for(int i=0;i<4;i++){vec3 c=vec3(${x + 26}.+float(i%2)*4.,424.,22.-float(i)*10.);put(d,sm(1e3,cap(p,c-vec3(10,3,0),c,6.,5.),1.),SCALE,${GREEN});put(d,cap(p,c,c+vec3(15,9,1),4.2,.5),BONE,vec3(.1,.085,.07));}}`)
-const flames = (x0, x1, top, bottom) => `
-  {float x=(q.x-${x0}.)/${x1 - x0}.;float y=(${bottom}.-q.y)/${bottom - top}.;vec3 f=vec3(q*.03,1.);f.y=q.y*.017;float w=fbm(f+vec3(fbm(f*1.6)*1.7,0,0));float inside=smoothstep(0.,.06,x)*smoothstep(1.,.94,x);float h=(.42+.62*fbm(vec3(q.x*.022,3.,1.)))*smoothstep(0.,.16,x)*smoothstep(1.,.84,x);
-   float e=smoothstep(0.,.5,(h-y)*1.5+(w-.5)*1.5)*smoothstep(-.02,.05,y);float hot=clamp((h-y)*1.7+(w-.45)*2.2,0.,1.);
-   vec3 k=mix(vec3(.75,.08,.01),vec3(1.,.45,.05),smoothstep(.1,.45,hot));k=mix(k,vec3(1.,.83,.35),smoothstep(.4,.75,hot));k=mix(k,vec3(1.,.98,.85),smoothstep(.75,1.,hot));c=vec4(k,e*inside);}`
-const dragon = {
-  wingFar: leather(0.6),
-  wingNear: leather("1."),
-  tail: thing(`{float b=cap(p,vec3(180,286,0),vec3(112,268,0),46.,30.);b=sm(b,cap(p,vec3(112,268,0),vec3(80,200,0),30.,20.),16.);b=sm(b,cap(p,vec3(80,200,0),vec3(104,140,0),20.,13.),14.);b=sm(b,cap(p,vec3(104,140,0),vec3(92,80,0),13.,3.),10.);put(d,b,SCALE,${GREEN});
-    for(int i=0;i<7;i++){float u=float(i)/6.;vec3 c=u<.5?mix(vec3(120,238,0),vec3(60,196,0),u*2.):mix(vec3(60,196,0),vec3(88,120,0),u*2.-1.);put(d,cap(p,c,c+vec3(-17.+u*4.,-13.+u*8.,0),6.,.6),BONE,vec3(.2,.16,.11));}}`),
-  legBack: limb(215),
-  legFront: limb(425),
-  fire: { paint: flames(140, 410, 20, 236) },
-  body: thing(`{float b=sm(ell(p,250.,278.,0.,112.,82.,72.),ell(p,400.,264.,0.,106.,80.,70.),46.);float belly=smoothstep(296.,322.,p.y+8.*sin(p.x*.03));vec3 k=mix(${GREEN},vec3(.72,.62,.36),belly);b-=belly*2.*abs(sin(p.x*.12));put(d,b,SCALE,k);
-    for(int i=0;i<9;i++){float u=float(i)/8.;vec3 c=vec3(168.+u*290.,214.-52.*sin(.35+u*2.4),0.);put(d,cap(p,c+vec3(0,14,0),c+vec3(-9,-14,0),8.,.7),BONE,vec3(.24,.19,.12));}}`),
-  head: thing(`{float n=cap(p,vec3(470,240,0),vec3(540,180,0),56.,48.);float b=sm(n,ell(p,556.,176.,4.,60.,50.,48.),20.);b=sm(b,cap(p,vec3(580,180,8),vec3(664,196,10),36.,22.),22.);b=sm(b,cap(p,vec3(556,222,6),vec3(646,240,8),24.,13.),14.);b=sm(b,cap(p,vec3(520,142,44),vec3(596,154,36),12.,8.),12.);
-    b=max(b,-box(spin(p,vec3(650,220,20),-.12),vec3(650,220,20),vec3(56,8,70),4.));b=max(b,-ball(p,566.,166.,56.,20.));b=max(b,-ball(p,672.,186.,30.,5.));
-    float belly=smoothstep(222.,240.,p.y);put(d,b,SCALE,mix(${GREEN},vec3(.72,.62,.36),belly));put(d,ell(p,628.,221.,6.,52.,9.,26.),WET,vec3(.36,.04,.05));
-    put(d,teeth(p,vec3(604,208,34),vec3(684,214,20),9.,4.2,16.),BONE,vec3(.92,.86,.7));put(d,teeth(p,vec3(604,236,32),vec3(660,238,20),7.,3.8,-13.),BONE,vec3(.92,.86,.7));
-    eye(d,p,566.,166.,42.,18.,vec3(1.,.42,.03),vec3(.55,.05,.85));
-    for(int s=0;s<2;s++){float z=s==0?28.:-20.;float h=cap(p,vec3(530,138,z),vec3(506,88,z+6.),14.,9.);h=sm(h,cap(p,vec3(506,88,z+6.),vec3(526,30,z+4.),9.,1.5),8.);h-=.9*sin(p.y*.7);put(d,h*.8,BONE,vec3(.5,.4,.26));}
-    for(int i=0;i<6;i++){float a=float(i);vec3 c=vec3(500.-a*8.,150.+a*17.,20.);put(d,cap(p,c,c+vec3(-34.+a*2.,-12.+a*4.,-4.),6.,.7),BONE,vec3(.26,.2,.13));}}`),
-}
 
 /* The world. */
 const crown = (balls) => `
@@ -188,7 +150,6 @@ export const real = {
   thrower,
   strong,
   bird,
-  dragon,
   tree0: thing(
     oak +
       crown([
@@ -310,18 +271,9 @@ export const real = {
     `{float b=box(p,vec3(180,46,0),vec3(170,30,60),10.);b=max(b,dot(p-vec3(180,60,0),normalize(vec3(.32,1.,.15)))-34.);b=max(b,dot(p-vec3(180,60,0),normalize(vec3(-.4,1.,.1)))-36.);b+=(.5-fbm(p*.04))*22.+abs(ns(p*.07)-.5)*8.;b=max(b,12.-p.y);put(d,b*.65,STONE,vec3(.36,.3,.27));}`,
     { pace: 0.8, moss: 0.3 },
   ),
-  // A meteor.
-  ball: thing(
-    `{float b=ball(p,156.,122.,0.,62.)-(fbm(p*.05)-.5)*26.;b+=5.*smoothstep(.35,.1,cells(p.xy*.03).x);put(d,b*.7,fbm(p*.07+5.)>.52?STONE:GLOW,fbm(p*.07+5.)>.52?vec3(.16,.11,.09):mix(vec3(.75,.06,.0),vec3(1.5,.5,.06),smoothstep(.3,.7,fbm(p*.1))));}`,
-    {
-      moss: 0,
-      paint: `{float x=(q.x-6.)/150.;float w=fbm(vec3(q.x*.014,q.y*.045,1.)+fbm(vec3(q*.03,3.)));float y=abs(q.y-122.)/(70.*pow(clamp(x,0.,1.),.55)+4.);float r=length(q-vec2(156,122));float e=smoothstep(1.05,.35,y+(w-.5)*1.9)*smoothstep(0.,.3,x)*smoothstep(172.,110.,q.x);e=max(e*step(58.,r),smoothstep(80.,60.,r)*smoothstep(56.,62.,r)*.8);vec3 k=mix(vec3(.85,.12,.01),vec3(1.,.72,.22),clamp(x*.8+w*.7-y*.5,0.,1.));c=vec4(k,e*smoothstep(238.,226.,q.x)*smoothstep(110.,92.,abs(q.y-122.)));}`,
-    },
-  ),
   // A chestnut, still in its shell.
   spiky: thing(
     `{float b=ball(p,120.,120.,0.,64.);put(d,b,SKIN,vec3(.3,.42,.08));vec3 n=normalize(p-vec3(120,120,0));for(int i=0;i<90;i++){float a=float(i);float z=1.-2.*(a+.5)/90.;float r=sqrt(1.-z*z);vec3 u=vec3(cos(a*2.4)*r,sin(a*2.4)*r,z);if(dot(u,n)>.55)put(d,cap(p,vec3(120,120,0)+u*60.,vec3(120,120,0)+u*(100.+14.*h1(vec3(a)))+vec3(3.*sin(a),3.*cos(a),0),3.6,.4)*.8,SKIN,mix(vec3(.4,.5,.12),vec3(.8,.72,.35),smoothstep(66.,108.,length(p-vec3(120,120,0)))));}}`,
     { pace: 0.6 },
   ),
-  fire: { paint: flames(10, 230, -30, 228) },
 }

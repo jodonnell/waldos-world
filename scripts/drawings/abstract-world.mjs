@@ -309,15 +309,6 @@ export const abstractWorld = {
     circle(186, 52, 17, Y) +
     half(186, 52, 17, R) +
     poly("50,30 96,30 72,62", P),
-  ball:
-    poly("8,64 110,40 96,104", O) +
-    poly("4,122 96,96 96,148", Y) +
-    poly("8,182 96,140 110,202", B) +
-    circle(148, 122, 76, R) +
-    half(148, 122, 76, O, 20) +
-    circle(148, 122, 46, Y) +
-    half(148, 122, 46, K, 200) +
-    circle(148, 122, 16, C),
   spiky:
     Array.from(
       { length: 12 },
@@ -327,13 +318,6 @@ export const abstractWorld = {
     circle(120, 120, 64, V) +
     half(120, 120, 64, P, 40) +
     roundEye(120, 120, 32, Y),
-  fire:
-    poly("18,226 92,226 44,92", R) +
-    poly("66,226 168,226 122,12", O) +
-    poly("144,226 222,226 192,84", Y) +
-    poly("88,226 150,226 120,100", C) +
-    half(120, 226, 38, K, -90) +
-    circle(120, 210, 11, O),
   tree0: trees[0],
   tree1: trees[1],
   tree2: trees[2],
