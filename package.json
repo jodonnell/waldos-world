@@ -1,0 +1,42 @@
+{
+  "name": "noname",
+  "version": "0.0.1",
+  "description": "",
+  "scripts": {
+    "test": "vitest run",
+    "prettier": "prettier -w \"{src,test,e2e}/**/*.ts\" \"*.ts\"",
+    "lint": "oxlint",
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "deploy": "scripts/deploy.sh",
+    "knip": "knip",
+    "electron": "electron electron/main.cjs",
+    "package": "npm run build && electron-builder --config electron-builder.config.cjs",
+    "typecheck": "tsc && tsc -p tsconfig.sim.json",
+    "format:check": "prettier -c \"{src,test,e2e}/**/*.ts\" \"*.ts\"",
+    "check": "npm run lint && npm run typecheck && npm run format:check && npm run knip && npm run test",
+    "test:changed": "vitest run --changed",
+    "dev:mac": "vite --host $(tailscale ip -4)",
+    "test:e2e": "playwright test"
+  },
+  "type": "module",
+  "author": "Jacob",
+  "license": "ISC",
+  "dependencies": {
+    "pixi.js": "^8.24.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "jsdom": "^31.3.0",
+    "knip": "^6.59.0",
+    "oxlint": "^1.100.0",
+    "prettier": "^3.10.3",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

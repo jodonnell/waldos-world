@@ -1,0 +1,40 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["eslint", "typescript", "unicorn", "oxc"],
+  "categories": {
+    "correctness": "error"
+  },
+  "ignorePatterns": ["dist", "node_modules"],
+  "overrides": [
+    {
+      // The rules of the game are pure. tsconfig.sim.json refuses browser globals there too.
+      "files": ["src/sim/**/*.ts"],
+      "rules": {
+        "no-restricted-globals": [
+          "error",
+          { "name": "Date", "message": "sim/ is pure: count time in steps." },
+          { "name": "globalThis", "message": "sim/ is pure: pass it in as input." }
+        ],
+        "no-restricted-properties": [
+          "error",
+          {
+            "object": "Math",
+            "property": "random",
+            "message": "sim/ gives the same result every time: use seeded numbers from random.ts."
+          }
+        ],
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["**", "!./**", "!@/src/sim/**"],
+                "message": "sim/ may import only from sim/."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

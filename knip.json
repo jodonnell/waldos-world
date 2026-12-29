@@ -1,0 +1,5 @@
+{
+  "$schema": "./node_modules/knip/schema.json",
+  "entry": ["electron/main.cjs"],
+  "ignoreBinaries": ["tailscale"]
+}
