@@ -47,6 +47,226 @@ const cross = ([x, y]: Point, size: number): Stroke[] => [
 const dot = (at: Point, size = 1.6): Stroke =>
   ring(at, size, size, INK, 2.5, INK)
 
+/** A thin, black line, as of a ballpoint. */
+const pen = (points: readonly Point[], fill?: string): Stroke[] => [
+  { ...line(points, INK, 2.6, fill), wobble: 0.8 },
+]
+
+/*
+ * The head of Jacob's own drawing, traced from its photo. A tenth of its size,
+ * the chin is at 0, 0.
+ */
+const traced = (
+  points: readonly Point[],
+  width = 2.2,
+  fill?: string,
+): Stroke => ({
+  points: points.map(([x, y]): Point => [(x - 515) / 10, (y - 850) / 10]),
+  color: INK,
+  width,
+  fill,
+  wobble: 0.45,
+})
+
+const HEAD = traced(
+  [
+    [400, 338],
+    [320, 405],
+    [240, 490],
+    [230, 560],
+    [255, 640],
+    [330, 740],
+    [430, 820],
+    [520, 853],
+    [610, 840],
+    [690, 770],
+    [745, 670],
+    [770, 570],
+    [755, 480],
+    [690, 345],
+    [620, 310],
+    [530, 295],
+    [430, 285],
+  ],
+  2.6,
+  PAPER,
+)
+const EYES = [
+  traced(
+    [
+      [445, 436],
+      [425, 418],
+      [400, 430],
+      [350, 500],
+      [343, 570],
+      [380, 620],
+      [430, 633],
+      [510, 620],
+      [575, 590],
+      [580, 520],
+      [560, 470],
+      [500, 440],
+      [440, 430],
+    ],
+    2.2,
+    "#ffffff",
+  ),
+  traced(
+    [
+      [722, 458],
+      [690, 425],
+      [655, 420],
+      [610, 460],
+      [585, 530],
+      [600, 585],
+      [640, 615],
+      [700, 620],
+      [750, 600],
+      [768, 540],
+      [755, 480],
+      [700, 428],
+    ],
+    2.2,
+    "#ffffff",
+  ),
+]
+const MOUTH = [
+  traced(
+    [
+      [730, 655],
+      [700, 625],
+      [600, 618],
+      [500, 628],
+      [400, 660],
+      [340, 710],
+      [335, 745],
+      [350, 775],
+      [430, 805],
+      [540, 823],
+      [640, 795],
+      [690, 755],
+      [705, 700],
+      [690, 650],
+      [665, 622],
+    ],
+    2.2,
+    "#ffffff",
+  ),
+  traced(
+    [
+      [470, 640],
+      [467, 708],
+      [547, 735],
+      [553, 628],
+    ],
+    1.9,
+  ),
+  traced(
+    [
+      [551, 724],
+      [610, 747],
+      [630, 690],
+      [632, 625],
+    ],
+    1.9,
+  ),
+]
+const HAIR = [
+  traced(
+    [
+      [485, 230],
+      [462, 260],
+      [475, 330],
+      [515, 360],
+    ],
+    1.9,
+  ),
+  traced(
+    [
+      [618, 247],
+      [575, 285],
+      [545, 375],
+    ],
+    1.9,
+  ),
+  traced(
+    [
+      [750, 270],
+      [730, 265],
+      [660, 310],
+      [600, 385],
+    ],
+    1.9,
+  ),
+  traced(
+    [
+      [828, 277],
+      [730, 325],
+      [643, 390],
+    ],
+    1.9,
+  ),
+  traced(
+    [
+      [370, 287],
+      [400, 330],
+      [460, 382],
+    ],
+    1.9,
+  ),
+  traced(
+    [
+      [400, 320],
+      [470, 312],
+      [508, 328],
+    ],
+    1.9,
+  ),
+]
+
+/** Round and round, a bit off each time. */
+const pupil = ([x, y]: Point, size: number): Stroke =>
+  traced(
+    Array.from({ length: 30 }, (_, index): Point => {
+      const angle = index * 1.05 + Math.sin(index * 1.7) * 0.5
+      const reach = size * (0.7 + 0.45 * Math.sin(index * index * 0.7))
+      return [x + Math.cos(angle) * reach, y + Math.sin(angle) * reach * 0.85]
+    }),
+    1.5,
+  )
+
+/** Its eyes go where it aims. */
+const face = (aim: Point, isDead: boolean): Stroke[] => {
+  const look = ([x, y]: Point): Point => [x + aim[0] * 28, y + aim[1] * 32]
+  const eye = (at: Point, size: number) =>
+    isDead
+      ? [
+          traced(
+            [
+              [at[0] - 45, at[1] - 45],
+              [at[0] + 45, at[1] + 45],
+            ],
+            2.6,
+          ),
+          traced(
+            [
+              [at[0] + 45, at[1] - 45],
+              [at[0] - 45, at[1] + 45],
+            ],
+            2.6,
+          ),
+        ]
+      : [pupil(look(at), size)]
+  return [
+    HEAD,
+    ...EYES,
+    ...eye([465, 530], 58),
+    ...eye([675, 525], 50),
+    ...MOUTH,
+    ...HAIR,
+  ]
+}
+
 const gun = (hand: Point, aim: Point, weapon: Weapon): Stroke[] => {
   const turn = Math.atan2(aim[1], aim[0])
   // Aimed backwards or up, it still isn't held upside down.
@@ -72,6 +292,9 @@ const gun = (hand: Point, aim: Point, weapon: Weapon): Stroke[] => {
   )
 }
 
+/** Large enough for the face to be seen. It is hit in less than that. */
+const KID_SIZE = 1.2
+
 export const kid = (
   player: Player,
   weapon: Weapon,
@@ -81,121 +304,104 @@ export const kid = (
   const { facing, grounded, ducking, dashLeft, vx, vy, x } = player
   const aim: Point = [player.aim.x * facing, player.aim.y]
   if (isDead) {
-    const lying = [
-      line([
-        [0, -34],
-        [0, -60],
-      ]),
-      ring([0, -72], 12, 12, INK, 3.5, PAPER),
-      ...cross([-4, -73], 3),
-      ...cross([5, -73], 3),
-      limb([0, -34], [-12, 0], 1),
-      limb([0, -34], [10, 0], 1),
-      line([
-        [-20, -50],
+    const flat = [
+      ...pen([
+        [0, -17],
         [0, -56],
-        [20, -48],
       ]),
+      ...pen([
+        [-14, -38],
+        [15, -42],
+      ]),
+      ...pen([
+        [0, -17],
+        [-13, 0],
+      ]),
+      ...pen([
+        [0, -17],
+        [9, 0],
+      ]),
+      ...place(face(aim, true), [0, -55]),
     ]
-    return place(lying, [30, -6], { turn: -Math.PI / 2 })
+    return place(flat, [50, -30], { turn: -Math.PI / 2, scale: KID_SIZE })
   }
 
-  const isRunning = grounded && Math.abs(vx) > 0 && dashLeft === 0
-  const breath = Math.sin(time / 14) * 1.2
-  let hip: Point = [0, -33]
-  let neck: Point = [0, -59 + breath]
+  let hip: Point = [0, -17]
+  let neck: Point = [0, -55 + Math.sin(time / 14)]
   let feet: readonly [Point, Point] = [
-    [-9, 0],
-    [10, 0],
+    [-15, 0],
+    [7, 0],
   ]
+  let tilt = 0
   if (ducking) {
-    hip = [-8, -15]
-    neck = [2, -27]
+    // Nearly all of it is head, so it sits down behind that.
+    hip = [-4, -8]
+    neck = [-2, -12]
     feet = [
-      [-14, 0],
-      [12, 0],
+      [-24, -1],
+      [22, -1],
     ]
   } else if (dashLeft > 0) {
-    hip = [-14, -34]
-    neck = [10, -46]
+    hip = [-34, -32]
+    neck = [-2, -44]
     feet = [
-      [-46, -30],
-      [-42, -18],
+      [-54, -30],
+      [-51, -18],
     ]
-  } else if (isRunning) {
-    const phase = (x * facing) / (RUN_SPEED * 3.7)
+    tilt = 0.35
+  } else if (grounded && Math.abs(vx) > 0) {
+    const phase = (x * facing) / (RUN_SPEED * 2.8)
     const foot = (at: number): Point => [
-      Math.sin(at) * 21,
-      -Math.max(0, Math.cos(at)) * 15,
+      Math.sin(at) * 17,
+      -Math.max(0, Math.cos(at)) * 11,
     ]
     feet = [foot(phase), foot(phase + Math.PI)]
-    const bounce = Math.abs(Math.sin(phase)) * 4
-    hip = [0, -35 + bounce]
-    neck = [7, -60 + bounce]
+    const bounce = Math.abs(Math.sin(phase)) * 5
+    hip = [-2, -20 + bounce]
+    neck = [4, -58 + bounce]
+    tilt = 0.08 + Math.sin(phase * 2) * 0.05
   } else if (!grounded) {
     feet =
       vy < 0
         ? [
-            [-14, -4],
-            [14, -18],
+            [-13, -3],
+            [12, -9],
           ]
         : [
-            [-16, -8],
-            [12, -4],
+            [-18, -10],
+            [16, -9],
           ]
+    tilt = vy < 0 ? -0.1 : 0.1
   }
-  const head: Point = [neck[0] + 2, neck[1] - 12]
-  const chest: Point = [neck[0], neck[1] + 6]
-  const hand: Point = [chest[0] + aim[0] * 22, chest[1] + aim[1] * 22]
+  const shoulder: Point = [
+    neck[0] + (hip[0] - neck[0]) * 0.35,
+    neck[1] + (hip[1] - neck[1]) * 0.35,
+  ]
+  const hand: Point =
+    aim[1] < 0
+      ? [shoulder[0] + 36, shoulder[1] - 8]
+      : [shoulder[0] + aim[0] * 25, shoulder[1] + aim[1] * 25]
   const speedLines =
     dashLeft > 0
-      ? [-58, -44, -30].map((y) =>
-          line(
-            [
-              [-64, y],
-              [-100, y],
-            ],
-            "#8a8a99",
-            2.5,
-          ),
+      ? [-74, -52, -28].flatMap((y) =>
+          pen([
+            [-62, y],
+            [-98, y],
+          ]),
         )
       : []
-  return [
+  const strokes = [
     ...speedLines,
-    limb(hip, feet[0], -1),
-    limb(hip, feet[1], -1),
-    line([hip, neck]),
-    ring(head, 12, 12, INK, 3.5, PAPER),
-    dot([head[0] + 3, head[1] - 2]),
-    dot([head[0] + 8, head[1] - 2]),
-    line(
-      grounded
-        ? [
-            [head[0] + 2, head[1] + 5],
-            [head[0] + 8, head[1] + 4],
-          ]
-        : [
-            [head[0] + 4, head[1] + 4],
-            [head[0] + 7, head[1] + 6],
-            [head[0] + 8, head[1] + 3],
-          ],
-      INK,
-      2.5,
-    ),
-    // Three hairs.
-    ...[-5, 0, 5].map((at) =>
-      line(
-        [
-          [head[0] + at, head[1] - 11],
-          [head[0] + at * 1.5 - 3, head[1] - 19],
-        ],
-        INK,
-        2.5,
-      ),
-    ),
-    limb(chest, hand, 1, 12),
+    ...pen([hip, feet[0]]),
+    ...pen([hip, feet[1]]),
+    ...pen([neck, hip]),
+    // The other arm sticks out behind.
+    ...pen([shoulder, [shoulder[0] - 14, shoulder[1] + (grounded ? 2 : -8)]]),
+    ...place(face(aim, false), neck, { turn: tilt }),
+    ...pen([shoulder, hand]),
     ...gun(hand, aim, weapon),
   ]
+  return place(strokes, [0, 0], { scale: KID_SIZE })
 }
 
 const SPIKY: Point[] = [

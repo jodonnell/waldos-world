@@ -8,6 +8,8 @@ export type Stroke = Readonly<{
   width: number
   /** Colors in what the line goes around. */
   fill?: string
+  /** How unsteady the hand is, if it isn't as usual: less for small things. */
+  wobble?: number
 }>
 
 export const INK = "#33333d"
@@ -127,9 +129,8 @@ type Pen = Readonly<{
 /** Draws a line with an unsteady hand. Another seed is another try at it. */
 export const trace = (
   pen: Pen,
-  { points }: Stroke,
+  { points, wobble = WOBBLE }: Stroke,
   seed: number,
-  wobble = WOBBLE,
 ): void => {
   const shaky: Point[] = []
   const add = (x: number, y: number) => {
