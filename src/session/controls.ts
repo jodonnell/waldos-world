@@ -2,7 +2,7 @@ import type { Input } from "@/src/sim/input"
 
 type Action = keyof Input
 
-/** As in Cuphead, with WASD too. */
+/** For the arrows with Z and X, as in Cuphead, and for WASD with the mouse. */
 const KEYS: Readonly<Record<string, Action>> = {
   ArrowLeft: "left",
   ArrowRight: "right",
@@ -15,10 +15,14 @@ const KEYS: Readonly<Record<string, Action>> = {
   KeyZ: "jump",
   Space: "jump",
   KeyX: "shoot",
+  KeyF: "shoot",
   ShiftLeft: "dash",
   ShiftRight: "dash",
   KeyC: "lock",
 }
+
+/** The left button, and the right one. */
+const MOUSE: Readonly<Record<number, Action>> = { 0: "shoot", 2: "lock" }
 
 /** Numbers of the standard gamepad, which has an Xbox pad's buttons. */
 const BUTTONS: readonly (readonly [number, Action])[] = [
@@ -49,6 +53,7 @@ export const createControls = (
   pads: () => readonly (Pad | null)[] = () => navigator.getGamepads(),
 ): Controls => {
   const held = new Set<string>()
+  const clicked = new Set<Action>()
   const tapped = new Set<Action>()
 
   const down = (event: KeyboardEvent) => {
@@ -59,14 +64,28 @@ export const createControls = (
     if (!event.repeat) tapped.add(action)
   }
   const up = (event: KeyboardEvent) => held.delete(event.code)
-  const letGo = () => held.clear()
+  const mouseDown = ({ button }: MouseEvent) => {
+    const action = MOUSE[button]
+    if (!action) return
+    clicked.add(action)
+    tapped.add(action)
+  }
+  const mouseUp = ({ button }: MouseEvent) => clicked.delete(MOUSE[button])
+  const noMenu = (event: Event) => event.preventDefault()
+  const letGo = () => {
+    held.clear()
+    clicked.clear()
+  }
+  window.addEventListener("mousedown", mouseDown)
+  window.addEventListener("mouseup", mouseUp)
+  window.addEventListener("contextmenu", noMenu)
   window.addEventListener("keydown", down)
   window.addEventListener("keyup", up)
   window.addEventListener("blur", letGo)
 
   return {
     read() {
-      const actions = new Set(tapped)
+      const actions = new Set([...tapped, ...clicked])
       tapped.clear()
       for (const code of held) actions.add(KEYS[code])
       for (const pad of pads()) {
@@ -93,6 +112,9 @@ export const createControls = (
       }
     },
     stop() {
+      window.removeEventListener("mousedown", mouseDown)
+      window.removeEventListener("mouseup", mouseUp)
+      window.removeEventListener("contextmenu", noMenu)
       window.removeEventListener("keydown", down)
       window.removeEventListener("keyup", up)
       window.removeEventListener("blur", letGo)

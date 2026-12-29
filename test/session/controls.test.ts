@@ -36,6 +36,22 @@ it("reads the keys of Cuphead", () => {
   expect(controls.read().shoot).toBe(false)
 })
 
+it("shoots with F and the left mouse button, and aims with the right", () => {
+  const mouse = (type: "mousedown" | "mouseup", button: number) =>
+    window.dispatchEvent(new MouseEvent(type, { button }))
+  key("keydown", "KeyF")
+  expect(controls.read().shoot).toBe(true)
+  key("keyup", "KeyF")
+  expect(controls.read().shoot).toBe(false)
+
+  mouse("mousedown", 0)
+  mouse("mousedown", 2)
+  controls.read()
+  expect(controls.read()).toMatchObject({ shoot: true, lock: true })
+  mouse("mouseup", 0)
+  expect(controls.read()).toMatchObject({ shoot: false, lock: true })
+})
+
 it("reads the gamepad: its buttons, its stick and its D-pad", () => {
   buttons = new Set([0, 3, 5, 14])
   axes = [0.1, -0.9]
