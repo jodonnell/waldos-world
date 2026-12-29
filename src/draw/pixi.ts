@@ -30,6 +30,7 @@ import {
 } from "./doodle/strokes"
 import { createBackground } from "./background"
 import { createCamera } from "./camera"
+import { createFeelings } from "./feelings"
 import { createEffects } from "./effects"
 import { createWorld } from "./paint/world"
 import { createAnime } from "./anime"
@@ -325,10 +326,14 @@ export const createPixiView = async (): Promise<View> => {
 
   const camera = createCamera()
   const effects = createEffects()
+  const feelings = createFeelings()
   let stillKey = ""
 
   return {
-    see: effects.see,
+    see(game) {
+      effects.see(game)
+      feelings.see(game)
+    },
     draw(before, game, alpha) {
       const { width, height, scale, pixels } = fitPage(app.canvas)
       if (
@@ -457,6 +462,7 @@ export const createPixiView = async (): Promise<View> => {
           { ...player, ...at },
           game.weapon,
           isDead,
+          feelings.now(game),
           time,
           Math.max(0, (game.reload - SHOOT_EVERY + 4) / 4),
         )

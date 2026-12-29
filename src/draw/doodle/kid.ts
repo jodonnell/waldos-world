@@ -1,6 +1,8 @@
 import { RUN_SPEED, type Player } from "@/src/sim/player"
 import type { Weapon } from "@/src/sim/shots"
+import type { Feeling } from "../feelings"
 import { DARK, flat, over } from "./beauty"
+import { flame } from "./figures"
 import {
   burst,
   INK,
@@ -329,46 +331,332 @@ const LIP = tint(
   ],
   "#d98d8077",
 )
-/** Its eyes go where it aims. */
-const face = (aim: Point, isDead: boolean): Stroke[] => {
-  const look = ([x, y]: Point): Point => [x + aim[0] * 28, y + aim[1] * 32]
-  const eye = (at: Point, size: number) =>
-    isDead
-      ? [
-          traced(
+const BLUSH = "#ee6a5f66"
+const THROAT = "#6e1b2c"
+/** Middles of its eyes. */
+const PUPILS: readonly Point[] = [
+  [465, 530],
+  [675, 525],
+]
+
+/** Larger or smaller around a middle, also if it isn't as high as wide. */
+const sized = (stroke: Stroke, [x, y]: Point, wide: number, high = wide) => {
+  const [middleX, middleY] = [(x - 515) / 10, (y - 850) / 10]
+  return {
+    ...stroke,
+    points: stroke.points.map(([a, b]): Point => [
+      middleX + (a - middleX) * wide,
+      middleY + (b - middleY) * high,
+    ]),
+  }
+}
+const thick = (...points: Point[]): Stroke => ({
+  ...traced(points, 3.4),
+  color: DARK,
+  isBrushed: true,
+})
+
+type Eyes = "open" | "wide" | "narrow" | "shut" | "smiling" | "tired" | "dead"
+type Mouth = "teeth" | "scream" | "grin" | "wobbly" | "yawn"
+type Brows = "none" | "angry" | "worried" | "raised"
+type Look = Readonly<{
+  eyes: Eyes
+  mouth: Mouth
+  brows: Brows
+  /** How far its hair stands up, from 0 to 1. */
+  hair: number
+}>
+
+const LOOKS: Readonly<Record<Feeling["kind"], Look>> = {
+  calm: { eyes: "open", mouth: "teeth", brows: "none", hair: 0 },
+  fierce: { eyes: "narrow", mouth: "teeth", brows: "angry", hair: 0 },
+  glad: { eyes: "smiling", mouth: "grin", brows: "none", hair: 0 },
+  cheering: { eyes: "smiling", mouth: "grin", brows: "raised", hair: 0.3 },
+  startled: { eyes: "wide", mouth: "scream", brows: "raised", hair: 1 },
+  afraid: { eyes: "wide", mouth: "wobbly", brows: "worried", hair: 0.45 },
+  bracing: { eyes: "shut", mouth: "teeth", brows: "worried", hair: 0.2 },
+  ashamed: { eyes: "open", mouth: "wobbly", brows: "raised", hair: 0 },
+  panicking: { eyes: "wide", mouth: "scream", brows: "worried", hair: 1 },
+  burnt: { eyes: "wide", mouth: "scream", brows: "worried", hair: 1 },
+  hurt: { eyes: "shut", mouth: "scream", brows: "angry", hair: 0.7 },
+  bored: { eyes: "tired", mouth: "wobbly", brows: "none", hair: 0 },
+}
+
+/** It yawns for a part of the time that it is bored. */
+const YAWN = { every: 300, steps: 110 }
+const isYawning = ({ kind, age }: Feeling) =>
+  kind === "bored" && age % YAWN.every < YAWN.steps
+/** Now and then its eyes are shut for a moment. */
+const isBlinking = (time: number) => time % 190 < 7
+
+const eyesOf = (kind: Eyes, look: Point, time: number): Stroke[] => {
+  if (kind === "dead") {
+    return PUPILS.flatMap(([x, y]) => [
+      thick([x - 45, y - 45], [x + 45, y + 45]),
+      thick([x + 45, y - 45], [x - 45, y + 45]),
+    ])
+  }
+  if (kind === "shut") {
+    return [
+      thick([385, 462], [532, 532], [382, 598]),
+      thick([752, 462], [612, 530], [750, 596]),
+    ]
+  }
+  if (kind === "smiling") {
+    return [
+      thick([368, 575], [410, 492], [462, 468], [520, 500], [556, 580]),
+      thick([600, 578], [636, 495], [680, 468], [722, 498], [752, 572]),
+    ]
+  }
+  const size = kind === "wide" ? 1.22 : 1
+  const small = kind === "wide" ? 0.48 : 1
+  const whites = EYES.map((white, index) => sized(white, PUPILS[index], size))
+  const tremble = kind === "wide" ? Math.sin(time * 1.9) * 5 : 0
+  const pupils = PUPILS.map(([x, y], index) =>
+    pupil(
+      [x + look[0] * 38 + tremble, y + look[1] * 40],
+      (index === 0 ? 58 : 50) * small,
+    ),
+  )
+  // Its lids hang over them, or it looks from under them.
+  const low = kind === "tired" ? 535 : kind === "narrow" ? 478 : 0
+  const lids =
+    low === 0
+      ? []
+      : [
+          tint(
             [
-              [at[0] - 45, at[1] - 45],
-              [at[0] + 45, at[1] + 45],
+              [336, 412],
+              [592, 432],
+              [586, low + 6],
+              [336, low],
             ],
-            2.6,
+            SKIN,
           ),
-          traced(
+          tint(
             [
-              [at[0] + 45, at[1] - 45],
-              [at[0] - 45, at[1] + 45],
+              [590, 432],
+              [738, 440],
+              [748, low],
+              [588, low + 6],
             ],
-            2.6,
+            SKIN,
           ),
+          thick([342, low], [460, low + 9], [584, low + 6]),
+          thick([590, low + 6], [680, low + 8], [752, low]),
         ]
-      : [pupil(look(at), size)]
-  const [mouth, ...teeth] = MOUTH
+  return [
+    ...whites.map((white) => flat(white, "#fffdf6")),
+    ...(kind === "wide" ? [] : LIDS),
+    ...whites.map(over),
+    ...pupils,
+    ...lids,
+  ]
+}
+
+const mouthOf = (kind: Mouth, time: number): Stroke[] => {
+  const [whole, ...teeth] = MOUTH
+  if (kind === "teeth") {
+    return [
+      flat(whole, "#fbeee0"),
+      // Its lower lip is in the shadow.
+      LIP,
+      ...teeth.map(({ points, ...tooth }) =>
+        flat({ ...tooth, points: [...points, [3.8, -22.2]] }, "#ffffff"),
+      ),
+      ...MOUTH.map(over),
+    ]
+  }
+  if (kind === "wobbly") {
+    const wave = Array.from({ length: 9 }, (_, index): Point => [
+      425 + index * 29,
+      726 + Math.sin(index * 1.9 + time * 0.5) * 15,
+    ])
+    return [thick(...wave)]
+  }
+  const shape: Point[] =
+    kind === "grin"
+      ? [
+          [345, 648],
+          [450, 672],
+          [560, 676],
+          [735, 634],
+          [712, 730],
+          [640, 806],
+          [530, 832],
+          [425, 806],
+          [362, 735],
+          [345, 648],
+        ]
+      : kind === "yawn"
+        ? [
+            [470, 650],
+            [540, 632],
+            [608, 655],
+            [630, 740],
+            [595, 830],
+            [535, 852],
+            [475, 828],
+            [450, 740],
+            [470, 650],
+          ]
+        : [
+            [385, 655],
+            [470, 630],
+            [600, 628],
+            [690, 655],
+            [716, 745],
+            [672, 850],
+            [545, 893],
+            [420, 862],
+            [362, 760],
+            [385, 655],
+          ]
+  const mouth = traced(shape, 2.4, THROAT)
+  const low = kind === "grin" ? 806 : 850
+  const tongue: Point[] = [
+    [445, low - 22],
+    [530, low - 62],
+    [630, low - 26],
+    [600, low + 12],
+    [530, low + 20],
+    [470, low + 8],
+  ]
+  // The same two teeth are always there.
+  const drop = kind === "grin" ? 742 : 712
+  const two: Point[][] = [
+    [
+      [468, 652],
+      [472, drop],
+      [544, drop + 12],
+      [552, 652],
+    ],
+    [
+      [552, 652],
+      [552, drop + 10],
+      [612, drop + 12],
+      [630, 652],
+    ],
+  ]
+  return [
+    flat(mouth),
+    tint(tongue, "#e0696b"),
+    ...(kind === "yawn"
+      ? []
+      : two.flatMap((tooth) => [
+          flat(traced(tooth), "#ffffff"),
+          over(traced(tooth, 1.9)),
+        ])),
+    over(mouth),
+  ]
+}
+
+const browsOf = (kind: Brows): Stroke[] => {
+  switch (kind) {
+    case "none":
+      return []
+    case "angry":
+      return [
+        thick([352, 392], [460, 428], [572, 482]),
+        thick([770, 390], [690, 428], [598, 482]),
+      ]
+    case "worried":
+      return [
+        thick([335, 438], [420, 392], [530, 372]),
+        thick([782, 436], [720, 392], [634, 372]),
+      ]
+    case "raised":
+      return [
+        thick([350, 382], [440, 338], [540, 366]),
+        thick([628, 366], [700, 338], [774, 380]),
+      ]
+  }
+}
+
+/** It is drawn by how it feels, but for when it is dead. */
+const face = (feeling: Feeling | null, look: Point, time: number): Stroke[] => {
+  const kind = feeling?.kind ?? "calm"
+  const { eyes, mouth, brows, hair } = LOOKS[kind]
+  const yawns = feeling !== null && isYawning(feeling)
+  const blinks = isBlinking(time) && ["open", "narrow", "tired"].includes(eyes)
+  const isShut = yawns || blinks
+  const isRed = kind === "ashamed" || kind === "burnt"
+  // One more hit, and it is over: that shows while there is nothing worse.
+  const isWorried =
+    feeling?.isWeak === true && brows === "none" && mouth === "teeth"
+  const isSweating =
+    isWorried || kind === "afraid" || kind === "ashamed" || kind === "bracing"
+  /** Its hair grows out of the top of its head, which stays where it is. */
+  const stand = ({ points, ...each }: Stroke, index: number): Stroke => ({
+    ...each,
+    points: points.map(([x, y]): Point => {
+      const much = hair * Math.max(0, -46 - y)
+      return [
+        x + Math.sin(time * 1.3 + index) * hair * 0.8,
+        y - much * 1.5 - hair * 2,
+      ]
+    }),
+  })
+  const drop = (time * 1.1) % 60
   return [
     flat(HEAD),
     ...SHADOWS,
     over(HEAD),
-    ...EYES.map((white) => flat(white, "#fffdf6")),
-    ...LIDS,
-    ...EYES.map(over),
-    ...eye([465, 530], 58),
-    ...eye([675, 525], 50),
-    flat(mouth, "#fbeee0"),
-    // Its lower lip is in the shadow.
-    LIP,
-    ...teeth.map(({ points, ...tooth }) =>
-      flat({ ...tooth, points: [...points, [3.8, -22.2]] }, "#ffffff"),
+    ...(isRed
+      ? [
+          tint(
+            [
+              [330, 625],
+              [400, 605],
+              [440, 650],
+              [380, 690],
+              [322, 670],
+            ],
+            BLUSH,
+          ),
+          tint(
+            [
+              [660, 625],
+              [725, 605],
+              [752, 640],
+              [715, 685],
+              [660, 665],
+            ],
+            BLUSH,
+          ),
+        ]
+      : []),
+    ...(feeling === null
+      ? eyesOf("dead", look, time)
+      : isShut
+        ? [
+            thick([350, 545], [450, 575], [570, 548]),
+            thick([598, 548], [680, 572], [762, 540]),
+          ]
+        : eyesOf(eyes, look, time)),
+    ...mouthOf(yawns ? "yawn" : mouth, time),
+    ...browsOf(
+      blinks || feeling === null ? "none" : isWorried ? "worried" : brows,
     ),
-    ...MOUTH.map(over),
-    ...HAIR.map(over),
+    ...HAIR.map(stand).map(over),
+    ...(isSweating
+      ? [
+          {
+            ...traced(
+              [
+                [262, 400 + drop * 3],
+                [240, 445 + drop * 3],
+                [262, 465 + drop * 3],
+                [284, 445 + drop * 3],
+                [262, 400 + drop * 3],
+              ],
+              1.5,
+              "#a9dcf5",
+            ),
+            alpha: 1 - drop / 70,
+          },
+        ]
+      : []),
   ]
 }
 
@@ -426,6 +714,44 @@ const gun = (
   return place(thrown, hand, { turn })
 }
 
+/** The hand before its eyes, over one of them: it does look with the other. */
+const covering = ([x, y]: Point): Stroke[] => {
+  const [middleX, middleY] = [x - 6, y - 33]
+  return [
+    { ...ring([middleX, middleY], 12, 10.5, DARK, 2.6, SKIN), wobble: 0.5 },
+    ...[-5, 1, 7].map((at) => ({
+      ...line(
+        [
+          [middleX + at, middleY - 9],
+          [middleX + at - 1, middleY + 1],
+        ],
+        DARK,
+        2,
+      ),
+      isBrushed: true,
+    })),
+  ]
+}
+
+/** What is over its head as it is startled. */
+const alarm = ([x, y]: Point, age: number): Stroke[] => {
+  const up = y - 74 - Math.min(8, age)
+  const mark = (points: Point[]) => ({
+    ...line(points, "#d8392b", 6),
+    isBrushed: true,
+  })
+  return [
+    mark([
+      [x + 3, up - 22],
+      [x + 1, up],
+    ]),
+    mark([
+      [x, up + 10],
+      [x + 1, up + 12],
+    ]),
+  ]
+}
+
 /** Large enough for the face to be seen. It is hit in less than that. */
 const KID_SIZE = 1.2
 
@@ -433,11 +759,14 @@ export const kid = (
   player: Player,
   weapon: Weapon,
   isDead: boolean,
+  feeling: Feeling,
   time: number,
   /** How much of the kick of a shot is left, from 1 to 0. */
   kick = 0,
 ): Stroke[] => {
+  const { kind, age, look } = feeling
   const { facing, grounded, ducking, dashLeft, vx, vy, x } = player
+  const eyes: Point = [look.x * facing, look.y]
   const aim: Point = [player.aim.x * facing, player.aim.y]
   if (isDead) {
     const lying = [
@@ -457,7 +786,7 @@ export const kid = (
         [0, -17],
         [9, 0],
       ]),
-      ...place(face(aim, true), [0, -55]),
+      ...place(face(null, [0, 0], time), [0, -55]),
     ]
     return place(lying, [50, -30], { turn: -Math.PI / 2, scale: KID_SIZE })
   }
@@ -509,6 +838,20 @@ export const kid = (
           ]
     tilt = vy < 0 ? -0.1 : 0.1
   }
+  if (kind === "hurt") tilt -= 0.3 * Math.max(0, 1 - age / 40)
+  if (kind === "bored" && grounded && !ducking) {
+    // It taps with its foot, and its head hangs.
+    feet = [feet[0], [9, Math.sin(time * 0.35) > 0 ? -4 : 0]]
+    tilt += 0.1
+  }
+  if (kind === "afraid" && grounded && vx === 0 && !ducking) {
+    // Its knees knock.
+    feet = [
+      [-9 + Math.sin(time * 1.7) * 2, 0],
+      [5 - Math.sin(time * 1.7) * 2, 0],
+    ]
+    neck = [neck[0] - 3, neck[1] + 4]
+  }
   const shoulder: Point = [
     neck[0] + (hip[0] - neck[0]) * 0.35,
     neck[1] + (hip[1] - neck[1]) * 0.35,
@@ -517,6 +860,45 @@ export const kid = (
     aim[1] < 0
       ? [shoulder[0] + 36, shoulder[1] - 8]
       : [shoulder[0] + aim[0] * 25, shoulder[1] + aim[1] * 25]
+  const isStill = grounded && !ducking && dashLeft === 0 && vx === 0
+  const covers = kind === "ashamed"
+  const swing = Math.sin(time * 0.9)
+  /** Its free arm, by the elbow, from its shoulder. */
+  const otherArm = (
+    kind === "cheering"
+      ? [
+          [-14, -8],
+          [-20 + swing * 4, -40],
+        ]
+      : kind === "glad"
+        ? [
+            [-16, 2],
+            [-18, -20 + swing * 5],
+          ]
+        : kind === "panicking" || kind === "burnt"
+          ? [
+              [-15, -4 + swing * 12],
+              [-26, -10 - swing * 20],
+            ]
+          : kind === "startled" || kind === "hurt"
+            ? [
+                [-17, -4],
+                [-27, -22],
+              ]
+            : kind === "afraid"
+              ? [
+                  [-10, 11],
+                  [3, 4],
+                ]
+              : covers
+                ? [
+                    [-25, 0],
+                    [neck[0] - shoulder[0] - 12, neck[1] - shoulder[1] - 24],
+                  ]
+                : [[-14, grounded ? 2 : -8]]
+  ).map(([x, y]): Point => [shoulder[0] + x, shoulder[1] + y])
+  const hop =
+    kind === "cheering" && isStill ? -Math.abs(Math.sin(time * 0.16)) * 26 : 0
   const speedLines =
     dashLeft > 0
       ? [-74, -52, -28].flatMap((y) =>
@@ -532,10 +914,30 @@ export const kid = (
     limb([hip, feet[1]]),
     limb([neck, hip]),
     // The other arm sticks out behind.
-    limb([shoulder, [shoulder[0] - 14, shoulder[1] + (grounded ? 2 : -8)]]),
-    ...place(face(aim, false), neck, { turn: tilt }),
+    ...(covers ? [] : [limb([shoulder, ...otherArm])]),
+    ...place(face(feeling, eyes, time), neck, { turn: tilt }),
+    ...(covers ? [limb([shoulder, ...otherArm]), ...covering(neck)] : []),
     limb([shoulder, hand]),
     ...gun(hand, aim, weapon, kick),
+    ...(kind === "burnt" ? place(flame(17, time), [hip[0] - 9, hip[1]]) : []),
+    ...(kind === "startled" && age < 32 ? alarm(neck, age) : []),
   ]
-  return place(strokes, [0, 0], { scale: KID_SIZE })
+  // It is flat for a moment as it is startled, and then too long.
+  const spring =
+    kind === "startled" || kind === "hurt"
+      ? Math.exp(-age / 9) * Math.cos(age * 0.5) * -0.22
+      : 0
+  const shiver =
+    kind === "afraid" || kind === "bracing" ? Math.sin(time * 2.3) * 1.3 : 0
+  return place(strokes, [shiver, hop], { scale: KID_SIZE }).map((stroke) =>
+    spring === 0
+      ? stroke
+      : {
+          ...stroke,
+          points: stroke.points.map(([a, b]): Point => [
+            a * (1 - spring * 0.7),
+            b * (1 + spring),
+          ]),
+        },
+  )
 }
