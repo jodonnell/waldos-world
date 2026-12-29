@@ -112,6 +112,10 @@ export const ROUND = FORM[FORM.length - 1].to
 export const sectionAt = (step: number): Section =>
   (FORM.find(({ to }) => step < to) ?? FORM[0]).name
 
+/** The step of a round in which it is played for the first time. */
+export const startOf = (section: Section): number =>
+  FORM.find(({ name }) => name === section)!.from
+
 const CHORDS = FORM.flatMap(({ name, from }) =>
   chords(SECTIONS[name].chords, from),
 )

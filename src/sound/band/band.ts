@@ -116,10 +116,14 @@ export const createBand = (context: BaseAudioContext, out: AudioNode) => {
   let isTalking = false
 
   return {
-    /** Makes one more note that will be needed, as all at once would take too long. */
+    /**
+     * Makes one more note that will be needed, as all at once would take too long. Tells
+     * whether there was one left.
+     */
     prepare() {
       const next = needed.pop()
       if (next) bufferOf(...next)
+      return next !== undefined
     },
     /** Call it again and again. While nobody does, they wait. */
     play(hasWaldo: boolean, crew: Crew) {
