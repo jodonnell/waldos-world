@@ -12,6 +12,7 @@ import { chromium } from "@playwright/test"
 import { builder } from "./builder.mjs"
 import { eater } from "./eater.mjs"
 import { paper } from "./morgan.mjs"
+import { shifter } from "./shifter.mjs"
 import { toppler } from "./toppler.mjs"
 
 const OUT = new URL("../../assets/duels/", import.meta.url)
@@ -54,6 +55,7 @@ mkdirSync(OUT, { recursive: true })
 for (const [name, { defs, pieces }] of Object.entries({
   builder,
   eater,
+  shifter,
   toppler,
 })) {
   const { sized, height } = pack(pieces)
