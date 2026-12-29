@@ -1,10 +1,14 @@
 import { Application, Container, Graphics, Text } from "pixi.js"
+import type { Beast } from "@/src/sim/beast"
+import type { Goon } from "@/src/sim/goon"
 import { SHOOT_EVERY, type Game } from "@/src/sim/game"
+import { grown } from "@/src/sim/evolve"
 import { LEVEL } from "@/src/sim/level"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
 import type { Weapon } from "@/src/sim/shots"
 import { GROUND_Y, LAVA_Y, PAGE_HEIGHT, PAGE_WIDTH } from "@/src/sim/terrain"
-import { badGuy, beastDoodle, hazard, kid } from "./doodle/figures"
+import { hazard, kid } from "./doodle/figures"
+import { foeDoodle, goonDoodle } from "./doodle/foes"
 import {
   FONT,
   groundLine,
@@ -26,10 +30,20 @@ import {
 import { createBackground } from "./background"
 import { createCamera } from "./camera"
 import { createEffects } from "./effects"
-import { createPolish } from "./polish"
 import { createWorld } from "./paint/world"
 import { fitPage } from "./fit"
-import { between, boil, pencil, rocksDrawn, shaking, type View } from "./view"
+import {
+  between,
+  boil,
+  pencil,
+  rocksDrawn,
+  shaking,
+  touchUp,
+  type View,
+} from "./view"
+
+/** Bad guys are drawn anew after so many steps. */
+const STEPS_PER_DRAWING = 3
 
 /** Where the ground is on the screen, however near it is seen. */
 const GROUND_AT = 600
@@ -153,7 +167,9 @@ export const createPixiView = async (): Promise<View> => {
     note.position.set(...at)
     world.addChild(note)
   }
-  world.addChild(moving)
+  const foePens = new Container()
+  const front = new Graphics()
+  world.addChild(moving, foePens, front)
   page.addChild(world)
   app.stage.addChild(page)
 
@@ -276,9 +292,31 @@ export const createPixiView = async (): Promise<View> => {
     })
   }
 
+  /** One that is drawn by itself, and moved between one drawing and the next. */
+  const figures = new Map<string, { pen: Graphics; drawn: string }>()
+  const drawFoe = (
+    name: string,
+    foe: Goon | Beast,
+    at: Readonly<{ x: number; y: number }>,
+    time: number,
+    seed: number,
+    doodle: () => readonly Stroke[],
+  ) => {
+    const known = figures.get(name)
+    const pen = known?.pen ?? foePens.addChild(new Graphics())
+    pen.position.set(at.x, at.y)
+    pen.scale.x = foe.facing
+    // Not all of them in the same frame, as there can be a lot to draw.
+    const turn = Math.floor((time + name.length) / STEPS_PER_DRAWING)
+    const drawn = [turn, foe.mood, foe.hurt > 3].join()
+    if (known?.drawn === drawn) return
+    figures.set(name, { pen, drawn })
+    pen.clear()
+    draw(pen, doodle(), seed)
+  }
+
   const camera = createCamera()
-  const polish = createPolish()
-  const effects = createEffects(polish.ofGoon)
+  const effects = createEffects()
   let stillKey = ""
 
   return {
@@ -316,17 +354,11 @@ export const createPixiView = async (): Promise<View> => {
       const needed = pencil(game, time)
       const passed = Math.max(0, Math.min(5, time - drawnUpTo))
       const view = { left, right: left + PAGE_WIDTH / zoom }
-      polish.pass(game, passed, view)
-      const worked = polish.at(game)
       const tip = background.pass(
         passed,
         view,
         at.x,
-        needed ??
-          (worked && {
-            x: worked.x + Math.sin(time * 0.5) * 30,
-            y: worked.y + Math.sin(time * 0.34) * 26,
-          }),
+        needed ?? touchUp(game, time, view),
       )
       drawnUpTo = time
 
@@ -363,40 +395,44 @@ export const createPixiView = async (): Promise<View> => {
       }
 
       moving.clear()
+      front.clear()
       for (const [{ at: spot, doodle }, part] of background.begun()) {
         const strokes = drawnSoFar(place(doodle(time), spot), part)
         draw(moving, strokes, seed + spot[0])
       }
-      const drawPencil = () => {
+      const drawPencil = (pen: Graphics) => {
         if (!tip) return
         const doodle = place(pencilDoodle(), [tip.x, tip.y], { scale: 1.2 })
-        draw(moving, doodle, 1)
+        draw(pen, doodle, 1)
       }
       // It is in front only when it matters to who plays.
-      if (!needed) drawPencil()
+      if (!needed) drawPencil(moving)
+      const shown = new Set<string>()
       for (const goon of game.goons) {
         // Each keeps to its own ground, by which it is known again.
+        const { kind, min } = goon
         const was = before.goons.find(
-          ({ kind, min }) => kind === goon.kind && min === goon.min,
+          (each) => each.kind === kind && each.min === min,
         )
-        const { x, y } = between(was ?? null, goon, alpha)
-        const flip = goon.facing < 0
-        draw(
-          moving,
-          place(badGuy(goon, time, polish.ofGoon(goon)), [x, y], { flip }),
-          seed,
+        if (goon.x < view.left - 150 || goon.x > view.right + 150) continue
+        const name = `${kind} ${min}`
+        shown.add(name)
+        drawFoe(name, goon, between(was ?? null, goon, alpha), time, seed, () =>
+          goonDoodle(goon, time, game.seen),
         )
       }
       if (game.beast) {
         const { beast } = game
-        const { x, y } = between(before.beast, beast, alpha)
-        const doodle = beastDoodle(
-          beast,
-          time,
-          polish.ofBeast("tiger"),
-          polish.ofBeast("dragon"),
+        shown.add(beast.kind)
+        const spot = between(before.beast, beast, alpha)
+        drawFoe(beast.kind, beast, spot, time, seed, () =>
+          foeDoodle(beast, time, game.seen),
         )
-        draw(moving, place(doodle, [x, y], { flip: beast.facing < 0 }), seed)
+      }
+      for (const [name, { pen }] of figures) {
+        if (shown.has(name)) continue
+        pen.destroy()
+        figures.delete(name)
       }
       if (player.safe % 10 <= 5 || game.phase === "dead") {
         const isDead = game.phase === "dead"
@@ -408,7 +444,7 @@ export const createPixiView = async (): Promise<View> => {
           Math.max(0, (game.reload - SHOOT_EVERY + 4) / 4),
         )
         draw(
-          moving,
+          front,
           place(doodle, [at.x, at.y], { flip: player.facing < 0 }),
           seed,
         )
@@ -418,19 +454,22 @@ export const createPixiView = async (): Promise<View> => {
       for (const { kind, x, y, vx, vy } of game.shots) {
         const spot: Point = [x - vx * back, y - vy * back]
         const turn = Math.atan2(vy, vx)
-        draw(moving, place(shotDoodle(kind), spot, { turn }), seed)
+        draw(front, place(shotDoodle(kind), spot, { turn }), seed)
       }
+      // What they throw is as well made as the best of them.
+      const foes = [...game.goons, ...(game.beast ? [game.beast] : [])]
+      const best = Math.max(
+        0,
+        ...foes.map(({ kind }) => grown(game.seen, kind)),
+      )
+      const finest = Math.min(1, best)
       for (const { kind, x, y, vx, vy } of game.fires) {
         const spot: Point = [x - vx * back, y - vy * back]
         const flip = vx < 0
-        draw(
-          moving,
-          place(hazard(kind, time, polish.best(game)), spot, { flip }),
-          seed,
-        )
+        draw(front, place(hazard(kind, time, finest), spot, { flip }), seed)
       }
-      draw(moving, effects.strokes(), seed)
-      if (needed) drawPencil()
+      draw(front, effects.strokes(), seed)
+      if (needed) drawPencil(front)
       app.render()
     },
   }

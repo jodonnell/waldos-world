@@ -643,13 +643,13 @@ const HIT: Paint = {
   deep: "#a83a45",
   light: "#ffd9d0",
 }
-const GOLD: Paint = {
+export const GOLD: Paint = {
   base: "#e9b23f",
   dark: "#b8742a",
   deep: "#6e3a22",
   light: "#fff0a8",
 }
-const IVORY: Paint = {
+export const IVORY: Paint = {
   base: "#fbeecb",
   dark: "#dcb98a",
   deep: "#9a6b50",
@@ -661,7 +661,7 @@ const CORAL: Paint = {
   deep: "#5e1a38",
   light: "#ffa678",
 }
-const VIOLET: Paint = {
+export const VIOLET: Paint = {
   base: "#9a6cc9",
   dark: "#643f9c",
   deep: "#35235f",
@@ -673,7 +673,7 @@ const NIGHT: Paint = {
   deep: "#161f4d",
   light: "#86aeea",
 }
-const JADE: Paint = {
+export const JADE: Paint = {
   base: "#45a37c",
   dark: "#24705f",
   deep: "#123f42",
@@ -697,7 +697,7 @@ const AMBER: Paint = {
   deep: "#7d2c2a",
   light: "#ffd87e",
 }
-const RUBY: Paint = {
+export const RUBY: Paint = {
   base: "#cf3f3a",
   dark: "#8f2340",
   deep: "#4c1435",
@@ -817,7 +817,7 @@ const brows = ([x, y]: Point, size: number, look: Look): Stroke[] => {
 }
 
 /** A large mouth, with teeth that are sharp and don't fit. */
-const jaws = (
+export const jaws = (
   [x, y]: Point,
   across: number,
   down: number,
@@ -1846,7 +1846,7 @@ const FLAME: Point[] = [
 ]
 
 /** A flame that the dragon spat, around its middle. */
-const flame = (size: number, time: number): Stroke[] => {
+export const flame = (size: number, time: number): Stroke[] => {
   const flicker = Math.sin(time * 0.5) * size * 0.12
   const shape = FLAME.map(([x, y]): Point => [
     x * size + (y < 0 ? flicker : 0),

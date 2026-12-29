@@ -1,6 +1,7 @@
+import { grown } from "@/src/sim/evolve"
 import type { Game, Impact } from "@/src/sim/game"
-import { goonBox, type Goon } from "@/src/sim/goon"
-import { badGuy } from "./doodle/figures"
+import { goonBox } from "@/src/sim/goon"
+import { goonDoodle } from "./doodle/foes"
 import {
   burst,
   INK,
@@ -26,6 +27,8 @@ type Bit = Readonly<{
 }>
 
 const BLUE = "#2a9fdc"
+/** So little of a change that it has only begun. */
+const JUST = 0.005
 const SMOKE = "#77778a"
 
 const blob = (size: number, color: string, fill = color): Stroke => ({
@@ -42,7 +45,7 @@ const blob = (size: number, color: string, fill = color): Stroke => ({
 })
 
 /** Shows what shots do to things. It is told of each step of the game. */
-export const createEffects = (partOf: (goon: Goon) => number) => {
+export const createEffects = () => {
   let bits: Bit[] = []
   let shake = 0
   let count = 0
@@ -131,7 +134,7 @@ export const createEffects = (partOf: (goon: Goon) => number) => {
     })
   }
 
-  const show = (impact: Impact) => {
+  const show = (impact: Impact, { seen }: Game) => {
     const isWater = impact.weapon === "water"
     const { kind, goon, vx, vy } = impact
     if (kind === "hit") {
@@ -145,7 +148,7 @@ export const createEffects = (partOf: (goon: Goon) => number) => {
       spray(impact, 9, INK, 8)
       const middle = goonBox(goon).height / 2
       const side = Math.sign(Math.round(vx)) || goon.facing * -1
-      const doodle = badGuy(goon, 0, partOf(goon), true)
+      const doodle = goonDoodle(goon, 0, seen, true)
       add({
         x: goon.x,
         y: goon.y - middle,
@@ -186,7 +189,29 @@ export const createEffects = (partOf: (goon: Goon) => number) => {
           }))
           .filter(({ age, life }) => age < life)
       }
-      game.impacts.forEach(show)
+      for (const impact of game.impacts) show(impact, game)
+      if (game.events.includes("evolve")) {
+        shake = Math.max(shake, 8)
+        for (const foe of [
+          ...game.goons,
+          ...(game.beast ? [game.beast] : []),
+        ]) {
+          // Only those that have just changed.
+          if (grown(game.seen, foe.kind) % 1 > JUST) continue
+          const y = foe === game.beast ? foe.y : foe.y - 40
+          const impact: Impact = {
+            kind: "hit",
+            weapon: "bullet",
+            x: foe.x,
+            y,
+            vx: 0,
+            vy: 1,
+          }
+          star(impact, 110, 9, "#f2a52e")
+          rays(impact, 90, 14, "#f2a52e")
+          smoke(impact, 6, "#b48af5")
+        }
+      }
       if (game.events.includes("hurt")) shake = 10
       if (game.events.includes("reel")) shake = 9
       if (game.events.includes("slam")) shake = Math.max(shake, 9)

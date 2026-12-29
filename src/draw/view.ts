@@ -1,5 +1,6 @@
 import { lettersSaid } from "@/src/sim/talk"
 import { TELL_STEPS, type Game } from "@/src/sim/game"
+import { grown } from "@/src/sim/evolve"
 import { LEVEL } from "@/src/sim/level"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
 import { GROUND_Y } from "@/src/sim/terrain"
@@ -75,6 +76,29 @@ export const pencil = (game: Game, time: number): Place | null => {
       : { x: right + 10, y: GROUND_Y - 50 + Math.sin(time * 0.1) * 8 }
   }
   return null
+}
+
+/** Waldo comes back to a bad guy so many times for each change. */
+const VISITS = 3
+const STAY = 0.4
+
+/** Where his pencil is at a bad guy, as he makes it more beautiful. */
+export const touchUp = (
+  { goons, beast, seen }: Game,
+  time: number,
+  view: Readonly<{ left: number; right: number }>,
+): Place | null => {
+  const isAt = (much: number) => much > 0 && (much * VISITS) % 1 < STAY
+  const goon = goons.find(
+    ({ kind, x }) => x > view.left && x < view.right && isAt(grown(seen, kind)),
+  )
+  const isBeast = beast && isAt(grown(seen, beast.kind))
+  const at = isBeast ? beast : goon && { x: goon.x, y: goon.y - 40 }
+  if (!at) return null
+  return {
+    x: at.x + Math.sin(time * 0.5) * 30,
+    y: at.y + Math.sin(time * 0.34) * 26,
+  }
 }
 
 /** What Waldo has said of his line so far, letter by letter. */
