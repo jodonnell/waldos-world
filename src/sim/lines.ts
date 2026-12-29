@@ -38,6 +38,14 @@ export const SCRIPT = {
   // Drafts, which Jacob has read but not said yes to yet.
   anime: ["DASH. Why does it have HAIR."],
   real: ["Whoa. Juno. ...Juno, are you okay?"],
+  // Drafts for Morgan's.
+  abstract: ["MORGAN. Just draw it NORMAL."],
+  normal: ["Finally! A normal tiger."],
+  rug: ["Morgan. That's not a tiger. That's a RUG."],
+  iSaid: ["I SAID a tiger, Morgan!"],
+  floor: ["Fine. The floor is LAVA. I just decided."],
+  yourself: ["NOT YOURSELF! The other guy!"],
+  atLast: ["Oh, NOW you do it right."],
   // Drafts for Benji's, which Jacob has seen in the lab.
   weird: ["BENJI. NO. What is WRONG with you."],
   eaten: ["Fine. It EATS you. The end."],
