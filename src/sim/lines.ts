@@ -6,6 +6,8 @@
 /** Said in this order. */
 export const SCRIPT = {
   intro: [
+    "HIT IT GUYS!",
+    "My band friends wanted to come over and play for us. They think I'm awesome.",
     "Okay so you're a guy. You're pretty weak physically, your muscles are small.",
     "And you have a gun.",
     "And you're in... the FOREST OF DEATH.",
@@ -56,11 +58,15 @@ export const REMARKS = {
     "Do you want me to make it easier? Too bad.",
     "My cousin beat this and he's five.",
     'You have to say "I died" or it doesn\'t count.',
+    "My dad could buy your dad.",
   ],
   burnt: ["It's LAVA. I SAID it was lava.", "Your butt's on fire."],
   idle: [
     "Are you gonna go or what.",
+    "KEVIN. That is NOT the note.",
+    "That's my band. I bought them.",
     "Hello? It's still your turn.",
+    "You're all fired. Okay, you're un-fired. Keep going.",
     "I'm gonna get a snack. Don't touch my notebook.",
   ],
 } as const
