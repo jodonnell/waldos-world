@@ -71,6 +71,15 @@ export const SCRIPT = {
   bigger: ["It doesn't fit on the page! ...BIGGER!"],
   broke: ["...You broke it."],
   fridge: ["...Okay. THAT one's going on the fridge."],
+  // Drafts for another last one, in which they fight over the page.
+  last: ["The LAST one! Everybody draw! ALL of you! NOW!"],
+  share: ["No LINES! It's ONE tiger! SHARE!"],
+  shoes: ["Benji. Claws. Not SHOES."],
+  mine: ["Give me that. This bit is MINE. KEEP OUT!"],
+  exempt: ["Not YOU, tiger! YOU can come in!"],
+  greedy: ["Then I'll make it BIGGER!"],
+  scissors: ["Who gave them SCISSORS?!"],
+  signed: ["...Okay. It's good. I'm signing it."],
   won: [
     "That was the baby one.",
     "The real one's on the next page and it's way bigger.",

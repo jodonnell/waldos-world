@@ -61,7 +61,8 @@ describe("the first minute", () => {
 
   it("starts again after it is won", () => {
     const won = until(createGame(1), botInput, ({ phase }) => phase === "won")
-    const quiet = until(won, nothing, ({ talk }) => talk.said === null)
+    const isDone = ({ talk }: Game) => !talk.said && talk.next.length === 0
+    const quiet = until(won, nothing, isDone)
     const again = stepGame(quiet, { ...NO_INPUT, jump: true })
     expect(again.phase).toBe("playing")
     expect(again.beast).toBeNull()
