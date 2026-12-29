@@ -1,6 +1,6 @@
 import { STEPS_PER_SECOND } from "./pace"
 
-export type Kind = "hopper" | "thrower" | "strong" | "bird" | "tiger" | "dragon"
+export type Kind = "hopper" | "thrower" | "strong" | "bird" | "tiger"
 
 /** For how many steps each kind has been seen, in all lives together. */
 export type Seen = Readonly<Record<Kind, number>>
@@ -11,7 +11,6 @@ export const NOTHING_SEEN: Seen = {
   strong: 0,
   bird: 0,
   tiger: 0,
-  dragon: 0,
 }
 
 /** From here on it only looks different, so that it can still be won. */
@@ -24,7 +23,7 @@ const BEAST = { first: 12 * STEPS_PER_SECOND, next: 9 * STEPS_PER_SECOND }
 /** How often a kind has changed: 1 once it is finished, and on without end. */
 export const grown = (seen: Seen, kind: Kind): number => {
   const steps = seen[kind]
-  const { first, next } = kind === "tiger" || kind === "dragon" ? BEAST : GOON
+  const { first, next } = kind === "tiger" ? BEAST : GOON
   return steps < first ? steps / first : 1 + (steps - first) / next
 }
 

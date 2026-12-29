@@ -32,10 +32,8 @@ type Bit = Readonly<{
   middle?: number
 }>
 
-const BLUE = "#2a9fdc"
 /** So little of a change that it has only begun. */
 const JUST = 0.005
-const SMOKE = "#77778a"
 const CRAYONS = ["#e4572e", "#f7c325", "#2f8a45", "#3f6bff", "#b48af5"]
 
 const blob = (size: number, color: string, fill = color): Stroke => ({
@@ -183,12 +181,11 @@ export const createEffects = () => {
   }
 
   const show = (impact: Impact, { seen }: Game) => {
-    const isWater = impact.weapon === "water"
     const { kind, goon, vx, vy } = impact
     if (kind === "hit") {
-      star(impact, isWater ? 24 : 27, 5, isWater ? BLUE : INK)
-      rays(impact, 24, 5, isWater ? BLUE : INK)
-      spray(impact, isWater ? 6 : 4, isWater ? BLUE : INK)
+      star(impact, 27, 5, INK)
+      rays(impact, 24, 5, INK)
+      spray(impact, 4, INK)
       shake = Math.max(shake, 3)
     } else if (kind === "down" && goon) {
       star(impact, 58, 8)
@@ -211,16 +208,9 @@ export const createEffects = () => {
         doodle: () => place(doodle, [0, middle], { flip: goon.facing < 0 }),
       })
       shake = Math.max(shake, 10)
-    } else if (kind === "burnUp") {
-      star(impact, 15, 4, "#f08a1d")
-      smoke(impact, 2, SMOKE)
-    } else if (kind === "sizzle") {
-      smoke(impact, 5, BLUE)
-      spray(impact, 5, BLUE)
     } else if (kind === "ground") {
-      const color = isWater ? BLUE : INK
-      rays(impact, 12, 5, color)
-      spray({ ...impact, vx: vx * 0.2, vy: Math.abs(vy) }, 3, color, 4)
+      rays(impact, 12, 5, INK)
+      spray({ ...impact, vx: vx * 0.2, vy: Math.abs(vy) }, 3, INK, 4)
     }
   }
 
@@ -242,7 +232,7 @@ export const createEffects = () => {
       for (const impact of game.impacts) show(impact, game)
       if (game.events.includes("shoot")) {
         shake = Math.max(shake, 1.4)
-        if (game.weapon === "bullet") stub(game)
+        stub(game)
       }
       if (game.events.includes("evolve")) {
         shake = Math.max(shake, 8)
@@ -255,7 +245,6 @@ export const createEffects = () => {
           const y = foe === game.beast ? foe.y : foe.y - 40
           const impact: Impact = {
             kind: "hit",
-            weapon: "bullet",
             x: foe.x,
             y,
             vx: 0,

@@ -1,5 +1,4 @@
 import { RUN_SPEED, type Player } from "@/src/sim/player"
-import type { Weapon } from "@/src/sim/shots"
 import type { Feeling } from "../feelings"
 import { DARK, flat, over } from "./beauty"
 import { flame } from "./figures"
@@ -660,16 +659,8 @@ const face = (feeling: Feeling | null, look: Point, time: number): Stroke[] => {
   ]
 }
 
-const gun = (
-  hand: Point,
-  aim: Point,
-  weapon: Weapon,
-  kick: number,
-): Stroke[] => {
+const gun = (hand: Point, aim: Point, kick: number): Stroke[] => {
   const turn = Math.atan2(aim[1], aim[0])
-  // Aimed backwards or up, it still isn't held upside down.
-  const isWater = weapon === "water"
-  const color = isWater ? "#1c6f9e" : DARK
   const barrel: Point[] = [
     [-4, -5],
     [22, -5],
@@ -679,18 +670,14 @@ const gun = (
     [-4, 9],
     [-4, -5],
   ]
-  const tank = isWater
-    ? [{ ...ring([4, -10], 8, 5, color, 3, "#c9ecfa"), isBrushed: true }]
-    : []
   const flash =
     kick > 0.3
-      ? place([burst(9 + kick * 10, turn + kick, color)], [32 + kick * 6, -2])
+      ? place([burst(9 + kick * 10, turn + kick, DARK)], [32 + kick * 6, -2])
       : []
   // The shot throws it back, and its end up.
   const thrown = place(
     [
-      ...tank,
-      line(barrel, color, 0, isWater ? "#7fcdf0" : "#8d8fa3"),
+      line(barrel, DARK, 0, "#8d8fa3"),
       // Its lower side is dark, and light runs along the top.
       line(
         [
@@ -701,11 +688,11 @@ const gun = (
           [2, 9],
           [-4, 9],
         ],
-        color,
+        DARK,
         0,
-        isWater ? "#2a8fc499" : "#4b4a5e99",
+        "#4b4a5e99",
       ),
-      { ...line(barrel, color, 3.2), isBrushed: true },
+      { ...line(barrel, DARK, 3.2), isBrushed: true },
       ...flash,
     ],
     [-9 * kick, 0],
@@ -844,7 +831,7 @@ export const handOf = (
 export const kid = (
   player: Player,
   /** Waldo's own, or none if somebody else has drawn it one. */
-  weapon: Weapon | null,
+  hasGun: boolean,
   isDead: boolean,
   feeling: Feeling,
   time: number,
@@ -941,7 +928,7 @@ export const kid = (
     ...place(face(feeling, eyes, time), neck, { turn: tilt }),
     ...(covers ? [limb([shoulder, ...otherArm]), ...covering(neck)] : []),
     limb([shoulder, hand]),
-    ...(weapon ? gun(hand, aim, weapon, kick) : []),
+    ...(hasGun ? gun(hand, aim, kick) : []),
     ...(kind === "burnt" ? place(flame(17, time), [hip[0] - 9, hip[1]]) : []),
     ...(kind === "startled" && age < 32 ? alarm(neck, age) : []),
   ]

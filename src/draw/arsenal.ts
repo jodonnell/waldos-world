@@ -1,21 +1,13 @@
 import type { Game, Impact } from "@/src/sim/game"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
 import type { Player } from "@/src/sim/player"
-import type { Shot, Weapon } from "@/src/sim/shots"
+import type { Shot } from "@/src/sim/shots"
 import { lot, turnOf } from "./artists"
-import { createWall, popOf, type Drawing, type Drawings } from "./drawings"
+import { createWall, popOf, type Drawings } from "./drawings"
 import type { Point } from "./doodle/strokes"
 
 /** How soon somebody else draws the player a gun, and how soon the next one does. */
 const PACE = { wait: 3 * STEPS_PER_SECOND, every: 9 * STEPS_PER_SECOND }
-const GUNS: Readonly<Record<Weapon, Drawing>> = {
-  bullet: "gun",
-  water: "soaker",
-}
-const SHOTS: Readonly<Record<Weapon, Drawing>> = {
-  bullet: "bullet",
-  water: "drop",
-}
 /** From the hand to where the shots come out. */
 const MUZZLE = 78
 /** How large each hit is, and for how many steps it is seen. */
@@ -24,8 +16,6 @@ const BOOMS: Readonly<
 > = {
   hit: { size: 0.75, life: 8 },
   down: { size: 1.7, life: 15 },
-  burnUp: { size: 0.3, life: 5 },
-  sizzle: { size: 0.4, life: 7 },
   ground: { size: 0.36, life: 6 },
 }
 
@@ -74,11 +64,11 @@ export const createArsenal = (drawings: Drawings) => {
     },
     showShots(all: readonly Shot[], back: number, time: number) {
       const kid = drawings.artistOf("gun", turnAt(time))
-      for (const { kind, x, y, vx, vy, life } of all) {
+      for (const { x, y, vx, vy, life } of all) {
         const flip = vx < 0
         shots.hang(
           kid,
-          SHOTS[kind],
+          "bullet",
           { x: x - vx * back, y: y - vy * back },
           {
             // It throbs as it flies.
@@ -92,13 +82,12 @@ export const createArsenal = (drawings: Drawings) => {
     },
     showGun(
       { aim, facing }: Player,
-      weapon: Weapon,
       hand: Readonly<{ x: number; y: number }>,
       kick: number,
       time: number,
     ) {
       const kid = drawings.artistOf("gun", turnAt(time))
-      const now = `${drawings.lookOf(kid)} ${weapon}`
+      const now = drawings.lookOf(kid)
       if (now !== look) {
         look = now
         changedAt = time
@@ -113,7 +102,7 @@ export const createArsenal = (drawings: Drawings) => {
       }
       const turn = facing * (angle - kick * 0.2)
       const size = popOf(time - changedAt)
-      front.hang(kid, GUNS[weapon], at, { size, turn, flip })
+      front.hang(kid, "gun", at, { size, turn, flip })
       if (kick <= 0) return
       const muzzle = {
         x: at.x + along[0] * MUZZLE,

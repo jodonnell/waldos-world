@@ -1,7 +1,7 @@
 import { overlap } from "@/src/sim/box"
 import { faceOf, hazardsOf, landOf, stepDuel } from "@/src/sim/duels"
 import type { Game } from "@/src/sim/game"
-import { beastBox, YELL_STEPS } from "@/src/sim/beast"
+import { YELL_STEPS } from "@/src/sim/beast"
 import { NO_INPUT, type Input } from "@/src/sim/input"
 import { LEVEL } from "@/src/sim/level"
 import { playerBox, RUN_SPEED, stepPlayer } from "@/src/sim/player"
@@ -112,7 +112,6 @@ export const botInput = (game: Game): Input => {
   const away = beast.x > player.x ? "left" : "right"
   const towards = beast.x > player.x ? "right" : "left"
   const distance = Math.abs(beast.x - player.x)
-  if (beast.mood === "swoop") return { ...input, down: true }
   if (beast.mood === "charge" || beast.mood === "skate") {
     return { ...input, jump: distance < 230 || !player.grounded }
   }
@@ -138,22 +137,8 @@ export const botInput = (game: Game): Input => {
   const middle = (LEVEL.arena.left + LEVEL.arena.right) / 2
   const isCornered = Math.abs(player.x - middle) > 260
   const isFree = away === (player.x > middle ? "left" : "right")
-  if (beast.kind === "tiger" && isCornered && (isFree || distance > 420)) {
+  if (isCornered && (isFree || distance > 420)) {
     return { ...input, [player.x > middle ? "left" : "right"]: true }
-  }
-  if (beast.mood === "inhale" || beast.mood === "breathe") {
-    // Right under it is the only place that doesn't burn.
-    return distance > 20
-      ? { ...input, [towards]: true }
-      : { ...input, up: true }
-  }
-  if (beast.mood === "hover") {
-    const box = beastBox(beast)
-    const rise = player.y - 50 - (box.top + box.height / 2)
-    // It is best hit from where it is straight up along the diagonal.
-    if (distance > rise + 60) return { ...input, [towards]: true, up: true }
-    if (distance < rise - 60) return { ...input, [away]: true }
-    return { ...input, lock: true, up: true, [towards]: true }
   }
   if (player.facing === (beast.x > player.x ? 1 : -1)) return input
   return { ...input, [towards]: true }

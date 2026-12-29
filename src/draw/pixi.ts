@@ -5,7 +5,6 @@ import { SHOOT_EVERY, type Game } from "@/src/sim/game"
 import { grown } from "@/src/sim/evolve"
 import { LEVEL } from "@/src/sim/level"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
-import type { Weapon } from "@/src/sim/shots"
 import { GROUND_Y, LAVA_Y, PAGE_HEIGHT, PAGE_WIDTH } from "@/src/sim/terrain"
 import { dizzy, hazard, underpants } from "./doodle/figures"
 import { handOf, kid } from "./doodle/kid"
@@ -41,7 +40,6 @@ import { createTigerArt } from "./tiger"
 import { createCreatures, turnsOf } from "./creatures"
 import { loadDrawings } from "./drawings"
 import { createGallery } from "./gallery"
-import { createFlames } from "./flames"
 import { createDuelArt } from "./duels/duels"
 import { fitPage } from "./fit"
 import {
@@ -128,16 +126,14 @@ const paperOf = (stroke: Stroke): Stroke => ({
 })
 
 /** A shot that flies to the right, with what it leaves behind it. */
-const shotDoodle = (kind: Weapon): Stroke[] => {
-  const color = kind === "water" ? "#2aa9e0" : INK
-  const fill = kind === "water" ? "#a8e0f7" : "#ffffff"
+const shotDoodle = (): Stroke[] => {
   const speed = [-7, 6].map((y) =>
     line(
       [
         [-20, y],
         [-44 + Math.abs(y), y * 0.8],
       ],
-      color,
+      INK,
       1.8,
     ),
   )
@@ -150,7 +146,7 @@ const shotDoodle = (kind: Weapon): Stroke[] => {
     [8, 7],
     [15, 0],
   ]
-  return [...speed, { ...line(body, color, 3.4, fill), wobble: 0.8 }]
+  return [...speed, { ...line(body, INK, 3.4, "#ffffff"), wobble: 0.8 }]
 }
 
 /** The game as a drawing on a page of a notebook. */
@@ -175,7 +171,6 @@ export const createPixiView = async (): Promise<View> => {
   const gallery = createGallery(drawings)
   const creatures = createCreatures(drawings)
   const arsenal = createArsenal(drawings)
-  const flames = createFlames(drawings)
   world.addChild(paper, painted.behind, gallery.behind, painted.front, still)
   for (const { at, text, size } of NOTES) {
     const note = new Text({
@@ -200,7 +195,7 @@ export const createPixiView = async (): Promise<View> => {
   const anime = createAnime(tiger.view)
   const grass = createGrass()
   world.addChild(anime.behind, grass.behind, moving, tiger.view, foePens)
-  world.addChild(creatures.view, flames.view, gallery.front, duels.behind)
+  world.addChild(creatures.view, gallery.front, duels.behind)
   world.addChild(grass.front, arsenal.behind, front, arsenal.front)
   world.addChild(anime.front, duels.front)
   page.addChild(world)
@@ -365,7 +360,6 @@ export const createPixiView = async (): Promise<View> => {
     see(game) {
       effects.see(game)
       arsenal.see(game)
-      flames.see(game)
       drawings.learn(game.crew)
       feelings.see(game)
     },
@@ -389,7 +383,7 @@ export const createPixiView = async (): Promise<View> => {
         : game.beast && between(before.beast, game.beast, alpha).x
       const seen = camera(at.x, foe, time / STEPS_PER_SECOND)
       const { left, zoom } = seen
-      const jolt = shaking(game, time) * 8 + effects.shake() + flames.shake()
+      const jolt = shaking(game, time) * 8 + effects.shake()
       world.scale.set(zoom)
       world.position.set(
         -left * zoom + Math.sin(time * 1.9) * jolt,
@@ -493,10 +487,8 @@ export const createPixiView = async (): Promise<View> => {
         const isArt = tiger.show(beast, time)
         tiger.view.position.set(spot.x, spot.y)
         tiger.view.scale.x = beast.facing
-        const turns = turnsOf(beast.kind, beast, game.seen)
-        if (turns > 0) creatures.show(beast.kind, beast, spot, time, turns)
         drawFoe(beast.kind, beast, spot, time, seed, () => {
-          if (!isArt && turns === 0) return foeDoodle(beast, time, game.seen)
+          if (!isArt) return foeDoodle(beast, time, game.seen)
           if (beast.mood === "bald") return underpants(0)
           return beast.mood === "reeling" ? dizzy(time) : []
         })
@@ -522,12 +514,11 @@ export const createPixiView = async (): Promise<View> => {
         const posed = { ...player, ...at }
         const feeling = feelings.now(game)
         const kick = Math.max(0, (game.reload - SHOOT_EVERY + 4) / 4)
-        const own = isWaldosGun ? game.weapon : null
-        const doodle = kid(posed, own, isDead, feeling, time, kick)
+        const doodle = kid(posed, isWaldosGun, isDead, feeling, time, kick)
         if (!isWaldosGun && !isDead) {
           const [x, y] = handOf(posed, feeling, time)
           const hand = { x: at.x + x, y: at.y + y }
-          arsenal.showGun(posed, game.weapon, hand, kick, time)
+          arsenal.showGun(posed, hand, kick, time)
         }
         const placed = place(doodle, [at.x, at.y], { flip: player.facing < 0 })
         // Its thin lines would be lost in a mouth, so there is paper around them.
@@ -537,13 +528,11 @@ export const createPixiView = async (): Promise<View> => {
       // They fly straight on, but not while all holds still.
       const back = before.freeze > 0 ? 0 : 1 - alpha
       if (!isWaldosGun) arsenal.showShots(game.shots, back, time)
-      for (const { kind, x, y, vx, vy } of isWaldosGun ? game.shots : []) {
+      for (const { x, y, vx, vy } of isWaldosGun ? game.shots : []) {
         const spot: Point = [x - vx * back, y - vy * back]
         const turn = Math.atan2(vy, vx)
-        draw(front, place(shotDoodle(kind), spot, { turn }), seed)
+        draw(front, place(shotDoodle(), spot, { turn }), seed)
       }
-      const dragon = game.beast && between(before.beast, game.beast, alpha)
-      flames.show(game, dragon, back, time)
       // What they throw is as well made as the best of them.
       const foes = [...game.goons, ...(game.beast ? [game.beast] : [])]
       const best = Math.max(
@@ -555,7 +544,6 @@ export const createPixiView = async (): Promise<View> => {
         const { kind, x, y, vx, vy } = fire
         const spot: Point = [x - vx * back, y - vy * back]
         const at = { x: spot[0], y: spot[1] }
-        if (kind === "ball") continue
         if (best >= 1 && gallery.showFire(fire, at, time)) continue
         const flip = vx < 0
         draw(front, place(hazard(kind, time, finest), spot, { flip }), seed)

@@ -1,5 +1,4 @@
 import {
-  DRAGON_HP,
   DRAWN_STEPS,
   HURT_STEPS,
   progressOf,
@@ -37,7 +36,6 @@ import {
 
 /** The pens there are, besides the black one. */
 const RED = "#d3342b"
-const GREEN = "#2f8a45"
 const BLUE = "#2a6fc4"
 
 /** A circle by somebody who can't draw one: its ends miss each other. */
@@ -1250,40 +1248,6 @@ const beastHead = (look: Look, skin: string): Stroke[] => [
   ),
 ]
 
-const wing = (flap: number, isFar: boolean): Stroke[] => {
-  const lift = -62 * flap
-  const tip: Point = [-66, -30 + lift * 1.2]
-  const root: Point = [-10, -24]
-  const ends: Point[] = [
-    tip,
-    [-74, -14 + lift * 0.75],
-    [-54, -6 + lift * 0.4],
-    [-32, -16],
-  ]
-  const elbow: Point = [-28, -36 + lift]
-  const outline: Point[] = [root, elbow, tip]
-  for (let i = 1; i < ends.length; i += 1) {
-    const [from, to] = [ends[i - 1], ends[i]]
-    // Between its fingers, the skin hangs inwards.
-    outline.push([(from[0] + to[0]) / 2 + 9, (from[1] + to[1]) / 2 - 3], to)
-  }
-  outline.push(root)
-  const move = ([x, y]: Point): Point => (isFar ? [x + 26, y - 3] : [x, y])
-  return [
-    ...coat(
-      scrawl(outline.map(move), RED, 2.6, "#ffffff"),
-      isFar ? { ...RUBY, base: RUBY.dark, dark: "#6a1a3a" } : RUBY,
-    ),
-    ...ends.slice(1, 3).map((end) => scrawl([elbow, end].map(move), RED, 1.8)),
-    ...later(0.4, [
-      ...ends.map((end) => brush([elbow, end].map(move), DARK, 4)),
-      ...ends.map((end) => brush([elbow, end].map(move), GOLD.dark, 1.8)),
-      brush([root, elbow].map(move), DARK, 7),
-      brush([root, elbow].map(move), GOLD.base, 3.6),
-    ]),
-  ]
-}
-
 const FLAME: Point[] = [
   [-0.5, 0.42],
   [-0.58, -0.05],
@@ -1298,7 +1262,7 @@ const FLAME: Point[] = [
   [-0.56, 0.36],
 ]
 
-/** A flame that the dragon spat, around its middle. */
+/** A flame, around its middle. */
 export const flame = (size: number, time: number): Stroke[] => {
   const flicker = Math.sin(time * 0.5) * size * 0.12
   const shape = FLAME.map(([x, y]): Point => [
@@ -1321,18 +1285,6 @@ export const flame = (size: number, time: number): Stroke[] => {
   ]
 }
 
-/** Flames on its back, of which each is as high as it happens to be now. */
-const flames = (heat: number, time: number): Stroke[] =>
-  [-50, -31, -12, 7, 26]
-    .slice(0, Math.ceil(heat / 3.2))
-    .flatMap((x, index) =>
-      place(
-        flame(23 + Math.sin(time * 0.35 + index * 2.1) * 6, time + index * 5),
-        [x, -42],
-      ),
-    )
-
-/** Beast is given with `time` going on evenly between steps. */
 /** What a tiger wears under its stripes. */
 export const underpants = (crouch: number): Stroke[] => [
   scrawl(
@@ -1373,24 +1325,17 @@ export const underpants = (crouch: number): Stroke[] => [
   ),
 ]
 
+/** Beast is given with `time` going on evenly between steps. */
 export const beastDoodle = (
   beast: Beast,
   time: number,
-  /** How far Waldo is with the tiger, and with what he makes of it. */
-  tigerPart = 0,
-  dragonPart = 0,
+  /** How far Waldo is with it. */
+  made = 0,
 ): Stroke[] => {
-  const { kind, mood, plan, since } = beast
-  const isDragon = kind === "dragon"
-  const isDrawn = mood === "drawn"
-  const isDown = mood === "doused" || mood === "beaten"
-  const part = isDrawn ? since / DRAWN_STEPS : 1
+  const { mood, plan, since } = beast
 
   const crouch = mood === "prowl" && plan === "pounce" ? 10 : 0
   const headDown = mood === "prowl" && plan === "charge" ? 24 : 0
-  const isFlying = ["hover", "inhale", "breathe", "swoop", "rising"].includes(
-    mood,
-  )
   const phase = time * 0.42
   const wag = Math.sin(time * (crouch ? 0.6 : 0.12)) * 10
 
@@ -1400,7 +1345,6 @@ export const beastDoodle = (
       return [x + Math.sin(at) * 22, 45 - Math.max(0, Math.cos(at)) * 14]
     }
     if (mood === "pounce") return [x + (x > 0 ? 30 : -30), 28]
-    if (isFlying) return [x - 11 + Math.sin(phase / 3 + index) * 5, 38]
     if (headDown && index === 3) return [x + Math.sin(phase * 1.6) * 14, 42]
     return [x + (index % 2 ? 4 : -4), 45]
   }
@@ -1458,14 +1402,8 @@ export const beastDoodle = (
       ),
     ]
   })
-  const look: Look =
-    mood === "beaten"
-      ? "gone"
-      : beast.hurt > 0 || mood === "reeling" || mood === "dizzy"
-        ? "ouch"
-        : mood === "doused"
-          ? "sorry"
-          : "angry"
+  const isHurt = beast.hurt > 0 || mood === "reeling" || mood === "dizzy"
+  const look: Look = isHurt ? "ouch" : "angry"
   const skin = isHit ? FLASH : "#ffffff"
   const head = place(beastHead(look, skin), [
     54 + (headDown ? 6 : 0),
@@ -1546,21 +1484,20 @@ export const beastDoodle = (
     ]
   })
   // The more it has been hit, the more holes there are in it.
-  const lost = isDragon ? 1 - beast.hp / DRAGON_HP : progressOf(beast)
-  const shown = Math.floor(lost * HOLES.length)
+  const shown = Math.floor(progressOf(beast) * HOLES.length)
   const holes = HOLES.slice(0, Math.max(0, shown)).map(([x, y], index) =>
     lumpy([x, y + crouch], 4.5, 4, index, INK, INK),
   )
   /** It is thrown back from where it looks, and stretched a little. */
-  const jolt = (strokes: Stroke[], scale = 1): Stroke[] =>
+  const jolt = (strokes: Stroke[]): Stroke[] =>
     place(
       mood === "reeling" ? [...strokes, ...dizzy(time)] : strokes,
       [-beast.hurt * 1.6, 0],
       {
-        scale: scale * (1 + beast.hurt * 0.008),
+        scale: 1 + beast.hurt * 0.008,
         turn:
-          mood === "beaten" || mood === "dizzy"
-            ? Math.PI + (mood === "dizzy" ? Math.sin(time * 0.2) * 0.08 : 0)
+          mood === "dizzy"
+            ? Math.PI + Math.sin(time * 0.2) * 0.08
             : mood === "reeling"
               ? -0.22 + Math.sin(time * 0.5) * 0.08
               : -beast.hurt * 0.012,
@@ -1605,129 +1542,10 @@ export const beastDoodle = (
       ...holes,
       ...head,
     ],
-    tigerPart,
+    made,
   )
-  if (!isDragon) return isDrawn ? drawnSoFar(tiger, part) : jolt(tiger)
-
-  const flap = isDown ? -0.3 : Math.sin(time * 0.16) * 0.65 + 0.45
-  const horns = [-9, 13].flatMap((x) =>
-    coat(
-      scrawl(
-        [
-          [52 + x, -43],
-          [47 + x * 1.7, -68],
-          [60 + x, -44],
-        ],
-        GREEN,
-        2.6,
-        "#ffffff",
-      ),
-      GOLD,
-      { hatch: false },
-    ),
-  )
-  const spikes = scrawl(
-    [-54, -46, -39, -30, -22, -12, -4, 6, 14, 22].map((x, index): Point => [
-      x,
-      index % 2 ? -47 : -31,
-    ]),
-    GREEN,
-    2.6,
-  )
-  const scales = isHit ? HIT : isDown ? NIGHT : JADE
-  const plates = [-46, -30, -12, 6, 22].flatMap((x, index) =>
-    later(
-      0.2,
-      coat(
-        scrawl(
-          [
-            [x - 9, -29],
-            [x - 4 - index, -50 - (index % 2) * 7],
-            [x + 9, -29],
-            [x - 9, -29],
-          ],
-          GREEN,
-          2.4,
-          "#ffffff",
-        ),
-        GOLD,
-        { hatch: false },
-      ),
-    ),
-  )
-  const hide = later(0.1, [
-    ...plates,
-    ...coat({ ...scrawl(body, DARK, 2.8, scales.base) }, scales),
-    ...later(
-      0.46,
-      Array.from({ length: 34 }, (_, index) => {
-        const [x, y] = [
-          -48 + ((index * 12.6) % 90),
-          -24 + Math.floor((index * 12.6) / 90) * 8,
-        ]
-        return brush(
-          [
-            [x - 4, y],
-            [x, y + 4],
-            [x + 4, y],
-          ],
-          index % 3 ? scales.deep : scales.light,
-          1.7,
-        )
-      }),
-    ),
-    ...later(
-      0.6,
-      [-42, -28, -14, 0, 14, 28].map((x) =>
-        dab(
-          "#f7dd9a",
-          [x - 6, 15 - x * 0.05],
-          [x + 6, 14 - x * 0.05],
-          [x + 5, 8 - x * 0.05],
-          [x - 5, 9 - x * 0.05],
-        ),
-      ),
-    ),
-  ])
-  const color = scribble(body, isDown ? BLUE : GREEN, isDown ? 13 : 7, 2)
-  const drops = isDown
-    ? [-40, -5, 35].map((x, index) => {
-        const fall = (time * 1.4 + index * 17) % 40
-        return scrawl(
-          [
-            [x, 18 + fall * 0.6],
-            [x - 1, 27 + fall * 0.6],
-          ],
-          BLUE,
-          3,
-        )
-      })
-    : []
-  // He draws it over the tiger, which is still there under it.
-  const added = finish(
-    [
-      ...hide,
-      { ...color, until: 0.12 },
-      { ...spikes, until: 0.24 },
-      ...horns,
-      ...wing(flap, false),
-    ],
-    dragonPart,
-  )
-  const dragon = isDrawn
-    ? [...tiger, ...drawnSoFar(added, part * 1.15)]
-    : [
-        ...finish(
-          [...(isDown ? [] : flames(beast.heat, time)), ...wing(flap, true)],
-          dragonPart,
-        ),
-        ...tiger,
-        ...added,
-        // The scribbling doesn't go over its face.
-        ...finish(head, tigerPart),
-        ...drops,
-      ]
-  return jolt(dragon, 1.32)
+  if (mood === "drawn") return drawnSoFar(tiger, since / DRAWN_STEPS)
+  return jolt(tiger)
 }
 
 /** An edge of loops, as around a cloud or the top of a tree. */

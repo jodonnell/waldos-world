@@ -2,8 +2,6 @@ import {
   beamBox,
   beastBox,
   biteBox,
-  breathBoxes,
-  createDragon,
   createRedrawn,
   type Duelist,
   createTiger,
@@ -49,14 +47,12 @@ import { seedRandom } from "./random"
 import {
   fireBox,
   fireShot,
-  isBrittle,
   isSolid,
   shotBox,
   stepFire,
   stepShot,
   type Fire,
   type Shot,
-  type Weapon,
 } from "./shots"
 import { interrupt, queue, SILENCE, stepTalk, type Talk } from "./talk"
 import { GROUND_Y, type Terrain } from "./terrain"
@@ -67,8 +63,6 @@ const DEAD_STEPS = 100
 const IDLE_STEPS = 8 * STEPS_PER_SECOND
 /** From when Waldo says that something changes until it does. */
 export const TELL_STEPS = 80
-/** From meeting the dragon until Waldo changes the gun. */
-const FIREPROOF_STEPS = 230
 
 /** Shots go about as far as is seen, so that nobody is hit out of sight. */
 const SHOT_REACH = 640
@@ -95,8 +89,6 @@ const BEATS: readonly (readonly [number, Beat])[] = [
 
 /** So near, something nearly has the player. */
 const CLOSE = 26
-/** Where the dragon stands at first. */
-const DRAGON_X = LEVEL.arena.right - 300
 const LAKE = BEATS.findIndex(([, name]) => name === "lake")
 
 /** What happened in a step, for whoever shows it or makes it heard. */
@@ -105,7 +97,6 @@ export type GameEvent =
   | "dash"
   | "shoot"
   | "hit"
-  | "burnUp"
   | "hurt"
   | "die"
   | "goonDown"
@@ -126,7 +117,6 @@ export type GameEvent =
   | "win"
   | "levelUp"
   | "inhale"
-  | "breathe"
   | "smack"
   | "slurp"
   | "pop"
@@ -139,8 +129,7 @@ export type GameEvent =
 
 /** Where a shot ended, and how it flew. */
 export type Impact = Readonly<{
-  kind: "hit" | "down" | "burnUp" | "sizzle" | "ground"
-  weapon: Weapon
+  kind: "hit" | "down" | "ground"
   x: number
   y: number
   vx: number
@@ -178,12 +167,8 @@ export type Game = Readonly<{
   duel: Fight | null
   /** Those that come in this game. Who dies meets the same one again. */
   tigers: Tigers
-  weapon: Weapon
-  /** The step in which a change comes that Waldo has told of. */
+  /** The step in which the rocks come that Waldo has told of. */
   rocksAt: number | null
-  waterAt: number | null
-  /** Steps for which the dragon has been burning. */
-  burning: number
   talk: Talk
   /** How many of the beats he has told. */
   beats: number
@@ -248,10 +233,7 @@ export const createGame = (
     beast: null,
     duel: null,
     tigers,
-    weapon: "bullet",
     rocksAt: null,
-    waterAt: null,
-    burning: 0,
     talk: SILENCE,
     beats: 0,
     crossed: false,
@@ -318,9 +300,8 @@ const change = (game: Game): Game =>
   event({ ...game, changedAt: game.step }, "scribble")
 
 const respawn = (game: Game): Game => {
-  const isDragon = game.beast?.kind === "dragon"
   // Who got that far doesn't have to beat all the tigers before it again.
-  const isLate = isDragon || game.duel !== null
+  const isLate = game.duel !== null
   const start = isLate ? LEVEL.arena.left + 200 : game.checkpoint
   return {
     ...game,
@@ -337,10 +318,8 @@ const respawn = (game: Game): Game => {
     isClose: false,
     shots: [],
     fires: [],
-    beast: isDragon ? createDragon(DRAGON_X) : null,
+    beast: null,
     duel: game.duel && beginDuel(game.duel.name),
-    burning: 0,
-    waterAt: null,
     idle: 0,
   }
 }
@@ -361,7 +340,7 @@ const movePlayer = (game: Game, input: Input): Game => {
 
 const shoot = (game: Game, input: Input): Game => {
   const reload = Math.max(0, game.reload - 1)
-  const { player, weapon } = game
+  const { player } = game
   if (!input.shoot || reload > 0 || player.dashLeft > 0) {
     return { ...game, reload }
   }
@@ -372,7 +351,7 @@ const shoot = (game: Game, input: Input): Game => {
     x: player.x + player.aim.x * 40 + beside,
     y: chest + player.aim.y * 40,
   }
-  const shots = [...game.shots, fireShot(weapon, from, player.aim)]
+  const shots = [...game.shots, fireShot(from, player.aim)]
   return event({ ...game, shots, reload: SHOOT_EVERY }, "shoot")
 }
 
@@ -395,7 +374,6 @@ const moveShots = (game: Game): Game => {
     // It may be well inside already: it hit a little before.
     impacts.push({
       kind,
-      weapon: shot.kind,
       x: x - vx / 2,
       y: y - vy / 2,
       vx,
@@ -432,20 +410,16 @@ const moveShots = (game: Game): Game => {
       (each) => isSolid(each) && overlap(fireBox(each), box),
     )
     if (fire) {
-      const breaks = isBrittle(fire)
-      if (shot.kind === "water" || breaks)
-        fires = fires.filter((each) => each !== fire)
-      const kind = breaks ? "hit" : shot.kind === "water" ? "sizzle" : "burnUp"
-      next = event(next, kind)
-      end(kind, shot)
+      fires = fires.filter((each) => each !== fire)
+      next = event(next, "hit")
+      end("hit", shot)
       continue
     }
     if (beast && !isHidden(beast) && overlap(beastBox(beast), box)) {
-      const hit = hitBeast(beast, shot.kind)
-      const burnt = hit === beast && beast.kind === "dragon"
-      if (hit !== beast || burnt) {
-        next = event(next, burnt ? "burnUp" : "hit")
-        end(burnt ? "burnUp" : "hit", shot, { who: beast.kind })
+      const hit = hitBeast(beast)
+      if (hit !== beast) {
+        next = event(next, "hit")
+        end("hit", shot, { who: beast.kind })
       }
       beast = hit
       continue
@@ -480,7 +454,7 @@ const moveEnemies = (game: Game): Game => {
   const heard = (next: Game, made: readonly Fire[]) => {
     const waves = made.some(({ kind }) => kind === "wave")
     if (made.length === 0) return next
-    return event(next, waves ? "slam" : isBrittle(made[0]) ? "throw" : "spit")
+    return event(next, waves ? "slam" : "throw")
   }
   if (game.duel) {
     const { duel, random, news } = stepDuel(game.duel, player, game.random)
@@ -508,8 +482,7 @@ const watch = (game: Game): Game => {
       .map(({ kind }) => kind),
   )
   // Whoever else draws the tiger is done with it at once.
-  const isWaldos = beast?.kind === "dragon" || beast?.artist === "waldo"
-  if (beast && isWaldos && beast.mood !== "drawn") kinds.add(beast.kind)
+  if (beast?.artist === "waldo" && beast.mood !== "drawn") kinds.add(beast.kind)
   const seen = { ...game.seen }
   for (const kind of kinds) seen[kind] += 1
   const goons = game.goons.map((goon) => {
@@ -536,7 +509,6 @@ const isDangerAt = ({ goons, fires, beast, duel }: Game, box: Box): boolean => {
     fires.some((fire) => overlap(fireBox(fire), box)) ||
     (beast !== null && isDangerous(beast) && overlap(biteBox(beast), box)) ||
     (beam !== null && overlap(beam, box)) ||
-    (beast !== null && breathBoxes(beast).some((fire) => overlap(fire, box))) ||
     (duel !== null && hazardsOf(duel).some((each) => overlap(each, box)))
   )
 }
@@ -648,40 +620,12 @@ const tell = (before: Game, game: Game): Game => {
       if (beast.mood === "yell") next = event(next, "charge")
       if (beast.mood === "beam") next = event(next, "beam")
       if (beast.mood === "crouch") next = event(next, "growl")
-      if (beast.mood === "inhale") next = event(next, "inhale")
-      if (beast.mood === "breathe") next = event(next, "breathe")
       if (beast.mood === "rush") next = event(next, "rustle")
       if (beast.mood === "leap") next = event(next, "roar")
       if (beast.mood === "bald") next = once(next, "bald")
-      if (beast.mood === "doused") next = exclaim(next, "doused")
-      if (beast.mood === "rising" && before.beast.mood === "doused") {
-        next = change(exclaim(next, "lighter"))
-      }
-      if (beast.mood === "beaten") {
-        next = event(
-          {
-            ...exclaim(next, "won"),
-            phase: "won",
-            phaseSince: step,
-            fires: [],
-          },
-          "win",
-        )
-        next = hold(next, FREEZE.win)
-      }
     }
   }
 
-  if (beast?.kind === "dragon" && next.weapon === "bullet") {
-    if (beast.mood !== "drawn") {
-      next = { ...next, burning: next.burning + 1 }
-      if (next.burning === 60) next = exclaim(next, "fireproof")
-      if (next.burning === FIREPROOF_STEPS) {
-        next = { ...exclaim(next, "water"), waterAt: step + TELL_STEPS }
-      }
-    }
-    if (step === next.waterAt) next = change({ ...next, weapon: "water" })
-  }
   return next
 }
 
@@ -691,17 +635,14 @@ const NOISES: readonly GameEvent[] = [
   "throw",
   "slam",
   "crash",
-  "sizzle",
-  "burnUp",
   "charge",
   "beam",
   "growl",
   "rustle",
   "roar",
   "inhale",
-  "breathe",
 ]
-const BIG: readonly string[] = ["strong", "tiger", "dragon"]
+const BIG: readonly string[] = ["strong", "tiger"]
 /** So many hits in a row are no longer luck. */
 const STREAK = 3
 const LAVA = 4
@@ -761,10 +702,6 @@ export const stepGame = (before: Game, input: Input): Game => {
         game.rocksAt !== null && step <= game.rocksAt
           ? game.rocksAt + 1
           : game.rocksAt,
-      waterAt:
-        game.waterAt !== null && step <= game.waterAt
-          ? game.waterAt + 1
-          : game.waterAt,
     }
   }
 

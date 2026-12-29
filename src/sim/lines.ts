@@ -71,14 +71,6 @@ export const SCRIPT = {
   bigger: ["It doesn't fit on the page! ...BIGGER!"],
   broke: ["...You broke it."],
   fridge: ["...Okay. THAT one's going on the fridge."],
-  dragon: [
-    "No. No no no. It wasn't a tiger.",
-    "It was a DRAGON. The whole time.",
-  ],
-  fireproof: ["Bullets don't work. They burn up. Because it's FIRE."],
-  water: ["And your gun's a WATER gun now. Ha ha. Good luck."],
-  doused: ["Wait. No. You can't put it OUT."],
-  lighter: ["Well, it has a lighter. So."],
   won: [
     "That was the baby one.",
     "The real one's on the next page and it's way bigger.",

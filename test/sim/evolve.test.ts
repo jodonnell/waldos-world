@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest"
-import { createDragon, stepBeast } from "@/src/sim/beast"
 import { formOf, grown, MOST_POWER, NOTHING_SEEN } from "@/src/sim/evolve"
 import { createGame, stepGame, type Game } from "@/src/sim/game"
 import { createGoon, goonBox, stepGoon } from "@/src/sim/goon"
@@ -119,22 +118,6 @@ describe("what they learn", () => {
   it("is no more after some time, so that it can still be won", () => {
     const { fires } = all("thrower", MOST_POWER)
     expect(all("thrower", MOST_POWER * 100).fires).toEqual(fires)
-  })
-
-  it("the dragon spits more at a time", () => {
-    const { arena } = LEVEL
-    const spat = (form: number) => {
-      const start = { ...createDragon(arena.right - 300), form }
-      let beast = { ...start, mood: "hover" as const } as typeof start
-      let count = 0
-      for (let i = 0; i < 200; i += 1) {
-        const next = stepBeast(beast, { x: arena.left + 200, y: 580 }, arena, 1)
-        count += next.fires.length
-        beast = next.beast
-      }
-      return count
-    }
-    expect(spat(1)).toBeGreaterThan(spat(0))
   })
 
   it("can still be won, however long all of them were seen", () => {

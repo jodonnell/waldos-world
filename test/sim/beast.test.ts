@@ -5,8 +5,6 @@ import {
   DUELISTS,
   beamBox,
   biteBox,
-  breathBoxes,
-  createDragon,
   createTiger,
   hitBeast,
   isDangerous,
@@ -18,12 +16,7 @@ import {
 } from "@/src/sim/beast"
 import { boxAround, overlap, type Box } from "@/src/sim/box"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
-import {
-  createPlayer,
-  HALF_WIDTH,
-  playerBox,
-  RUN_SPEED,
-} from "@/src/sim/player"
+import { createPlayer, playerBox } from "@/src/sim/player"
 import type { Fire } from "@/src/sim/shots"
 import { GROUND_Y } from "@/src/sim/terrain"
 import { seedRandom } from "@/src/sim/random"
@@ -52,18 +45,6 @@ const until = (
   }
   return { beast: now, seen, fires }
 }
-const hitUntil = (
-  beast: Beast,
-  kind: "bullet" | "water",
-  done: (beast: Beast) => boolean,
-) => {
-  let now = beast
-  for (let i = 0; !done(now); i += 1) {
-    if (i > 1000) throw new Error(`still ${now.mood}`)
-    now = hitBeast(now, kind)
-  }
-  return now
-}
 const tiger = () =>
   until(createTiger(2000), ({ mood }) => mood === "prowl").beast
 /** Beats each before it, until this one has it. */
@@ -90,7 +71,7 @@ const beaten = (beast: Beast, done: (beast: Beast) => boolean) => {
     if (i > 20_000) throw new Error(`still ${now.mood}`)
     const next = stepBeast(now, PLAYER, ARENA, random)
     random = next.random
-    now = i % 8 === 0 ? hitBeast(next.beast, "bullet") : next.beast
+    now = i % 8 === 0 ? hitBeast(next.beast) : next.beast
   }
   return now
 }
@@ -101,14 +82,11 @@ const cheated = (artist: Artist) =>
     ({ mood }) => mood === "prowl",
   ).beast
 
-const dragon = () =>
-  until(createDragon(2000), ({ mood }) => mood === "hover").beast
-
 describe("the tiger", () => {
   it("can't hurt or be hurt while Waldo draws it", () => {
     const drawn = createTiger(2000)
     expect(isDangerous(drawn)).toBe(false)
-    expect(hitBeast(drawn, "bullet")).toEqual(drawn)
+    expect(hitBeast(drawn)).toEqual(drawn)
     expect(isDangerous(tiger())).toBe(true)
   })
 
@@ -141,14 +119,14 @@ describe("the tiger", () => {
       expect(next.artist).toBe(ARTISTS[index + 1])
       expect(next.mood).toBe("redrawn")
       expect(isDangerous(next)).toBe(false)
-      expect(hitBeast(next, "bullet")).toEqual(next)
+      expect(hitBeast(next)).toEqual(next)
       expect(progressOf(next)).toBe(index + 1)
     }
   })
 
   it("gets further as it is hit", () => {
     expect(progressOf(tiger())).toBe(0)
-    expect(progressOf(hitBeast(tiger(), "bullet"))).toBeGreaterThan(0)
+    expect(progressOf(hitBeast(tiger()))).toBeGreaterThan(0)
   })
 
   it("reels when half of it is gone, and then Waldo draws something on it", () => {
@@ -162,7 +140,7 @@ describe("the tiger", () => {
       reeling.x * reeling.facing,
     )
     expect(isDangerous(drawn)).toBe(false)
-    expect(hitBeast(drawn, "bullet")).toEqual(drawn)
+    expect(hitBeast(drawn)).toEqual(drawn)
   })
 
   it("is cheated for once by each, and not while it is Waldo's own", () => {
@@ -208,12 +186,12 @@ describe("the tiger", () => {
     const { fires, beast } = until(throwing, ({ mood }) => mood === "bald")
     expect(fires.every(({ kind }) => kind === "stripe")).toBe(true)
     expect(fires.length).toBeGreaterThan(3)
-    const lost = (hit: Beast) => hit.hp - hitBeast(hit, "bullet").hp
+    const lost = (hit: Beast) => hit.hp - hitBeast(hit).hp
     expect(lost(beast)).toBe(2 * lost(tiger()))
   })
 
   it("shows for a moment that it was hit", () => {
-    const hit = hitBeast(tiger(), "bullet")
+    const hit = hitBeast(tiger())
     expect(hit.hurt).toBeGreaterThan(0)
     expect(until(hit, ({ hurt }) => hurt === 0).seen.length).toBeLessThan(20)
   })
@@ -223,7 +201,7 @@ describe("the tiger", () => {
       const beast = drawnBy(artist)
       expect(beast.mood).toBe("growing")
       expect(isDangerous(beast)).toBe(false)
-      expect(hitBeast(beast, "bullet")).toEqual(beast)
+      expect(hitBeast(beast)).toEqual(beast)
     }
   })
 })
@@ -309,7 +287,7 @@ describe("the real tiger", () => {
     expect(stalking.mood).toBe("stalk")
     expect(isHidden(stalking)).toBe(true)
     expect(isDangerous(stalking)).toBe(false)
-    expect(hitBeast(stalking, "bullet")).toEqual(stalking)
+    expect(hitBeast(stalking)).toEqual(stalking)
     const { seen } = until(stalking, ({ mood }) => mood === "crouch")
     expect(new Set(seen.map(({ x }) => x)).size).toBeGreaterThan(10)
   })
@@ -350,7 +328,7 @@ describe("the real tiger", () => {
       const landed = seen[seen.length - 1]
       expect(Math.abs(landed.x - PLAYER.x)).toBeLessThan(20)
       expect(isHidden(landed)).toBe(false)
-      expect(hitBeast(landed, "bullet").hp).toBeLessThan(landed.hp)
+      expect(hitBeast(landed).hp).toBeLessThan(landed.hp)
       const { seen: shaking } = until(landed, ({ mood }) => mood !== "shake")
       expect(shaking.length).toBeGreaterThan(STEPS_PER_SECOND)
     }
@@ -377,94 +355,5 @@ describe("the real tiger", () => {
   it("hides again once it is dressed", () => {
     const bald = until(cheated("real"), ({ mood }) => mood === "bald").beast
     expect(until(bald, ({ mood }) => mood !== "bald").beast.mood).toBe("stalk")
-  })
-})
-
-describe("the dragon", () => {
-  const breathing = () =>
-    until(dragon(), ({ mood }) => mood === "breathe").beast
-  /** Where nobody can stand while it breathes, at each step of that. */
-  const burnt = (x: number) =>
-    until(breathing(), ({ mood }) => mood !== "breathe")
-      .seen.slice(0, -1)
-      .map((now) =>
-        breathBoxes(now).some((box) =>
-          overlap(box, playerBox(createPlayer(x))),
-        ),
-      )
-
-  it("spits fire, breathes it, and swoops to the other side", () => {
-    const start = dragon()
-    const { beast, seen, fires } = until(start, ({ mood }) => mood === "swoop")
-    expect(fires.length).toBeGreaterThan(0)
-    expect(seen.map(({ mood }) => mood)).toContain("breathe")
-    const after = until(beast, ({ mood }) => mood === "hover").beast
-    expect(Math.sign(after.x - PLAYER.x)).not.toBe(
-      Math.sign(start.x - PLAYER.x),
-    )
-  })
-
-  it("takes a deep breath first, which burns nobody", () => {
-    const deep = until(dragon(), ({ mood }) => mood === "inhale").beast
-    const { seen } = until(deep, ({ mood }) => mood === "breathe")
-    expect(seen.length).toBeGreaterThan(STEPS_PER_SECOND / 2)
-    for (const now of seen.slice(0, -1)) expect(breathBoxes(now)).toEqual([])
-  })
-
-  it("burns all of the ground in front of it, from the far wall on", () => {
-    const { x, facing } = breathing()
-    const wall = facing < 0 ? ARENA.left : ARENA.right
-    const [far, middle] = [0.1, 0.5].map((part) => wall + (x - wall) * part)
-    expect(burnt(far)).toContain(true)
-    expect(burnt(middle)).toContain(true)
-    expect(burnt(middle).indexOf(true)).toBeGreaterThan(
-      burnt(far).indexOf(true),
-    )
-  })
-
-  it("burns nobody who is right under it", () => {
-    const { x } = breathing()
-    expect(burnt(x)).not.toContain(true)
-    const player = playerBox(createPlayer(x))
-    const { seen } = until(breathing(), ({ mood }) => mood !== "breathe")
-    expect(seen.some((now) => overlap(biteBox(now), player))).toBe(false)
-  })
-
-  it("leaves enough time to run there from the far wall", () => {
-    const deep = until(dragon(), ({ mood }) => mood === "inhale").beast
-    const { seen } = until(deep, ({ mood }) => mood === "hover")
-    const { facing } = deep
-    let x = (facing < 0 ? ARENA.left : ARENA.right) - facing * HALF_WIDTH
-    // It takes a moment to see what is coming.
-    for (const now of seen.slice(STEPS_PER_SECOND / 3)) {
-      if (Math.abs(now.x - x) > RUN_SPEED) x -= facing * RUN_SPEED
-      const player = playerBox(createPlayer(x))
-      expect(breathBoxes(now).some((box) => overlap(box, player))).toBe(false)
-    }
-  })
-
-  it("burns up bullets", () => {
-    const burning = dragon()
-    expect(hitBeast(burning, "bullet")).toEqual(burning)
-  })
-
-  it("falls down when water puts it out, and then can be hurt", () => {
-    const burning = dragon()
-    const wet = hitUntil(burning, "water", ({ mood }) => mood === "doused")
-    expect(isDangerous(wet)).toBe(false)
-    expect(wet.hp).toBe(burning.hp)
-    expect(hitBeast(wet, "water").hp).toBeLessThan(wet.hp)
-  })
-
-  it("lights itself again when it is left alone", () => {
-    const wet = hitUntil(dragon(), "water", ({ mood }) => mood === "doused")
-    const again = until(wet, ({ mood }) => mood === "hover").beast
-    expect(again.heat).toBe(dragon().heat)
-  })
-
-  it("is beaten for good while it is wet", () => {
-    const wet = hitUntil(dragon(), "water", ({ mood }) => mood === "doused")
-    const beaten = hitUntil(wet, "water", ({ mood }) => mood === "beaten")
-    expect(isDangerous(beaten)).toBe(false)
   })
 })

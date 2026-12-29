@@ -40,7 +40,6 @@ const TONES: Readonly<Record<GameEvent, readonly Tone[]>> = {
     tone("triangle", 190, 55, 0.11, 0.42),
     tone("square", 420, 160, 0.03, 0.07),
   ],
-  burnUp: [tone("noise", 4200, 1500, 0.13, 0.12)],
   hurt: [
     tone("sawtooth", 420, 110, 0.28, 0.18),
     tone("triangle", 130, 40, 0.3, 0.45),
@@ -101,12 +100,6 @@ const TONES: Readonly<Record<GameEvent, readonly Tone[]>> = {
   inhale: [
     tone("noise", 260, 2600, 0.8, 0.4),
     tone("triangle", 60, 190, 0.8, 0.35),
-  ],
-  breathe: [
-    tone("noise", 1500, 420, 2.7, 0.9),
-    tone("noise", 420, 150, 2.7, 0.9),
-    tone("sawtooth", 85, 44, 2.6, 0.16),
-    tone("triangle", 70, 34, 1.2, 0.6),
   ],
   smack: [
     tone("triangle", 150, 34, 0.25, 0.6),

@@ -56,7 +56,7 @@ const flick = (time: number) => Math.sin(time * 1.4) * 55
 
 /** Where the tip of Waldo's pencil is, if it is there. Nobody ever sees him. */
 export const pencil = (game: Game, time: number): Place | null => {
-  const { player, beast, duel, waterAt, trick, step } = game
+  const { player, beast, duel, trick } = game
   /** Goes back and forth over what he draws. */
   const scribble = (x: number, y: number, width: number, height: number) => ({
     x: x + Math.sin(time * 0.55) * width,
@@ -80,9 +80,6 @@ export const pencil = (game: Game, time: number): Place | null => {
   if (duel?.name === "builder" && duel.state.mood === "lava") {
     const at = scribbledTo(duel.state.t)
     if (at < 1) return { x: DUEL_LEFT + PAGE_WIDTH * at, y: 645 + flick(time) }
-  }
-  if (waterAt !== null && step < waterAt) {
-    return scribble(player.x + player.facing * 34, player.y - 54, 14, 8)
   }
   const part = rocksDrawn(game)
   if (part > 0 && part < 1) {
@@ -114,7 +111,7 @@ export const touchUp = (
     ({ kind, x }) => x > view.left && x < view.right && isAt(grown(seen, kind)),
   )
   // Whoever else draws the tiger wouldn't let him.
-  const isHis = beast?.kind === "dragon" || beast?.artist === "waldo"
+  const isHis = beast?.artist === "waldo"
   const isBeast = beast && isHis && isAt(grown(seen, beast.kind))
   const at = isBeast ? beast : goon && { x: goon.x, y: goon.y - 40 }
   if (!at) return null

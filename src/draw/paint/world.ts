@@ -75,7 +75,7 @@ const WOODS_FROM = Math.max(
     .slice(0, 3),
 )
 
-/** From the morning at the beginning to the evening where the dragon is. */
+/** From the morning at the beginning to the evening where the tigers are. */
 const SKIES = [
   ["#8fc4c4", "#f3d79a", "#9fc6d8"],
   ["#6fa3b4", "#8fb9c9", "#b9a8cf"],

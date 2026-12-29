@@ -64,16 +64,7 @@ const CRAYON = 1
 const SMALLER = 0.7
 
 /** What is shot with is never only a pencil: it has to be seen, and to be fun. */
-const BOLD: readonly Drawing[] = [
-  "gun",
-  "soaker",
-  "bullet",
-  "drop",
-  "boom",
-  "puff",
-  "fire",
-  "ball",
-]
+const BOLD: readonly Drawing[] = ["gun", "bullet", "boom", "puff", "fire"]
 
 /** What somebody of a level is able to draw. */
 const stageOf = (level: number): number => Math.min(FINISHED, level - 1)

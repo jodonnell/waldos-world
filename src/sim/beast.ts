@@ -1,13 +1,9 @@
 import { boxAround, type Box } from "./box"
-import { powerOf } from "./evolve"
 import { randomBelow } from "./random"
-import { spit, type Fire, type Weapon } from "./shots"
+import { spit, type Fire } from "./shots"
 import { GROUND_Y, PAGE_WIDTH } from "./terrain"
 
-const SIZE = {
-  tiger: { width: 170, height: 90 },
-  dragon: { width: 230, height: 120 },
-}
+const SIZE = { width: 170, height: 90 }
 /** Steps for which it still feels a hit. */
 export const HURT_STEPS = 7
 const REEL_STEPS = 38
@@ -57,9 +53,6 @@ const SHAKE_STEPS = 105
 
 /** For how long it is torn between the one and the other. */
 export const REDRAWN_STEPS = 100
-export const DRAGON_HP = 50
-/** How much water puts the dragon out. */
-const HEAT = 16
 
 export const DRAWN_STEPS = 110
 const PROWL_STEPS = 48
@@ -67,31 +60,6 @@ const REST_STEPS = 40
 const POUNCE_STEPS = 46
 const POUNCE_GRAVITY = 0.8
 const CHARGE_SPEED = 11
-
-const HOVER_Y = GROUND_Y - 190
-/** Low enough that only ducking gets under it. */
-const SWOOP_Y = GROUND_Y - 120
-const SWOOP_STEPS = 75
-const SPIT_EVERY = 75
-/** Before it flies to the other side, it breathes fire so many times. */
-const BREATHS = 2
-/** It takes in air, and then what it breathes out goes over the ground towards it. */
-export const INHALE_STEPS = 50
-export const BREATHE_STEPS = 150
-/** Higher than otherwise, so that there is room under it. */
-const BREATHE_Y = HOVER_Y - 30
-/** So near in front of its middle does the fire come. */
-const NEAREST = 165
-/** How wide the fire is at its mouth and at the ground, and how much of that burns. */
-const JET = { near: 16, far: 62, burns: 0.6 }
-/** How far behind it the ground still burns, and how high. */
-const BURNING = { long: 220, high: 34 }
-/** Where they come down, there is room between them. */
-const BALLS_APART = 190
-const RISE_STEPS = 60
-const DOUSED_STEPS = 240
-/** How far it stays from the walls. */
-const MARGIN = 190
 
 /** Whose tigers are as large as the page, in the order in which they come. */
 export const DUELISTS = ["abstract", "weird"] as const
@@ -122,13 +90,6 @@ type Mood =
   | "shake"
   | "stripes"
   | "bald"
-  | "rising"
-  | "hover"
-  | "inhale"
-  | "breathe"
-  | "swoop"
-  | "doused"
-  | "beaten"
 
 /** While it stands on its feet, so that it can be thrown off them. */
 const FIRM: readonly Mood[] = [
@@ -154,7 +115,7 @@ const CHEATS: Readonly<Record<Artist, Plan | null>> = {
 }
 
 export type Beast = Readonly<{
-  kind: "tiger" | "dragon"
+  kind: "tiger"
   mood: Mood
   /** Steps in this mood. */
   since: number
@@ -176,15 +137,10 @@ export type Beast = Readonly<{
   y: number
   vx: number
   vy: number
-  /** How often it has breathed fire on this side. */
-  breaths: number
-  /** Where the fire that it breathes comes down. */
-  burnsAt: number
   /** Where it was when this mood began. */
   from: Readonly<{ x: number; y: number }>
   facing: 1 | -1
   hp: number
-  heat: number
   hurt: number
   /** How often it has changed already, which makes it stronger. */
   form: number
@@ -193,10 +149,10 @@ export type Beast = Readonly<{
 type Place = Readonly<{ x: number; y: number }>
 type Arena = Readonly<{ left: number; right: number }>
 
-const standingY = (kind: Beast["kind"]) => GROUND_Y - SIZE[kind].height / 2
+const STANDING_Y = GROUND_Y - SIZE.height / 2
 
 export const createTiger = (x: number): Beast => {
-  const y = standingY("tiger")
+  const y = STANDING_Y
   return {
     kind: "tiger",
     mood: "drawn",
@@ -208,8 +164,6 @@ export const createTiger = (x: number): Beast => {
     bounces: 0,
     zips: 0,
     patience: 0,
-    breaths: 0,
-    burnsAt: x,
     x,
     y,
     vx: 0,
@@ -217,7 +171,6 @@ export const createTiger = (x: number): Beast => {
     from: { x, y },
     facing: -1,
     hp: TIGER_HP.waldo,
-    heat: 0,
     hurt: 0,
     form: 0,
   }
@@ -231,20 +184,12 @@ export const createRedrawn = (x: number, artist: Artist): Beast => ({
   hp: TIGER_HP[artist],
 })
 
-export const createDragon = (x: number): Beast => ({
-  ...createTiger(x),
-  kind: "dragon",
-  y: standingY("dragon"),
-  hp: DRAGON_HP,
-  heat: HEAT,
-})
-
-export const beastBox = ({ kind, x, y }: Beast): Box =>
-  boxAround(x, y, SIZE[kind].width, SIZE[kind].height)
+export const beastBox = ({ x, y }: Beast): Box =>
+  boxAround(x, y, SIZE.width, SIZE.height)
 
 /** Where touching it hurts: a little less than all of it. */
-export const biteBox = ({ kind, x, y }: Beast): Box =>
-  boxAround(x, y, SIZE[kind].width * 0.75, SIZE[kind].height * 0.8)
+export const biteBox = ({ x, y }: Beast): Box =>
+  boxAround(x, y, SIZE.width * 0.75, SIZE.height * 0.8)
 
 /** Where its beam hurts: from its mouth on, as far as anybody can go. */
 export const beamBox = ({ mood, x, facing }: Beast): Box | null =>
@@ -256,45 +201,6 @@ export const beamBox = ({ mood, x, facing }: Beast): Box | null =>
         height: BEAM.bottom - BEAM.top,
       }
     : null
-
-export const mouthOf = ({ kind, x, y, facing }: Beast): Place => ({
-  x: x + (facing * SIZE[kind].width * 1.12) / 2,
-  y: y - 32,
-})
-
-/** The middle of the fire that it breathes, from its mouth, at 0, to the ground, at 1. */
-export const jetAt = (beast: Beast, part: number) => {
-  const mouth = mouthOf(beast)
-  return {
-    x: mix(mouth.x, beast.burnsAt, part),
-    // It shoots out far, and then comes down steeply.
-    y: mix(mouth.y, GROUND_Y - 34, part ** 4),
-    size: mix(JET.near, JET.far, part),
-  }
-}
-
-/** From where to where the ground still burns, the newest first. */
-export const burningOf = ({ since, facing, burnsAt }: Beast) => {
-  const long = Math.min(BURNING.long, since * 6)
-  return { from: burnsAt, to: burnsAt + facing * long }
-}
-
-/** Where the fire that it breathes hurts. */
-export const breathBoxes = (beast: Beast): Box[] => {
-  if (beast.mood !== "breathe") return []
-  const { from, to } = burningOf(beast)
-  const jet = Array.from({ length: 12 }, (_, index) => {
-    const { x, y, size } = jetAt(beast, (index + 1) / 12)
-    return boxAround(x, y, size * JET.burns, size * JET.burns)
-  })
-  const ground = {
-    left: Math.min(from, to),
-    top: GROUND_Y - BURNING.high,
-    width: Math.abs(to - from),
-    height: BURNING.high,
-  }
-  return [...jet, ground]
-}
 
 /** Only its eyes are seen, and shots go through the grass. */
 export const isHidden = ({ mood }: Beast): boolean =>
@@ -312,9 +218,6 @@ export const isDangerous = ({ mood }: Beast): boolean =>
     "gleam",
     "stalk",
     "crouch",
-    "doused",
-    "rising",
-    "beaten",
   ].includes(mood)
 
 const turn = (beast: Beast, mood: Mood): Beast => ({
@@ -326,21 +229,15 @@ const turn = (beast: Beast, mood: Mood): Beast => ({
   from: { x: beast.x, y: beast.y },
 })
 
-export const hitBeast = (beast: Beast, kind: Weapon): Beast => {
-  if (["drawn", "redrawn", "growing", "cheated", "beaten"].includes(beast.mood))
+export const hitBeast = (beast: Beast): Beast => {
+  if (["drawn", "redrawn", "growing", "cheated"].includes(beast.mood))
     return beast
   if (isHidden(beast)) return beast
-  if (beast.kind === "dragon" && beast.mood !== "doused") {
-    if (kind === "bullet" || beast.mood === "rising") return beast
-    const wet = { ...beast, heat: beast.heat - 1, hurt: HURT_STEPS }
-    return wet.heat > 0 ? wet : turn(wet, "doused")
-  }
   const hp = beast.hp - (beast.mood === "bald" ? 2 : 1)
   const hit = { ...beast, hp, hurt: HURT_STEPS }
   if (hp > 0) {
     // In the air it can't, so it does when it has landed and is hit again.
     const reels =
-      beast.kind === "tiger" &&
       CHEATS[beast.artist] !== null &&
       !beast.isCheating &&
       hp <= TIGER_HP[beast.artist] / 2 &&
@@ -349,16 +246,13 @@ export const hitBeast = (beast: Beast, kind: Weapon): Beast => {
       ? { ...turn(hit, "reeling"), vx: -beast.facing * REEL_SPEED }
       : hit
   }
-  if (beast.kind === "tiger") {
-    const artist = ARTISTS[ARTISTS.indexOf(beast.artist) + 1]
-    return {
-      ...turn(hit, "redrawn"),
-      artist,
-      hp: TIGER_HP[artist],
-      isCheating: false,
-    }
+  const artist = ARTISTS[ARTISTS.indexOf(beast.artist) + 1]
+  return {
+    ...turn(hit, "redrawn"),
+    artist,
+    hp: TIGER_HP[artist],
+    isCheating: false,
   }
-  return turn(hit, "beaten")
 }
 
 /** How far the player got with it: 1 for each that is beaten, and the part of this one. */
@@ -367,9 +261,6 @@ export const progressOf = ({ artist, hp }: Beast): number =>
 
 const mix = (from: number, to: number, part: number) =>
   from + (to - from) * Math.min(1, part)
-
-/** Slow at both ends. */
-const ease = (part: number) => part * part * (3 - 2 * part)
 
 export const stepBeast = (
   before: Beast,
@@ -383,14 +274,13 @@ export const stepBeast = (
     hurt: Math.max(0, before.hurt - 1),
   }
   const { since } = beast
-  const power = powerOf(beast.form)
   const same = (next: Beast, fires: Fire[] = []) => ({
     beast: next,
     fires,
     random,
   })
   const towards = player.x < beast.x ? -1 : 1
-  const half = SIZE[beast.kind].width / 2
+  const half = SIZE.width / 2
   const inside = (x: number) =>
     Math.max(arena.left + half + 1, Math.min(arena.right - half - 1, x))
 
@@ -422,7 +312,7 @@ export const stepBeast = (
         return {
           beast: {
             ...beast,
-            y: standingY("tiger"),
+            y: STANDING_Y,
             facing: side.value === 1 ? 1 : -1,
             patience: STALK.least + long.value,
             plan: rushes ? "rush" : "leap",
@@ -466,9 +356,9 @@ export const stepBeast = (
 
     case "leap": {
       const vy = beast.vy + POUNCE_GRAVITY
-      const y = Math.min(standingY("tiger"), beast.y + vy)
+      const y = Math.min(STANDING_Y, beast.y + vy)
       const leaping = { ...beast, x: inside(beast.x + beast.vx), y, vy }
-      return same(y < standingY("tiger") ? leaping : turn(leaping, "shake"))
+      return same(y < STANDING_Y ? leaping : turn(leaping, "shake"))
     }
 
     case "shake":
@@ -484,7 +374,7 @@ export const stepBeast = (
           random: drawn.random,
         }
       }
-      const y = beast.plan === "fly" ? FLY_Y : standingY("tiger")
+      const y = beast.plan === "fly" ? FLY_Y : STANDING_Y
       if (since < GLEAM_STEPS) return same({ ...beast, y: drift(y) })
       return same({ ...turn(beast, "zip"), y, vx: beast.facing * ZIP_SPEED })
     }
@@ -501,7 +391,7 @@ export const stepBeast = (
     }
 
     case "yell": {
-      const y = drift(standingY("tiger"))
+      const y = drift(STANDING_Y)
       // Once it is nearly there, it no longer turns around.
       const facing = since < YELL_STEPS - GLEAM_STEPS ? towards : beast.facing
       const yelling = { ...beast, y, facing }
@@ -516,11 +406,11 @@ export const stepBeast = (
 
     case "drawn":
       if (since < DRAWN_STEPS) return same(beast)
-      return same(turn(beast, beast.kind === "tiger" ? "prowl" : "rising"))
+      return same(turn(beast, "prowl"))
 
     case "redrawn": {
       // It may have been in the air.
-      const y = Math.min(standingY("tiger"), beast.y + since * 0.8)
+      const y = Math.min(STANDING_Y, beast.y + since * 0.8)
       const fallen = { ...beast, y }
       if (since < REDRAWN_STEPS) return same(fallen)
       return same(
@@ -565,9 +455,9 @@ export const stepBeast = (
 
     case "pounce": {
       const vy = beast.vy + POUNCE_GRAVITY
-      const y = Math.min(standingY("tiger"), beast.y + vy)
+      const y = Math.min(STANDING_Y, beast.y + vy)
       const next = { ...beast, x: inside(beast.x + beast.vx), y, vy }
-      if (y < standingY("tiger")) return same(next)
+      if (y < STANDING_Y) return same(next)
       const waves = [-1, 1].map((way) =>
         spit(
           "wave",
@@ -633,79 +523,5 @@ export const stepBeast = (
           ? beast
           : next(beast),
       )
-
-    case "rising": {
-      const home =
-        player.x > (arena.left + arena.right) / 2
-          ? arena.left + MARGIN
-          : arena.right - MARGIN
-      const part = ease(Math.min(1, since / RISE_STEPS))
-      const next: Beast = {
-        ...beast,
-        x: mix(beast.from.x, home, part),
-        y: mix(beast.from.y, HOVER_Y, part),
-        facing: towards,
-      }
-      if (since < RISE_STEPS) return same(next)
-      return same(turn({ ...next, heat: HEAT, breaths: 0 }, "hover"))
-    }
-
-    case "hover": {
-      const y = HOVER_Y + Math.sin(since / 25) * 40
-      const next: Beast = { ...beast, y, facing: towards }
-      if (since === SPIT_EVERY * 2) return same(turn(next, "inhale"))
-      if (since !== SPIT_EVERY) return same(next)
-      const mouth = mouthOf(next)
-      const chest = { x: player.x, y: player.y - 40 }
-      const balls = Array.from({ length: 1 + power }, (_, index) => {
-        const x = chest.x + (index - power / 2) * BALLS_APART
-        return spit("ball", mouth, { ...chest, x })
-      })
-      return same(next, balls)
-    }
-
-    case "inhale": {
-      const burnsAt = beast.facing < 0 ? arena.left : arena.right
-      const next = { ...beast, y: drift(BREATHE_Y), burnsAt }
-      return same(since < INHALE_STEPS ? next : turn(next, "breathe"))
-    }
-
-    case "breathe": {
-      const from = beast.facing < 0 ? arena.left : arena.right
-      const to = beast.x + beast.facing * NEAREST
-      const burnsAt = mix(from, to, since / BREATHE_STEPS)
-      const next = { ...beast, y: drift(BREATHE_Y), burnsAt }
-      if (since < BREATHE_STEPS) return same(next)
-      const breaths = beast.breaths + 1
-      return same(
-        breaths < BREATHS
-          ? turn({ ...next, breaths }, "hover")
-          : turn({ ...next, breaths: 0 }, "swoop"),
-      )
-    }
-
-    case "swoop": {
-      const part = Math.min(1, since / SWOOP_STEPS)
-      const to = arena.left + arena.right - beast.from.x
-      const next: Beast = {
-        ...beast,
-        x: mix(beast.from.x, to, ease(part)),
-        y: mix(beast.from.y, SWOOP_Y, Math.sin(part * Math.PI) * 1.4),
-        facing: to < beast.from.x ? -1 : 1,
-      }
-      return same(part < 1 ? next : turn(next, "hover"))
-    }
-
-    case "doused": {
-      const y = Math.min(standingY("dragon"), beast.y + since * 0.8)
-      const next = { ...beast, y }
-      return same(since < DOUSED_STEPS ? next : turn(next, "rising"))
-    }
-
-    case "beaten":
-      return same({
-        ...beast,
-        y: Math.min(standingY("dragon"), beast.y + since * 0.8),
-      })
   }
 }

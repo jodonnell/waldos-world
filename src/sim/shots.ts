@@ -1,15 +1,11 @@
 import { boxAround, type Box } from "./box"
 import { GROUND_Y } from "./terrain"
 
-export type Weapon = "bullet" | "water"
-
-const SPEED: Record<Weapon, number> = { bullet: 20, water: 17 }
-const DROP: Record<Weapon, number> = { bullet: 0, water: 0.1 }
+const SPEED = 20
 const LIFE = 85
 const SHOT_SIZE = 20
 
 export type Shot = Readonly<{
-  kind: Weapon
   x: number
   y: number
   vx: number
@@ -18,14 +14,12 @@ export type Shot = Readonly<{
 }>
 
 export const fireShot = (
-  kind: Weapon,
   from: Readonly<{ x: number; y: number }>,
   aim: Readonly<{ x: number; y: number }>,
 ): Shot => ({
-  kind,
   ...from,
-  vx: aim.x * SPEED[kind],
-  vy: aim.y * SPEED[kind],
+  vx: aim.x * SPEED,
+  vy: aim.y * SPEED,
   life: LIFE,
 })
 
@@ -33,7 +27,6 @@ export const stepShot = (shot: Shot): Shot => ({
   ...shot,
   x: shot.x + shot.vx,
   y: shot.y + shot.vy,
-  vy: shot.vy + DROP[shot.kind],
   life: shot.y > GROUND_Y ? 0 : shot.life - 1,
 })
 
@@ -41,11 +34,11 @@ export const shotBox = ({ x, y }: Shot): Box =>
   boxAround(x, y, SHOT_SIZE, SHOT_SIZE)
 
 /**
- * What hurts the player from afar: balls of fire, the ground that shakes, the
- * tiger's stripes, and spiky balls.
+ * What hurts the player from afar: the ground that shakes, the tiger's stripes,
+ * and spiky balls.
  */
 export type Fire = Readonly<{
-  kind: "ball" | "wave" | "stripe" | "spiky"
+  kind: "wave" | "stripe" | "spiky"
   x: number
   y: number
   vx: number
@@ -54,14 +47,13 @@ export type Fire = Readonly<{
 }>
 
 export const FIRE_SIZE: Readonly<Record<Fire["kind"], number>> = {
-  ball: 46,
   wave: 40,
   stripe: 34,
   spiky: 32,
 }
 /** What stays on the ground: how fast it is and how long it lasts. */
 const WAVE = { speed: 7, life: 62 }
-const THROUGH = { ball: 7, stripe: 8 }
+const STRIPE_SPEED = 8
 const FIRE_LIFE = 260
 const SPIKY_GRAVITY = 0.5
 
@@ -85,7 +77,7 @@ export const spit = (
     }
   }
   const length = Math.hypot(to.x - from.x, to.y - from.y) || 1
-  const speed = THROUGH[kind] / length
+  const speed = STRIPE_SPEED / length
   return {
     kind,
     x: from.x,
@@ -106,12 +98,8 @@ export const throwAt = (from: Place, to: Place, steps: number): Fire => ({
   life: FIRE_LIFE,
 })
 
-/** Bullets fly through what is only the ground that shakes. */
+/** Bullets break these, and fly through what is only the ground that shakes. */
 export const isSolid = ({ kind }: Fire): boolean => kind !== "wave"
-
-/** Bullets break these. Fire needs water. */
-export const isBrittle = ({ kind }: Fire): boolean =>
-  kind === "stripe" || kind === "spiky"
 
 export const stepFire = (fire: Fire): Fire => ({
   ...fire,
