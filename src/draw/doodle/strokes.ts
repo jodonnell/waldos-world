@@ -118,6 +118,8 @@ const noise = (a: number, b: number) => {
 
 const STEP = 16
 const WOBBLE = 1.3
+/** How much more than that all of it shakes, as it is drawn again and again. */
+const SHAKE = 1.6
 
 /** A pen of Pixi or of a canvas. */
 type Pen = Readonly<{
@@ -133,11 +135,14 @@ export const trace = (
   seed: number,
 ): void => {
   const shaky: Point[] = []
+  const reach = wobble * SHAKE
+  // The line as a whole is off as well, and not only each part of it.
+  const [offX, offY] = [noise(seed, 0.3) * reach, noise(seed, 0.7) * reach]
   const add = (x: number, y: number) => {
     const index = shaky.length + points.length * 7
     shaky.push([
-      x + noise(seed, index) * wobble,
-      y + noise(seed + 0.5, index) * wobble,
+      x + offX * 0.7 + noise(seed, index) * reach,
+      y + offY * 0.7 + noise(seed + 0.5, index) * reach,
     ])
   }
   points.forEach(([x, y], index) => {

@@ -11,6 +11,9 @@ const TEXT_SIZE = 36
 const LINE_HEIGHT = 50
 const WIDEST = 960
 
+const jitter = (seed: number, index: number) =>
+  Math.sin(seed * 12.9 + index * 78.2) * 1.3
+
 const wrap = (context: CanvasRenderingContext2D, text: string): string[] => {
   const lines = [""]
   for (const word of text.split(" ")) {
@@ -58,9 +61,19 @@ export const createOverlay = () => {
       const y = 92 + index * LINE_HEIGHT
       context.strokeStyle = "#fffef8"
       context.lineWidth = 10
-      context.strokeText(part, x, y)
+      // Each letter shakes by itself, where it would have been anyway.
+      const letters = [...part].map((letter, at) => ({
+        letter,
+        x: x + context.measureText(part.slice(0, at)).width + jitter(seed, at),
+        y: y + jitter(seed + 5, at + index * 40),
+      }))
+      for (const each of letters) {
+        context.strokeText(each.letter, each.x, each.y)
+      }
       context.fillStyle = INK
-      context.fillText(part, x, y)
+      for (const each of letters) {
+        context.fillText(each.letter, each.x, each.y)
+      }
     })
   }
 }

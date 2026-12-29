@@ -14,11 +14,11 @@ export const SCENERY: readonly Readonly<{
   { at: [-1000, GROUND_Y], hangs: false, doodle: () => tree(0) },
   { at: [-690, GROUND_Y], hangs: false, doodle: () => tree(1) },
   { at: [-370, GROUND_Y], hangs: false, doodle: () => tree(2) },
-  { at: [-1190, 210], hangs: true, doodle: sun },
-  ...[-820, 60, 780, 1560, 2300, 3120, 3900, 4650, 5250].map(
+  { at: [-1190, 285], hangs: true, doodle: sun },
+  ...[-820, 330, 780, 1560, 2300, 3120, 3900, 4650, 5250].map(
     (x, index) =>
       ({
-        at: [x, 200 + ((index * 37) % 70)],
+        at: [x, 275 + ((index * 37) % 60)],
         hangs: true,
         doodle: cloud,
       }) as const,
@@ -31,7 +31,7 @@ export const NOTES: readonly Readonly<{
   size: number
 }>[] = [
   { at: [-60, 330], text: "FOREST OF DEATH", size: 46 },
-  { at: [-1240, 370], text: "SHOOT\npad X / left mouse, F or X", size: 20 },
+  { at: [-1210, 410], text: "SHOOT\npad X / left mouse, F or X", size: 20 },
   { at: [640, 400], text: "JUMP\npad A / Space or Z", size: 20 },
   {
     at: [1200, 390],
@@ -57,14 +57,14 @@ export const groundLine = (left: number, right: number): Stroke[] => {
           [x + 3, GROUND_Y],
           [x + 11, GROUND_Y - 10],
         ],
-        "#5d9a4c",
-        2.5,
+        "#2f8a45",
+        1.8,
       )
     },
   )
   const top: Point[] = []
   for (let x = left; x < right; x += 60) top.push([x, GROUND_Y])
-  return [line([...top, [right, GROUND_Y]], INK, 4.5), ...grass]
+  return [line([...top, [right, GROUND_Y]], INK, 2.8), ...grass]
 }
 
 export const rockDoodle = (width: number): Stroke[] => {
@@ -78,5 +78,8 @@ export const rockDoodle = (width: number): Stroke[] => {
     [8, 18],
     [0, 0],
   ]
-  return [line(shape, INK, 4, "#d8d6d0"), ...crayon(shape, "#a09d96", 10, 4)]
+  return [
+    line(shape, INK, 2.8, "#ffffff"),
+    ...crayon(shape, "#8a8a99", 12, 1.6),
+  ]
 }

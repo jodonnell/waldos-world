@@ -19,34 +19,6 @@ import {
  * The middle of the feet is at 0, 0, but for the beast: that is its middle.
  */
 
-const LIMB = 18
-
-/** A leg or an arm of two parts, which bends to one side. */
-const limb = (from: Point, to: Point, side: 1 | -1, length = LIMB): Stroke => {
-  const [x, y] = [to[0] - from[0], to[1] - from[1]]
-  const distance = Math.hypot(x, y) || 1
-  const bend = Math.sqrt(Math.max(0, length ** 2 - (distance / 2) ** 2)) * side
-  const middle: Point = [
-    from[0] + x / 2 + (y / distance) * bend,
-    from[1] + y / 2 - (x / distance) * bend,
-  ]
-  return line([from, middle, to])
-}
-
-const cross = ([x, y]: Point, size: number): Stroke[] => [
-  line([
-    [x - size, y - size],
-    [x + size, y + size],
-  ]),
-  line([
-    [x + size, y - size],
-    [x - size, y + size],
-  ]),
-]
-
-const dot = (at: Point, size = 1.6): Stroke =>
-  ring(at, size, size, INK, 2.5, INK)
-
 /** A thin, black line, as of a ballpoint. */
 const pen = (points: readonly Point[], fill?: string): Stroke[] => [
   { ...line(points, INK, 2.6, fill), wobble: 0.8 },
@@ -404,218 +376,315 @@ export const kid = (
   return place(strokes, [0, 0], { scale: KID_SIZE })
 }
 
-const SPIKY: Point[] = [
-  [-20, -4],
-  [-24, -30],
-  [-17, -50],
-  [-10, -42],
-  [-3, -56],
-  [5, -43],
-  [14, -52],
-  [22, -30],
-  [19, -4],
-  [-20, -4],
-]
+/** The pens there are, besides the black one. */
+const RED = "#d3342b"
+const GREEN = "#2f8a45"
+const BLUE = "#2a6fc4"
 
-export const badGuy = (goon: Goon, isStrong: boolean): Stroke[] => {
-  const step = goon.walking ? Math.sin(goon.x / 7) * 6 : 0
-  const arms = isStrong
-    ? [-1, 1].flatMap((side) => [
-        ring([side * 31, -32], 11, 9, INK, 3, "#c79be0"),
-        line([
-          [side * 38, -38],
-          [side * 34, -56],
-        ]),
-        ring([side * 34, -60], 5, 5, INK, 3, "#c79be0"),
-      ])
-    : [
-        line([
-          [-21, -24],
-          [-32, -14 + step],
-        ]),
-        line([
-          [20, -24],
-          [33, -30 - step],
-        ]),
-      ]
-  return [
-    line([
-      [-8, -5],
-      [-9 + step, 0],
-    ]),
-    line([
-      [8, -5],
-      [9 - step, 0],
-    ]),
-    ...arms,
-    line(SPIKY, INK, 3.5, "#d9bdea"),
-    ...crayon(SPIKY, "#a466c8", 9, 3.5),
-    ring([-2, -29], 5, 6, INK, 2.5, PAPER),
-    ring([11, -29], 5, 6, INK, 2.5, PAPER),
-    dot([0, -28]),
-    dot([13, -28]),
-    line([
-      [-9, -39],
-      [2, -34],
-    ]),
-    line([
-      [18, -39],
-      [8, -34],
-    ]),
-    line([
-      [-4, -14],
-      [1, -18],
-      [6, -13],
-      [11, -18],
-      [15, -14],
-    ]),
-  ]
+/** A circle by somebody who can't draw one: its ends miss each other. */
+const lumpy = (
+  [x, y]: Point,
+  across: number,
+  down: number,
+  kind = 0,
+  color = INK,
+  fill = "#ffffff",
+): Stroke => {
+  const points = Array.from({ length: 15 }, (_, index): Point => {
+    const angle = (index / 13) * Math.PI * 2 - 2 + kind
+    const lump =
+      1 +
+      Math.sin(angle * 2 + kind * 3) * 0.05 +
+      Math.sin(index * 2.6 + kind) * 0.035
+    const late = index > 12 ? 1.07 : 1
+    return [
+      x + Math.cos(angle) * across * lump * late,
+      y + Math.sin(angle) * down * lump * late,
+    ]
+  })
+  return { points, color, width: 2.6, fill, wobble: 0.7 }
 }
 
-const COLORS = {
-  tiger: { flat: "#ffd69a", crayon: "#f29a2e" },
-  dragon: { flat: "#bfe3b4", crayon: "#4ba35a" },
-  wet: { flat: "#d3e4ea", crayon: "#8fb3c2" },
-}
+const scrawl = (
+  points: readonly Point[],
+  color = INK,
+  width = 2.4,
+  fill?: string,
+): Stroke => ({ points, color, width, fill, wobble: 0.8 })
 
-const BODY: Point[] = [
-  [-62, -8],
-  [-56, -26],
-  [-30, -33],
-  [10, -31],
-  [40, -30],
-  [50, -10],
-  [44, 14],
-  [10, 20],
-  [-34, 20],
-  [-58, 10],
-  [-62, -8],
-]
+/** Colors a shape in without lifting the pen, and without much care. */
+const scribble = (
+  shape: readonly Point[],
+  color: string,
+  gap: number,
+  width = 1.8,
+): Stroke =>
+  scrawl(
+    crayon(shape, color, gap, width).flatMap(({ points }, index) =>
+      index % 2 ? points : points.toReversed(),
+    ),
+    color,
+    width,
+  )
 
 type Look = "angry" | "sorry" | "gone"
 
-const catHead = (color: string, look: Look): Stroke[] => {
-  const eyes =
-    look === "gone"
-      ? [...cross([4, -5], 4), ...cross([17, -5], 4)]
-      : [
-          ring([4, -5], 5, 5, INK, 2.5, PAPER),
-          ring([17, -5], 5, 5, INK, 2.5, PAPER),
-          dot([6, -4]),
-          dot([19, -4]),
-        ]
-  const tilt = look === "angry" ? 4 : -4
+/** Two large eyes that touch, of which the second is smaller. */
+const googly = ([x, y]: Point, size: number, look: Look): Stroke[] => {
+  const eyes: readonly (readonly [Point, number])[] = [
+    [[x - size, y], size],
+    [[x + size * 0.86, y - size * 0.06], size * 0.86],
+  ]
+  return eyes.flatMap(([[ex, ey], reach], index) => {
+    const ball = lumpy([ex, ey], reach, reach * 1.08, index * 1.3 + 0.4)
+    if (look === "gone") {
+      const arm = reach * 0.5
+      return [
+        ball,
+        scrawl([
+          [ex - arm, ey - arm],
+          [ex + arm, ey + arm],
+        ]),
+        scrawl([
+          [ex + arm, ey - arm],
+          [ex - arm, ey + arm],
+        ]),
+      ]
+    }
+    const low = look === "sorry" ? 0.35 : 0.05
+    const middle: Point = [ex + reach * 0.25, ey + reach * low]
+    const round = Array.from({ length: 24 }, (_, turn): Point => {
+      const angle = turn * 1.05 + Math.sin(turn * 1.7) * 0.5
+      const far =
+        reach * 0.4 * (0.7 + 0.45 * Math.sin(turn * turn * 0.7 + index))
+      return [
+        middle[0] + Math.cos(angle) * far,
+        middle[1] + Math.sin(angle) * far,
+      ]
+    })
+    return [ball, { ...scrawl(round, INK, 1.5), wobble: 0.3 }]
+  })
+}
+
+/** Eyebrows that meet too low, or that go up in the middle. */
+const brows = ([x, y]: Point, size: number, look: Look): Stroke[] => {
+  if (look === "gone") return []
+  const tilt = look === "angry" ? size * 0.55 : -size * 0.4
   return [
-    line(
+    scrawl(
       [
-        [-18, -14],
-        [-19, -34],
-        [-5, -23],
+        [x - size * 2, y - tilt],
+        [x - size * 0.1, y + tilt],
       ],
       INK,
-      3.5,
-      color,
+      3.2,
     ),
-    line(
+    scrawl(
       [
-        [8, -23],
-        [20, -33],
-        [21, -14],
+        [x + size * 1.9, y - tilt * 1.2],
+        [x + size * 0.2, y + tilt],
       ],
       INK,
-      3.5,
-      color,
+      3.2,
     ),
-    ring([0, 0], 25, 23, INK, 3.5, color),
-    ...eyes,
-    line([
-      [-3, -13 - tilt],
-      [9, -13 + tilt],
-    ]),
-    line([
-      [25, -13 - tilt],
-      [14, -13 + tilt],
-    ]),
-    line(
-      [
-        [9, 3],
-        [15, 3],
-        [12, 7],
-        [9, 3],
-      ],
-      INK,
-      2.5,
-      "#e88a9a",
-    ),
-    line(
-      [
-        [0, 11],
-        [4, 15],
-        [8, 11],
-        [12, 16],
-        [16, 11],
-        [20, 14],
-      ],
-      INK,
-      2.5,
-    ),
-    ...[4, 9].flatMap((y) => [
-      line(
-        [
-          [18, y],
-          [36, y - 4 + (y - 4)],
-        ],
-        INK,
-        1.8,
-      ),
-      line(
-        [
-          [0, y],
-          [-15, y + 1],
-        ],
-        INK,
-        1.8,
-      ),
-    ]),
   ]
 }
+
+/** A large mouth, with teeth that are sharp and don't fit. */
+const jaws = ([x, y]: Point, across: number, down: number): Stroke[] => {
+  const teeth = [-0.8, -0.55, -0.35, -0.05, 0.15, 0.45, 0.6, 0.85].map(
+    (at, index): Point => [
+      x + at * across,
+      y + (index % 2 ? 0.45 : -0.62) * down,
+    ],
+  )
+  return [lumpy([x, y], across, down, 1.9), scrawl(teeth, INK, 1.9)]
+}
+
+export const badGuy = (goon: Goon, isStrong: boolean): Stroke[] => {
+  const step = goon.walking ? Math.sin(goon.x / 7) * 8 : 0
+  const arms = isStrong
+    ? [-1, 1].flatMap((side) => [
+        scrawl([
+          [side * 18, -30],
+          [side * 44, -30],
+          [side * 42, -62],
+        ]),
+        // Muscles.
+        lumpy([side * 33, -37], 13, 11, side),
+        scrawl(
+          [
+            [side * 29, -42],
+            [side * 34, -45],
+            [side * 38, -41],
+          ],
+          INK,
+          1.8,
+        ),
+        lumpy([side * 42, -65], 6, 6, side + 1),
+      ])
+    : [
+        scrawl([
+          [-19, -28],
+          [-36, -20 + step * 0.6],
+        ]),
+        scrawl([
+          [19, -28],
+          [37, -36 - step * 0.6],
+        ]),
+      ]
+  const hair = [-14, -6, 2, 9, 16].map((x, index) =>
+    scrawl(
+      [
+        [x, -50 + Math.abs(x) * 0.3],
+        [x * 1.4 - 3, -66 + (index % 2) * 7],
+      ],
+      INK,
+      1.9,
+    ),
+  )
+  return [
+    scrawl([
+      [-7, -8],
+      [-11 + step, 0],
+    ]),
+    scrawl([
+      [8, -8],
+      [11 - step, 0],
+    ]),
+    ...arms,
+    lumpy([0, -31], 23, 25, 0.6),
+    ...hair,
+    ...googly([3, -37], 9, "angry"),
+    ...brows([3, -46], 9, "angry"),
+    ...jaws([3, -18], 15, 7),
+  ]
+}
+
+const BODY: Point[] = [
+  [-58, -14],
+  [-50, -30],
+  [-22, -34],
+  [14, -31],
+  [40, -34],
+  [50, -12],
+  [42, 12],
+  [8, 17],
+  [-30, 21],
+  [-55, 11],
+  [-61, -10],
+  [-54, -24],
+]
+
+const beastHead = (look: Look): Stroke[] => [
+  scrawl(
+    [
+      [-20, -14],
+      [-25, -39],
+      [-7, -24],
+    ],
+    INK,
+    2.6,
+    "#ffffff",
+  ),
+  scrawl(
+    [
+      [8, -25],
+      [24, -38],
+      [23, -13],
+    ],
+    INK,
+    2.6,
+    "#ffffff",
+  ),
+  lumpy([0, 0], 28, 26, 0.2),
+  ...googly([5, -8], 11, look),
+  ...brows([5, -20], 10, look),
+  ...jaws([7, 12], 19, 9),
+  ...[7, 12, 17].map((y, index) =>
+    scrawl(
+      [
+        [24, y],
+        [44, y - 9 + index * 7],
+      ],
+      INK,
+      1.6,
+    ),
+  ),
+  ...[7, 13].map((y, index) =>
+    scrawl(
+      [
+        [-14, y],
+        [-33, y - 4 + index * 8],
+      ],
+      INK,
+      1.6,
+    ),
+  ),
+]
 
 const wing = (flap: number, isFar: boolean): Stroke[] => {
-  const lift = -70 * flap
-  const shape: Point[] = [
-    [-8, -26],
-    [-20, -30 + lift],
-    [-72, -26 + lift * 1.25],
-    [-58, -16 + lift * 0.7],
-    [-50, -22 + lift * 0.45],
-    [-36, -12 + lift * 0.35],
-    [-28, -20],
-    [-8, -26],
+  const lift = -62 * flap
+  const tip: Point = [-66, -30 + lift * 1.2]
+  const root: Point = [-10, -24]
+  const ends: Point[] = [
+    tip,
+    [-74, -14 + lift * 0.75],
+    [-54, -6 + lift * 0.4],
+    [-32, -16],
   ]
-  const moved = shape.map(([x, y]): Point => (isFar ? [x + 24, y - 4] : [x, y]))
+  const elbow: Point = [-28, -36 + lift]
+  const outline: Point[] = [root, elbow, tip]
+  for (let i = 1; i < ends.length; i += 1) {
+    const [from, to] = [ends[i - 1], ends[i]]
+    // Between its fingers, the skin hangs inwards.
+    outline.push([(from[0] + to[0]) / 2 + 9, (from[1] + to[1]) / 2 - 3], to)
+  }
+  outline.push(root)
+  const move = ([x, y]: Point): Point => (isFar ? [x + 26, y - 3] : [x, y])
   return [
-    line(moved, INK, 3.5, "#f3b7a8"),
-    ...crayon(moved, isFar ? "#c96a55" : "#dd7a62", 11, 3),
+    scrawl(outline.map(move), RED, 2.6, "#ffffff"),
+    ...ends.slice(1, 3).map((end) => scrawl([elbow, end].map(move), RED, 1.8)),
   ]
 }
 
-/** Flames of which each is as high as it happens to be now. */
+const FLAME: Point[] = [
+  [-0.5, 0.42],
+  [-0.58, -0.05],
+  [-0.3, -0.42],
+  [-0.14, -0.02],
+  [0.06, -0.85],
+  [0.26, -0.15],
+  [0.46, -0.5],
+  [0.56, 0.1],
+  [0.36, 0.48],
+  [-0.2, 0.5],
+  [-0.56, 0.36],
+]
+
+/** A flame that the dragon spat, around its middle. */
+export const flame = (size: number, time: number): Stroke[] => {
+  const flicker = Math.sin(time * 0.5) * size * 0.12
+  const shape = FLAME.map(([x, y]): Point => [
+    x * size + (y < 0 ? flicker : 0),
+    y * size,
+  ])
+  return [
+    scrawl(shape, RED, 2.8, "#ffffff"),
+    scribble(shape, "#f08a1d", size * 0.17, 2.4),
+  ]
+}
+
+/** Flames on its back, of which each is as high as it happens to be now. */
 const flames = (heat: number, time: number): Stroke[] =>
-  [-52, -34, -16, 2, 20, 38].slice(0, Math.ceil(heat / 2.5)).map((x, index) => {
-    const high = 22 + Math.sin(time * 0.35 + index * 2.1) * 9
-    return line(
-      [
-        [x - 9, -28],
-        [x - 7, -38 - high * 0.4],
-        [x + 2, -34 - high],
-        [x + 5, -38 - high * 0.3],
-        [x + 10, -28],
-      ],
-      "#e8481c",
-      3.5,
-      "#ffb43c",
+  [-50, -31, -12, 7, 26]
+    .slice(0, Math.ceil(heat / 3.2))
+    .flatMap((x, index) =>
+      place(
+        flame(23 + Math.sin(time * 0.35 + index * 2.1) * 6, time + index * 5),
+        [x, -42],
+      ),
     )
-  })
 
 /** Beast is given with `time` going on evenly between steps. */
 export const beastDoodle = (beast: Beast, time: number): Stroke[] => {
@@ -624,248 +693,271 @@ export const beastDoodle = (beast: Beast, time: number): Stroke[] => {
   const isDrawn = mood === "drawn"
   const isDown = mood === "doused" || mood === "beaten"
   const part = isDrawn ? since / DRAWN_STEPS : 1
-  // He draws the dragon over the tiger, which is still there under it.
-  const isGreen = isDragon && part > 0.55
-  const color = isDown ? COLORS.wet : COLORS[isGreen ? "dragon" : "tiger"]
 
   const crouch = mood === "prowl" && plan === "pounce" ? 10 : 0
-  const headDown = mood === "prowl" && plan === "charge" ? 22 : 0
-  const isRunning = mood === "charge"
+  const headDown = mood === "prowl" && plan === "charge" ? 24 : 0
   const isFlying = ["hover", "swoop", "rising"].includes(mood)
   const phase = time * 0.42
   const wag = Math.sin(time * (crouch ? 0.6 : 0.12)) * 10
 
   const foot = (x: number, index: number): Point => {
-    if (isRunning) {
+    if (mood === "charge") {
       const at = phase + index * 1.7
-      return [x + Math.sin(at) * 20, 45 - Math.max(0, Math.cos(at)) * 14]
+      return [x + Math.sin(at) * 22, 45 - Math.max(0, Math.cos(at)) * 14]
     }
-    if (mood === "pounce") return [x + (x > 0 ? 30 : -30), 26]
-    if (isFlying) return [x - 10 + Math.sin(phase / 3 + index) * 4, 36]
+    if (mood === "pounce") return [x + (x > 0 ? 30 : -30), 28]
+    if (isFlying) return [x - 11 + Math.sin(phase / 3 + index) * 5, 38]
     if (headDown && index === 3) return [x + Math.sin(phase * 1.6) * 14, 42]
-    return [x, 45]
+    return [x + (index % 2 ? 4 : -4), 45]
   }
-  const legs = [-46, -28, 24, 38].map((x, index) =>
-    limb([x, 14 + crouch], foot(x, index), 1, 17),
-  )
+  // Just sticks, each with a bit of a paw.
+  const legs = [-44, -27, 22, 38].map((x, index) => {
+    const [footX, footY] = foot(x, index)
+    return scrawl(
+      [
+        [x, 12 + crouch],
+        [footX, footY],
+        [footX + 7, footY - 1],
+      ],
+      INK,
+      2.6,
+    )
+  })
   const look: Look =
     mood === "beaten" ? "gone" : mood === "doused" ? "sorry" : "angry"
-  const head = place(catHead(color.flat, look), [
-    56 + (headDown ? 6 : 0),
+  const head = place(beastHead(look), [
+    54 + (headDown ? 6 : 0),
     -20 + crouch + headDown,
   ])
   const body = BODY.map(([x, y]): Point => [x, y + crouch])
-  const tail = line([
-    [-60, -12 + crouch],
-    [-78, -20 + wag * 0.4],
-    [-84, -38 + wag],
-    [-74, -48 + wag * 1.4],
-  ])
-  const stripes = [-42, -24, -6, 12, 30].map((x) =>
-    line(
+  const tail = scrawl(
+    [
+      [-57, -12 + crouch],
+      [-76, -16 + wag * 0.4],
+      [-86, -36 + wag],
+      [-73, -50 + wag * 1.4],
+      [-80, -57 + wag * 1.5],
+    ],
+    INK,
+    2.6,
+  )
+  // Some of them miss the tiger a little.
+  const stripes = [-46, -32, -19, -5, 9, 21].map((x, index) =>
+    scrawl(
       [
-        [x, -31 + crouch],
-        [x + 5, -20 + crouch],
-        [x - 1, -10 + crouch],
+        [x, -36 + (index % 3) * 3 + crouch],
+        [x + 6, -20 + crouch],
+        [x + (index % 2 ? -3 : 3), -5 + (index % 2) * 7 + crouch],
       ],
       INK,
-      4,
+      3.4,
     ),
   )
   const tiger = [
     tail,
     ...legs,
-    line(body, INK, 3.5, color.flat),
-    ...crayon(body, color.crayon, 9, 4.5),
+    scrawl(body, INK, 2.6, "#ffffff"),
     ...stripes,
     ...head,
   ]
   if (!isDragon) return isDrawn ? drawnSoFar(tiger, part) : tiger
 
-  const flap = isDown ? -0.25 : Math.sin(time * 0.16) * 0.7 + 0.35
-  const horns = [-8, 12].map((x) =>
-    line(
+  const flap = isDown ? -0.3 : Math.sin(time * 0.16) * 0.65 + 0.45
+  const horns = [-9, 13].map((x) =>
+    scrawl(
       [
-        [56 + x, -42],
-        [54 + x * 1.5, -62],
-        [62 + x, -44],
+        [52 + x, -43],
+        [47 + x * 1.7, -68],
+        [60 + x, -44],
       ],
-      INK,
-      3,
-      "#f4e3a8",
+      GREEN,
+      2.6,
+      "#ffffff",
     ),
   )
-  const spikes = [-50, -34, 26, 40].map((x) =>
-    line(
-      [
-        [x - 7, -30],
-        [x, -44],
-        [x + 7, -30],
-      ],
-      INK,
-      3,
-      "#f4e3a8",
-    ),
+  const spikes = scrawl(
+    [-54, -46, -39, -30, -22, -12, -4, 6, 14, 22].map((x, index): Point => [
+      x,
+      index % 2 ? -47 : -31,
+    ]),
+    GREEN,
+    2.6,
   )
-  const burning = isDown || isDrawn ? [] : flames(beast.heat, time)
+  const color = scribble(body, isDown ? BLUE : GREEN, isDown ? 13 : 7, 2)
   const drops = isDown
     ? [-40, -5, 35].map((x, index) => {
         const fall = (time * 1.4 + index * 17) % 40
-        return line(
+        return scrawl(
           [
             [x, 18 + fall * 0.6],
-            [x - 1, 26 + fall * 0.6],
+            [x - 1, 27 + fall * 0.6],
           ],
-          "#2aa9e0",
-          4,
+          BLUE,
+          3,
         )
       })
     : []
-  const front = [...horns, ...spikes, ...wing(flap, false)]
+  // He draws it over the tiger, which is still there under it.
+  const added = [color, spikes, ...horns, ...wing(flap, false)]
   const dragon = isDrawn
-    ? [...tiger, ...drawnSoFar(front, part * 1.2)]
-    : [...burning, ...wing(flap, true), ...tiger, ...front, ...drops]
+    ? [...tiger, ...drawnSoFar(added, part * 1.15)]
+    : [
+        ...(isDown ? [] : flames(beast.heat, time)),
+        ...wing(flap, true),
+        ...tiger,
+        ...added,
+        // The scribbling doesn't go over its face.
+        ...head,
+        ...drops,
+      ]
   return place(dragon, [0, 0], {
     scale: 1.32,
     turn: mood === "beaten" ? Math.PI : 0,
   })
 }
 
-/** A flame that the dragon spat, around its middle. */
-export const flame = (size: number, time: number): Stroke[] => {
-  const flicker = Math.sin(time * 0.5) * size * 0.12
-  const shape = (scale: number): Point[] =>
-    (
-      [
-        [-0.5, 0.35],
-        [-0.55, -0.1],
-        [-0.25, -0.35],
-        [-0.12, -0.05],
-        [0.05, -0.75],
-        [0.28, -0.2],
-        [0.42, -0.42],
-        [0.55, 0.1],
-        [0.35, 0.45],
-        [-0.2, 0.5],
-        [-0.5, 0.35],
-      ] as const
-    ).map(([x, y]) => [
-      x * size * scale + (y < 0 ? flicker : 0),
-      y * size * scale + size * (1 - scale) * 0.3,
-    ])
-  return [
-    line(shape(1), "#e8481c", 3.5, "#ff9a3c"),
-    line(shape(0.5), "#f7c325", 3, "#ffe680"),
-  ]
-}
-
-export const tree = (kind: number): Stroke[] => {
-  const lean = [6, -10, 3][kind % 3]
-  const high = [210, 160, 250][kind % 3]
-  const top: Point = [lean, -high]
-  const trunk: Point[] = [
-    [-15, 0],
-    [-9, -high + 55],
-    [lean + 8, -high + 55],
-    [16, 0],
-    [-15, 0],
-  ]
-  const face = [
-    ...cross([lean - 16, -high - 8], 7),
-    ...cross([lean + 16, -high - 8], 7),
-    line([
-      [lean - 18, -high + 26],
-      [lean - 8, -high + 16],
-      [lean, -high + 26],
-      [lean + 9, -high + 16],
-      [lean + 18, -high + 25],
-    ]),
-  ]
-  const leaves = Array.from({ length: 17 }, (_, index): Point => {
-    const angle = (index / 16) * Math.PI * 2
-    const size = index % 2 ? 60 : 78
+/** An edge of loops, as around a cloud or the top of a tree. */
+const loops = (
+  [x, y]: Point,
+  across: number,
+  down: number,
+  count: number,
+): Point[] =>
+  Array.from({ length: count * 5 + 2 }, (_, index): Point => {
+    const angle = (index / (count * 5)) * Math.PI * 2 - 1.8
+    const bump = 1 + Math.abs(Math.sin((angle * count) / 2)) * 0.24
+    const lean = 1 + Math.sin(angle * 2 + count) * 0.07
     return [
-      top[0] + Math.cos(angle) * size,
-      top[1] + Math.sin(angle) * size * 0.9,
+      x + Math.cos(angle) * across * bump * lean,
+      y + Math.sin(angle) * down * bump,
     ]
   })
+
+export const tree = (kind: number): Stroke[] => {
+  const lean = [8, -14, 5][kind % 3]
+  const high = [200, 150, 240][kind % 3]
+  const top: Point = [lean, -high]
+  const leaves = loops(top, 58, 52, 9 + kind)
   return [
-    line(trunk, INK, 3.5, "#d9bd98"),
-    ...crayon(trunk, "#a9794a", 11, 4),
-    line(leaves, INK, 3.5, "#cfe6bd"),
-    ...crayon(leaves, "#6fae5c", 13, 5),
-    ...face,
+    // The two sides of the trunk, which were never a pair.
+    scrawl(
+      [
+        [-13, 1],
+        [-8, -high * 0.5],
+        [lean - 11, -high + 40],
+      ],
+      INK,
+      2.8,
+    ),
+    scrawl(
+      [
+        [17, -2],
+        [8, -high * 0.45],
+        [lean + 10, -high + 40],
+      ],
+      INK,
+      2.8,
+    ),
+    scrawl(
+      [
+        [-13, 1],
+        [-24, 4],
+      ],
+      INK,
+      2.4,
+    ),
+    scrawl(
+      [
+        [17, -2],
+        [27, 3],
+      ],
+      INK,
+      2.4,
+    ),
+    ring([1, -high * 0.3], 4, 6, INK, 2),
+    { ...scrawl(leaves, INK, 2.8, PAPER), wobble: 1.4 },
+    scribble(loops([top[0], top[1] + 34], 40, 14, 5), GREEN, 9, 1.8),
+    ...googly([lean + 2, -high - 14], 17, "gone"),
+    lumpy([lean + 2, -high + 21], 24, 12, 1.9),
+    // The same teeth as the kid has.
+    scrawl(
+      [
+        [lean - 6, -high + 11],
+        [lean - 6, -high + 22],
+        [lean + 2, -high + 24],
+        [lean + 2, -high + 10],
+      ],
+      INK,
+      2,
+    ),
+    scrawl(
+      [
+        [lean + 2, -high + 22],
+        [lean + 10, -high + 24],
+        [lean + 11, -high + 11],
+      ],
+      INK,
+      2,
+    ),
   ]
 }
 
 export const sun = (time: number): Stroke[] => [
-  ...Array.from({ length: 10 }, (_, index) => {
-    const angle = (index / 10) * Math.PI * 2 + time / 400
-    return line(
+  ...Array.from({ length: 11 }, (_, index) => {
+    const angle = (index / 11) * Math.PI * 2 + Math.sin(time / 90) * 0.06
+    const far = 60 + ((index * 7) % 5) * 5
+    return scrawl(
       [
         [Math.cos(angle) * 46, Math.sin(angle) * 46],
-        [Math.cos(angle) * 66, Math.sin(angle) * 66],
+        [Math.cos(angle + 0.05) * far, Math.sin(angle + 0.05) * far],
       ],
-      "#f2b41c",
-      5,
+      INK,
+      2.4,
     )
   }),
-  ring([0, 0], 36, 36, "#e0a112", 4, "#ffe27a"),
-  dot([-11, -6], 2.5),
-  dot([11, -6], 2.5),
-  line([
-    [-13, 9],
-    [0, 15],
-    [13, 8],
-  ]),
+  lumpy([0, 0], 38, 37, 0.9),
+  ...googly([1, -9], 13, "sorry"),
+  scrawl(
+    [
+      [-18, 13],
+      [-4, 22],
+      [13, 20],
+      [22, 9],
+    ],
+    INK,
+    2.4,
+  ),
 ]
 
 export const cloud = (): Stroke[] => [
-  line(
-    [
-      [-52, 14],
-      [-60, -4],
-      [-40, -16],
-      [-24, -34],
-      [2, -26],
-      [24, -38],
-      [40, -16],
-      [60, -4],
-      [50, 14],
-      [0, 17],
-      [-52, 14],
-    ],
-    "#8fb3d9",
-    3.5,
-    "#eef5fc",
-  ),
+  { ...scrawl(loops([0, 0], 48, 19, 8), BLUE, 2.4, "#ffffff"), wobble: 1.2 },
 ]
 
 export const heart = (isFull: boolean): Stroke[] => {
   const shape: Point[] = [
-    [0, 16],
-    [-17, -2],
-    [-14, -14],
+    [1, 17],
+    [-17, -1],
+    [-15, -14],
     [-5, -14],
-    [0, -6],
-    [6, -14],
-    [15, -13],
-    [17, -1],
-    [0, 16],
+    [0, -5],
+    [6, -15],
+    [16, -12],
+    [17, 0],
+    [-1, 19],
   ]
   return isFull
-    ? [line(shape, INK, 3, "#f3a29b"), ...crayon(shape, "#d83a2e", 6, 3.5)]
+    ? [scrawl(shape, RED, 2.6, "#ffffff"), scribble(shape, RED, 5, 2)]
     : [
-        line(shape, "#a9a4a0", 2.5),
-        line(
+        scrawl(shape, "#a9a4a0", 2),
+        scrawl(
           [
             [-18, 10],
             [12, -14],
             [-10, 14],
             [18, -8],
           ],
-          "#8a8a99",
-          2.5,
+          INK,
+          2,
         ),
       ]
 }
