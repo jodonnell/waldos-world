@@ -254,7 +254,6 @@ export const createPixiView = async (): Promise<View> => {
   let stillKey = ""
 
   return {
-    canvas: app.canvas,
     draw(before, game, alpha) {
       const { width, height, scale, pixels } = fitPage(app.canvas)
       if (

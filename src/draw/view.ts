@@ -5,9 +5,8 @@ import { LEVEL } from "@/src/sim/level"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
 import { GROUND_Y, PAGE_WIDTH } from "@/src/sim/terrain"
 
-/** One way to show the game. All of them show the same game. */
+/** Shows the game. */
 export type View = Readonly<{
-  canvas: HTMLCanvasElement
   /** Shows it between two steps: at the first for 0, and at the second for 1. */
   draw: (before: Game, game: Game, alpha: number) => void
 }>
