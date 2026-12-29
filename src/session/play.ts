@@ -1,19 +1,35 @@
 import { createMenuPage } from "@/src/draw/menu"
 import type { View } from "@/src/draw/view"
+import type { Crew } from "@/src/sim/crew"
+import type { Seen } from "@/src/sim/evolve"
 import { createGame, stepGame, type Game } from "@/src/sim/game"
 import { createControls } from "./controls"
 import { createLoop } from "./loop"
 import { createMenu } from "./menu"
+import { createRecorder } from "./recorder"
 
 /** Plays the game: reads the controls, runs the steps and shows them. */
 export const play = (view: View, hear: (game: Game) => void): void => {
   const controls = createControls()
-  let game = createGame(Date.now())
+  const recorder = createRecorder((recording) => {
+    // Only on the computer that it is made on. See vite.config.ts.
+    if (!import.meta.env.DEV) return
+    const body = JSON.stringify(recording)
+    void fetch("/plays", { method: "POST", body }).catch(() => {})
+  })
+  const start = (seen?: Seen, crew?: Crew): Game => {
+    const seed = Date.now()
+    recorder.begin({ seed, seen, crew })
+    return createGame(seed, seen, crew)
+  }
+  let game = start()
   let before = game
   const loop = createLoop({
     step() {
       before = game
-      game = stepGame(game, controls.read())
+      const input = controls.read()
+      game = stepGame(game, input)
+      recorder.step(input, game)
       view.see(game)
       hear(game)
     },
@@ -22,9 +38,9 @@ export const play = (view: View, hear: (game: Game) => void): void => {
     before = game = next
   }
   const menu = createMenu({
-    restart: () => begin(createGame(Date.now(), game.seen, game.crew)),
+    restart: () => begin(start(game.seen, game.crew)),
     quit() {
-      begin(createGame(Date.now()))
+      begin(start())
       // This closes the app. A page can't close itself, and shows its title.
       if (navigator.userAgent.includes("Electron")) window.close()
     },
@@ -38,6 +54,7 @@ export const play = (view: View, hear: (game: Game) => void): void => {
     showMenu(page)
     if (isPaused !== (page !== null)) {
       isPaused = page !== null
+      recorder.save()
       controls.forget()
       if (isPaused) loop.stop()
       else loop.start()

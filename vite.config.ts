@@ -1,8 +1,37 @@
 import { defineConfig } from "vitest/config"
+import { execSync } from "node:child_process"
+import { mkdirSync, writeFileSync } from "node:fs"
 import { fileURLToPath, URL } from "node:url"
+import type { Plugin } from "vite"
+
+/** Keeps every game that is played on this computer in `plays/`, to tune the game by. */
+const keepPlays: Plugin = {
+  name: "keep-plays",
+  apply: "serve",
+  configureServer(server) {
+    server.middlewares.use("/plays", (request, response) => {
+      let body = ""
+      request.on("data", (part) => (body += part))
+      request.on("end", () => {
+        const recording = JSON.parse(body)
+        // It is only the same game again with the same rules.
+        const rules = execSync("git describe --always --dirty")
+          .toString()
+          .trim()
+        mkdirSync("plays", { recursive: true })
+        writeFileSync(
+          `plays/${Number(recording.id)}.json`,
+          JSON.stringify({ rules, ...recording }),
+        )
+        response.end()
+      })
+    })
+  },
+}
 
 export default defineConfig({
   base: "./",
+  plugins: [keepPlays],
   resolve: {
     alias: {
       "@": fileURLToPath(new URL(".", import.meta.url)),
