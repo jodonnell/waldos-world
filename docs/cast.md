@@ -14,16 +14,37 @@ once they are great, they are still kids. **Names and personalities are drafts u
 | **Waldo**   | Never seen. Narrates, changes his mind, and blames whoever is nearest. Needs you to think that he is cool. |
 | **His dad** | Never seen either. The richest man there is, made up: owns the moon, is always on a rocket, never home.    |
 
+## How they get better
+
+Each of them has a level, from 1 to 10, and learns from one thing that you do. The game tells you so at the top right. The
+band plays better, what the artists draw goes from a pencil sketch to crayons to the real thing, and Oscar gets a studio.
+The better an artist is, the more they grab. How much it takes is in `src/sim/crew.ts`.
+
+| Who        | Learns from                                          |
+| ---------- | ---------------------------------------------------- |
+| **Nash**   | Bad guys that go down: each one is a cheer for him   |
+| **Dot**    | Shooting: it is a beat                               |
+| **Winnie** | Hits, from the third in a row on: no mistakes        |
+| **Gus**    | Getting further, as it is over sooner                |
+| **Mo**     | Jumping                                              |
+| **Flo**    | Dashing: she waits for nobody                        |
+| **Tiny**   | Hitting whoever is large                             |
+| **Dash**   | Close calls: every hero has them                     |
+| **Morgan** | Shots that miss. "You wouldn't get it."              |
+| **Juno**   | You holding still, as for a portrait                 |
+| **Benji**  | Ducking, and falling into lava. He was worried       |
+| **Oscar**  | The noises that the bad guys make, as he copies them |
+
 ## The band
 
 How each plays is in `src/sound/band/kids.ts`.
 
 | Who        | Plays                  | Is                                                                | Goes wrong by                                       | Once good                           |
 | ---------- | ---------------------- | ----------------------------------------------------------------- | --------------------------------------------------- | ----------------------------------- |
-| **Kevin**  | Lead kazoo             | Sure that he is a star. Never notices that it was the wrong note. | A little late, off key, and loud. Takes the longest | Slides into notes like a crooner    |
+| **Nash**   | Lead kazoo             | Sure that he is a star. Never notices that it was the wrong note. | A little late, off key, and loud. Takes the longest | Slides into notes like a crooner    |
 | **Dot**    | Pots, and the lid      | Can't sit still. Brought her mom's whole kitchen.                 | Rushing. Always                                     | A groove that carries all of them   |
 | **Winnie** | Toy piano              | Takes real lessons, and tells everybody.                          | Hitting the key next to it. Hardly ever late        | Runs up into each part, to show off |
-| **Gus**    | Recorder               | Was made to come. Would rather be at home.                        | Coming in late, and squeaking                       | Answers Kevin, and sounds pretty    |
+| **Gus**    | Recorder               | Was made to come. Would rather be at home.                        | Coming in late, and squeaking                       | Answers Nash, and sounds pretty     |
 | **Mo**     | Second kazoo           | Flo's twin. Waits to hear what the others do.                     | Being late                                          | Close harmony with Flo              |
 | **Flo**    | Third kazoo            | Mo's twin. Waits for nobody.                                      | Being early                                         | Close harmony with Mo               |
 | **Tiny**   | Low kazoo, as the bass | The biggest, and hardly says a word.                              | Joining in late, and dragging                       | Walks under it all like a real bass |

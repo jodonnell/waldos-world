@@ -10,10 +10,13 @@ export const createNotebook = async (): Promise<View> => {
   const view = await createPixiView()
   const overlay = createOverlay()
   return {
-    see: view.see,
+    see(game) {
+      view.see(game)
+      overlay.see(game)
+    },
     draw(before, game, alpha) {
       view.draw(before, game, alpha)
-      overlay(game)
+      overlay.draw(game)
     },
   }
 }

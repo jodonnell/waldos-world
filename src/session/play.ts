@@ -22,7 +22,7 @@ export const play = (view: View, hear: (game: Game) => void): void => {
     before = game = next
   }
   const menu = createMenu({
-    restart: () => begin(createGame(Date.now(), game.seen)),
+    restart: () => begin(createGame(Date.now(), game.seen, game.crew)),
     quit() {
       begin(createGame(Date.now()))
       // This closes the app. A page can't close itself, and shows its title.

@@ -17,3 +17,11 @@ export const overlap = (a: Box, b: Box): boolean =>
   b.left < a.left + a.width &&
   a.top < b.top + b.height &&
   b.top < a.top + a.height
+
+/** A box with so much more on each side. */
+export const around = ({ left, top, width, height }: Box, by: number): Box => ({
+  left: left - by,
+  top: top - by,
+  width: width + by * 2,
+  height: height + by * 2,
+})

@@ -8,11 +8,13 @@ import { FONT } from "./doodle/scenery"
 import { heart } from "./doodle/figures"
 import { INK, line, paint, place, ring, type Point } from "./doodle/strokes"
 import { fitPage } from "./fit"
+import { createNotices } from "./notices"
 import { boil, words } from "./view"
 
 const TEXT_SIZE = 36
 const LINE_HEIGHT = 50
-const WIDEST = 960
+/** Between the hearts and what the kids have learned. */
+const WIDEST = 730
 
 const jitter = (seed: number, index: number) =>
   Math.sin(seed * 12.9 + index * 78.2) * 1.3
@@ -49,6 +51,7 @@ export const createOverlay = () => {
   document.body.appendChild(canvas)
   const context = canvas.getContext("2d")!
   let shown = ""
+  const notices = createNotices()
   const heads = { anime: pictureOf(HEADS.anime), real: pictureOf(HEADS.real) }
 
   /** How far it was to the end of the tiger, once it is over. */
@@ -153,12 +156,20 @@ export const createOverlay = () => {
     )
   }
 
-  return (game: Game) => {
+  const draw = (game: Game) => {
     const { width, height, scale, pixels } = fitPage(canvas)
     const said = words(game)
     const seed = boil(game.step)
     const { hp } = game.player
-    const next = [said, hp, seed, width, pixels, game.phase].join()
+    const next = [
+      said,
+      hp,
+      seed,
+      width,
+      pixels,
+      game.phase,
+      notices.key(),
+    ].join()
     if (next === shown) return
     shown = next
     canvas.width = width * pixels
@@ -169,6 +180,7 @@ export const createOverlay = () => {
       paint(context, place(doodle, [48 + index * 46, 48]), seed, 3)
     }
     drawWay(game, seed)
+    notices.draw(context, seed)
     if (!said) return
     context.font = `${TEXT_SIZE}px "${FONT}"`
     context.lineJoin = "round"
@@ -196,4 +208,5 @@ export const createOverlay = () => {
       }
     })
   }
+  return { see: notices.see, draw }
 }

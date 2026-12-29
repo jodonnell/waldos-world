@@ -10,7 +10,8 @@ import {
   stepBeast,
   type Beast,
 } from "./beast"
-import { overlap } from "./box"
+import { around, overlap, type Box } from "./box"
+import { NEW_CREW, practise, type Crew, type LevelUp } from "./crew"
 import { formOf, NOTHING_SEEN, type Kind, type Seen } from "./evolve"
 import {
   createGoon,
@@ -74,6 +75,8 @@ const BEATS: readonly (readonly [number, Beat])[] = [
   [LEVEL.arena.left - 250, "quiet"],
 ]
 
+/** So near, something nearly has the player. */
+const CLOSE = 26
 const LAKE = BEATS.findIndex(([, name]) => name === "lake")
 
 /** What happened in a step, for whoever shows it or makes it heard. */
@@ -101,6 +104,7 @@ export type GameEvent =
   | "rustle"
   | "roar"
   | "win"
+  | "levelUp"
 
 /** Where a shot ended, and how it flew. */
 export type Impact = Readonly<{
@@ -110,7 +114,8 @@ export type Impact = Readonly<{
   y: number
   vx: number
   vy: number
-  /** Who went down. */
+  /** What kind of bad guy it hit, and who went down. */
+  who?: Kind
   goon?: Goon
 }>
 
@@ -125,6 +130,16 @@ export type Game = Readonly<{
   trick: Trick
   goons: readonly Goon[]
   seen: Seen
+  /** What the kids have learned, and who of them has just leveled up. */
+  crew: Crew
+  levelUps: readonly LevelUp[]
+  /** How many shots in a row have hit, and how many have just missed. */
+  streak: number
+  misses: number
+  /** How far this life has gone. */
+  furthest: number
+  /** Whether something nearly has the player. */
+  isClose: boolean
   shots: readonly Shot[]
   fires: readonly Fire[]
   beast: Beast | null
@@ -166,7 +181,11 @@ const terrainOf = (
 const createGoons = (seen: Seen): Goon[] =>
   LEVEL.goons.map((goon) => createGoon(goon, formOf(seen, goon.kind)))
 
-export const createGame = (seed: number, seen = NOTHING_SEEN): Game => {
+export const createGame = (
+  seed: number,
+  seen = NOTHING_SEEN,
+  crew = NEW_CREW,
+): Game => {
   const trick = createTrick(LEVEL.trick)
   return {
     step: 0,
@@ -178,6 +197,12 @@ export const createGame = (seed: number, seen = NOTHING_SEEN): Game => {
     trick,
     goons: createGoons(seen),
     seen,
+    crew,
+    levelUps: [],
+    streak: 0,
+    misses: 0,
+    furthest: LEVEL.start,
+    isClose: false,
     shots: [],
     fires: [],
     beast: null,
@@ -247,6 +272,8 @@ const respawn = (game: Game): Game => {
     player: createPlayer(start),
     terrain: terrainOf(game.trick, game.terrain.platforms.length > 0, isDragon),
     goons: createGoons(game.seen),
+    furthest: start,
+    isClose: false,
     shots: [],
     fires: [],
     beast: isDragon ? createDragon(LEVEL.arena.right - 300) : null,
@@ -294,7 +321,12 @@ const moveShots = (game: Game): Game => {
   let fires = [...game.fires]
   const shots: Shot[] = []
   const impacts: Impact[] = []
-  const end = (kind: Impact["kind"], shot: Shot, goon?: Goon) => {
+  let misses = 0
+  const end = (
+    kind: Impact["kind"],
+    shot: Shot,
+    { who, goon }: Pick<Impact, "who" | "goon"> = {},
+  ) => {
     const { x, y, vx, vy } = shot
     // It may be well inside already: it hit a little before.
     impacts.push({
@@ -304,6 +336,7 @@ const moveShots = (game: Game): Game => {
       y: y - vy / 2,
       vx,
       vy,
+      who,
       goon,
     })
   }
@@ -311,8 +344,12 @@ const moveShots = (game: Game): Game => {
     const box = shotBox(shot)
     // In a fight, all of the arena is seen.
     const isFar = Math.abs(shot.x - game.player.x) > SHOT_REACH
-    if (isFar && !beast) continue
+    if (isFar && !beast) {
+      misses += 1
+      continue
+    }
     if (shot.life <= 0) {
+      misses += 1
       if (shot.y > GROUND_Y) end("ground", { ...shot, y: GROUND_Y })
       continue
     }
@@ -324,7 +361,7 @@ const moveShots = (game: Game): Game => {
       )
       next = event(next, hit.hp > 0 ? "hit" : "goonDown")
       if (hit.hp <= 0) next = hold(next, FREEZE.goon)
-      end(hit.hp > 0 ? "hit" : "down", shot, hit)
+      end(hit.hp > 0 ? "hit" : "down", shot, { who: hit.kind, goon: hit })
       continue
     }
     const fire = fires.find(
@@ -344,14 +381,14 @@ const moveShots = (game: Game): Game => {
       const burnt = hit === beast && beast.kind === "dragon"
       if (hit !== beast || burnt) {
         next = event(next, burnt ? "burnUp" : "hit")
-        end(burnt ? "burnUp" : "hit", shot)
+        end(burnt ? "burnUp" : "hit", shot, { who: beast.kind })
       }
       beast = hit
       continue
     }
     shots.push(shot)
   }
-  return { ...next, shots, goons, fires, beast, impacts }
+  return { ...next, shots, goons, fires, beast, impacts, misses }
 }
 
 const moveEnemies = (game: Game): Game => {
@@ -414,17 +451,25 @@ const watch = (game: Game): Game => {
   return isNew ? event(next, "evolve") : next
 }
 
-const hurtPlayer = (game: Game): Game => {
-  const { player, beast } = game
-  const box = playerBox(player)
+/** Whether anything that hurts is at a place. */
+const isDangerAt = ({ goons, fires, beast }: Game, box: Box): boolean => {
   const beam = beast && beamBox(beast)
-  const touched =
-    game.goons.some((goon) => overlap(goonBox(goon), box)) ||
-    game.fires.some((fire) => overlap(fireBox(fire), box)) ||
-    (beast && isDangerous(beast) && overlap(biteBox(beast), box)) ||
-    (beam && overlap(beam, box))
-  if (!touched || player.safe > 0) return game
-  const hit = event({ ...game, player: hurt(player) }, "hurt")
+  return (
+    goons.some((goon) => overlap(goonBox(goon), box)) ||
+    fires.some((fire) => overlap(fireBox(fire), box)) ||
+    (beast !== null && isDangerous(beast) && overlap(biteBox(beast), box)) ||
+    (beam !== null && overlap(beam, box))
+  )
+}
+
+const hurtPlayer = (game: Game): Game => {
+  const { player } = game
+  if (player.safe > 0) return { ...game, isClose: false }
+  const box = playerBox(player)
+  if (!isDangerAt(game, box)) {
+    return { ...game, isClose: isDangerAt(game, around(box, CLOSE)) }
+  }
+  const hit = event({ ...game, player: hurt(player), isClose: false }, "hurt")
   return hold(hit, FREEZE.hurt)
 }
 
@@ -532,6 +577,60 @@ const tell = (before: Game, game: Game): Game => {
   return next
 }
 
+/** What the bad guys are heard doing. */
+const NOISES: readonly GameEvent[] = [
+  "spit",
+  "throw",
+  "slam",
+  "crash",
+  "sizzle",
+  "burnUp",
+  "charge",
+  "beam",
+  "growl",
+  "rustle",
+  "roar",
+]
+const BIG: readonly string[] = ["strong", "tiger", "dragon"]
+/** So many hits in a row are no longer luck. */
+const STREAK = 3
+const LAVA = 4
+
+/** Each of the kids learns from something else that is done. */
+const teach = (before: Game, game: Game): Game => {
+  const { player, impacts, misses, events } = game
+  const count = (event: GameEvent) =>
+    events.filter((each) => each === event).length
+  const hits = impacts.filter(({ kind }) => kind === "hit" || kind === "down")
+  const streak = misses > 0 ? 0 : game.streak + hits.length
+  const isStill = player.grounded && player.x === before.player.x
+  const isDucking = player.ducking && !before.player.ducking
+  const isBurnt = game.remarks.burnt > before.remarks.burnt
+  const escaped = before.isClose && !game.isClose && count("hurt") === 0
+  const { crew, levelUps } = practise(game.crew, {
+    nash: count("goonDown") + count("reel"),
+    dot: count("shoot"),
+    winnie: streak >= STREAK ? hits.length : 0,
+    gus: Math.max(0, player.x - game.furthest),
+    mo: count("jump"),
+    flo: count("dash"),
+    tiny: hits.filter(({ who }) => who && BIG.includes(who)).length,
+    dash: escaped ? 1 : 0,
+    morgan: misses,
+    juno: isStill && !player.ducking ? 1 : 0,
+    benji: (isDucking ? 1 : 0) + (isBurnt ? LAVA : 0),
+    oscar: NOISES.filter((noise) => events.includes(noise)).length,
+  })
+  const next: Game = {
+    ...game,
+    crew,
+    levelUps,
+    streak,
+    furthest: Math.max(game.furthest, player.x),
+  }
+  return levelUps.length > 0 ? event(next, "levelUp") : next
+}
+
 export const stepGame = (before: Game, input: Input): Game => {
   const step = before.step + 1
   let game: Game = {
@@ -539,6 +638,8 @@ export const stepGame = (before: Game, input: Input): Game => {
     step,
     events: [],
     impacts: [],
+    levelUps: [],
+    misses: 0,
     talk: stepTalk(before.talk, step),
   }
   if (game.freeze > 0) {
@@ -562,7 +663,7 @@ export const stepGame = (before: Game, input: Input): Game => {
   }
   const isNewPress = input.jump && !before.player.last.jump
   if (game.phase === "won" && !game.talk.said && isNewPress) {
-    return createGame(game.random, game.seen)
+    return createGame(game.random, game.seen, game.crew)
   }
 
   game = movePlayer(game, input)
@@ -591,5 +692,5 @@ export const stepGame = (before: Game, input: Input): Game => {
     game = event(remark(game, "dead"), "die")
     game = { ...game, phase: "dead", phaseSince: step }
   }
-  return game
+  return teach(before, game)
 }

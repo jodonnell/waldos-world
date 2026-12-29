@@ -96,6 +96,10 @@ const TONES: Readonly<Record<GameEvent, readonly Tone[]>> = {
   ],
   sizzle: [tone("noise", 5000, 2500, 0.25, 0.16)],
   scribble: [tone("noise", 2200, 3400, 0.4, 0.2)],
+  levelUp: [
+    tone("square", 520, 1040, 0.22, 0.05),
+    tone("triangle", 780, 1560, 0.3, 0.16),
+  ],
   win: [
     tone("triangle", 330, 990, 0.7, 0.22),
     tone("triangle", 140, 34, 0.6, 0.55),
