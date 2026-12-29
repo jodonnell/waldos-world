@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest"
 import { overlap } from "@/src/sim/box"
-import { frontOf, TOPPLER, type Toppler } from "@/src/sim/toppler"
-import { createPlayer, playerBox, type Player } from "@/src/sim/player"
+import { frontOf, landingZone, TOPPLER, type Toppler } from "@/src/sim/toppler"
+import {
+  createPlayer,
+  playerBox,
+  stepPlayer,
+  type Player,
+} from "@/src/sim/player"
+import { NO_INPUT } from "@/src/sim/input"
 import { randomBelow, seedRandom } from "@/src/sim/random"
 import { GROUND_Y, PAGE_WIDTH } from "@/src/sim/terrain"
 
@@ -159,6 +165,120 @@ describe("once it has legs on its back", () => {
     )
     expect(now.isOver).toBe(false)
   })
+})
+
+describe("whoever is in a corner", () => {
+  const SPOTS = [20, 60, 110, 160, 240, 400, 640, 900, 1120, 1220, 1260]
+  const PAGE = { left: 0, right: PAGE_WIDTH, pits: [], platforms: [] }
+  /** As it stands so far to a side as it goes, which is where the player is. */
+  const pushed = (from: Toppler, corner: number) => {
+    let now = from
+    for (let seed = 1; seed < 5; seed += 1) {
+      now = until({ ...now, clock: 0 }, ({ clock }) => clock > 1500, {
+        where: () => at(corner),
+        seed,
+      }).now
+    }
+    return until(now, ({ mood }) => mood === "rest", {
+      where: () => at(corner),
+    }).now
+  }
+  /** Whether someone gets away who only runs one way as it starts to teeter. */
+  const getsAway = (from: Toppler, x: number) =>
+    [NO_INPUT, { ...NO_INPUT, left: true }, { ...NO_INPUT, right: true }].some(
+      (input) => {
+        let player = createPlayer(x)
+        let now = from
+        // Nobody starts to run at once.
+        for (let i = 0; !["down", "dizzy"].includes(now.mood); i += 1) {
+          player = stepPlayer(player, i < 20 ? NO_INPUT : input, PAGE)
+          now = TOPPLER.step(now, { player, roll: () => 0 })
+          if (hurts(now, player)) return false
+        }
+        return true
+      },
+    )
+
+  it.each([
+    ["on its feet", () => start],
+    [
+      "upside down",
+      () => until(rolled().now, ({ mood }) => mood === "rest").now,
+    ],
+  ])("can get away as it falls, from anywhere, %s", (_, create) => {
+    for (const corner of [20, PAGE_WIDTH - 20]) {
+      const standing = pushed(create(), corner)
+      for (const legs of [LEFT_LEGS, RIGHT_LEGS]) {
+        const { now } = until(
+          shootLegs({ ...standing, loose: [], critters: [] }, legs),
+          ({ mood }) => mood === "teeter",
+        )
+        for (const x of SPOTS) expect([x, getsAway(now, x)]).toEqual([x, true])
+      }
+    }
+  })
+
+  it("has room beside it, wherever it falls", () => {
+    for (const corner of [20, PAGE_WIDTH - 20]) {
+      const legs = corner < 640 ? LEFT_LEGS : RIGHT_LEGS
+      const { now } = until(
+        shootLegs(pushed(start, corner), legs),
+        ({ mood }) => mood === "teeter",
+      )
+      const { left, width } = landingZone(now)
+      const room = corner < 640 ? left : PAGE_WIDTH - left - width
+      expect(room).toBeGreaterThan(playerBox(at(0)).width * 4)
+    }
+  })
+
+  it("is only hurt where its shadow is", () => {
+    const over = until(rolled().now, ({ mood }) => mood === "rest").now
+    for (const from of [start, over]) {
+      for (const legs of [LEFT_LEGS, RIGHT_LEGS]) {
+        let now = until(
+          shootLegs(from, legs),
+          ({ mood }) => mood === "teeter",
+        ).now
+        const { left, width } = landingZone(now)
+        while (now.mood === "teeter" || now.mood === "fall") {
+          for (const box of TOPPLER.hazards(now)) {
+            expect(box.left).toBeGreaterThanOrEqual(left - 1)
+            expect(box.left + box.width).toBeLessThanOrEqual(left + width + 1)
+          }
+          now = TOPPLER.step(now, { player: at(100), roll: () => 0 })
+        }
+      }
+    }
+  })
+
+  it("sees it go away again after it came", () => {
+    const { seen } = until(start, ({ clock }) => clock > 6000, {
+      where: () => at(40),
+    })
+    const marches = seen.filter(({ mood }) => mood === "march")
+    expect(marches.some(({ side }) => side < 0)).toBe(true)
+    expect(marches.some(({ side }) => side > 0)).toBe(true)
+  })
+
+  it("has no loose legs come after them while it teeters", () => {
+    const loose = until(shootLegs(start, [0, 1]), (state) =>
+      state.loose.some(({ hop, t }) => hop >= 0 && t > 5),
+    ).now
+    const { now } = until(
+      shootLegs(loose, [2]),
+      ({ mood, t }) => mood === "teeter" && t > 50,
+    )
+    expect(TOPPLER.hazards(now)).toEqual([])
+  })
+})
+
+it("begins again upside down for whoever has got that far", () => {
+  const again = TOPPLER.again!(rolled().now)
+  expect(TOPPLER.health(again)).toBeCloseTo(0.5)
+  expect(again.loose).toEqual([])
+  const { now } = until(again, ({ mood }) => mood === "dizzy")
+  expect(now.isOver).toBe(true)
+  expect(TOPPLER.again!(fallen(LEFT_LEGS).now)).toEqual(start)
 })
 
 it("ends with everybody leaving, which hurts nobody", () => {

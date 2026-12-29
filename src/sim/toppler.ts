@@ -43,9 +43,14 @@ const DIZZY_SKIN = 2
 const STOMACH_ACHE = 3
 const BODY_Y = 215
 export const FEET = [-235, -145, -55, 55, 145, 235] as const
-const ROOM = { left: 335, right: 945 }
+/** It stays this far from the edges, so that whoever is in a corner has room there. */
+const ROOM = { left: 385, right: 895 }
 /** Upside down its eye hangs beside it, and has to stay on the page. */
-const ROOM_OVER = { left: 405, right: 875 }
+const ROOM_OVER = { left: 450, right: 830 }
+/** Whoever is this near an edge is in a corner. */
+const CORNER = 260
+/** From nearer than this it goes away from there again. */
+const NEAR = 480
 const SHOE = { width: 78, height: 96 }
 const REST = { first: 36, second: 16 }
 export const STOMP = {
@@ -94,7 +99,8 @@ export const SPEW = {
   mark: 38,
   spread: 110,
 }
-export const TEETER = 68
+/** Long enough to run out from under it, from anywhere. */
+export const TEETER = 92
 /** It hurts where its body is drawn, from when it comes down fast. */
 export const FALL = { steps: 17, hurtsFrom: 9, reach: 220, dust: 235 }
 /** Its body for what it falls on, cut in slices: a little smaller than it looks. */
@@ -222,6 +228,7 @@ const sideOf = (slot: number): Side => (slot < 3 ? -1 : 1)
 const roomOf = (s: Toppler) => (s.isOver ? ROOM_OVER : ROOM)
 /** The side that its head is at. */
 export const frontOf = (s: Toppler): Side => (s.isFlipped !== s.isOver ? 1 : -1)
+const isFalling = ({ mood }: Toppler) => mood === "teeter" || mood === "fall"
 const home = (s: Toppler, slot: number) => s.x + FEET[slot]
 const freshLegs = (x: number, hp = LEG_HP): Leg[] =>
   FEET.map((foot) => ({ hp, x: x + foot, up: 0, ache: 0 }))
@@ -546,10 +553,15 @@ const leave = (l: Loose): Loose => ({
   to: l.x < 640 ? -9999 : 9999,
 })
 /** Only one leaps at a time: the others wait for their turn. */
-const stepAllLoose = (loose: readonly Loose[], playerX: number): Loose[] => {
+const stepAllLoose = (
+  loose: readonly Loose[],
+  playerX: number,
+  /** Not while the rest of them is about to come down. */
+  mayLeap: boolean,
+): Loose[] => {
   const ready = (l: Loose) =>
     !l.isLeaving && l.flat === 0 && l.hop >= 0 && l.hop < LOOSE.hops
-  let busy = loose.some((l) => ready(l) && l.t > 0)
+  let busy = !mayLeap || loose.some((l) => ready(l) && l.t > 0)
   return loose.flatMap((l) => {
     if (ready(l) && l.t === 0) {
       if (busy) return [l]
@@ -599,7 +611,11 @@ const choose = (
       playerX,
     )
   if (mood === "march") {
-    const side: Side = playerX < s.x ? -1 : 1
+    const to: Side = playerX < s.x ? -1 : 1
+    const isCornered = Math.min(playerX, 1280 - playerX) < CORNER
+    // It has come near enough: now it lets them out.
+    const side =
+      isCornered && Math.abs(playerX - s.x) < NEAR ? (-to as Side) : to
     return go(s, "march", {
       side:
         s.x + side * 60 < roomOf(s).left || s.x + side * 60 > roomOf(s).right
@@ -707,6 +723,15 @@ export const landingZone = (s: Toppler) => {
     right = Math.min(1280, Math.max(...down.map((b) => b.left + b.width)))
   return { left, width: right - left }
 }
+/** Its legs swing out wide as it rolls, but it hurts only where its shadow is. */
+const fallingInShadow = (s: Toppler): Box[] => {
+  const zone = landingZone(s)
+  return falling(s).flatMap((box) => {
+    const left = Math.max(box.left, zone.left)
+    const right = Math.min(box.left + box.width, zone.left + zone.width)
+    return right > left ? [{ ...box, left, width: right - left }] : []
+  })
+}
 /** Where it will stand on its back, it has to land as well. */
 const landingOf = (s: Toppler, side: Side) => {
   const room =
@@ -733,7 +758,7 @@ const step: Duel<Toppler>["step"] = (before, { player, roll }) => {
     t: before.t + 1,
     ache: Math.max(0, before.ache - 1),
     legs: before.legs.map((l) => (l.ache > 0 ? { ...l, ache: l.ache - 1 } : l)),
-    loose: stepAllLoose(before.loose, player.x),
+    loose: stepAllLoose(before.loose, player.x, !isFalling(before)),
     critters: before.critters.flatMap((c) => stepCritter(c, player.x) ?? []),
   }
   for (const c of s.critters)
@@ -1040,10 +1065,12 @@ const hazards = (s: Toppler): Box[] => {
     const h = headAt(s)
     all.push(boxAround(h.x, h.y, WRECK.size, WRECK.size))
   }
-  if (s.mood === "fall" && s.t >= FALL.hurtsFrom) all.push(...falling(s))
+  if (s.mood === "fall" && s.t >= FALL.hurtsFrom)
+    all.push(...fallingInShadow(s))
   if (s.mood === "dizzy" && s.t < 4)
     all.push(...s.legs.map((l) => footBox(l.x, 0)))
-  for (const l of s.loose)
+  // As it teeters, everybody only wants to get away, its own legs too.
+  for (const l of isFalling(s) ? [] : s.loose)
     if (l.hop >= 0 && l.flat === 0 && !l.isLeaving)
       all.push(boxAround(l.x, GROUND_Y - l.up - 40, 42, 76))
   for (const c of s.critters) {
@@ -1235,6 +1262,11 @@ const news = (before: Toppler, after: Toppler): News => {
 
 export const TOPPLER: Duel<Toppler> = {
   create,
+  // Whoever has seen it upside down doesn't have to do the first half again.
+  again: ({ isCheated, mood }) =>
+    isCheated || mood === "cheat"
+      ? startCheat({ ...create(), t: 0, hp: HP / 2 })
+      : create(),
   step,
   hazards,
   targets,
