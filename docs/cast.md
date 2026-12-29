@@ -34,6 +34,11 @@ They don't agree on what anything looks like, and each is sure that theirs is be
 and each time it is beaten, the next of them grabs it, and it fights in another way. So far that is Dash and then Juno. Its
 pictures come from `scripts/tigers/`.
 
+Everything else is up for grabs, too: the other bad guys, what they throw, the trees, the grass, the clouds and each of
+Waldo's doodles. Waldo starts it, and then whoever happens to grab it draws it over, again and again. Each thing keeps its own
+time, so that two of the same are hardly ever by the same kid. Those pictures come from `scripts/drawings/`, which has each
+of them in all four styles.
+
 | Who        | Draws          | Is                                                                     | Style                                                     |
 | ---------- | -------------- | ---------------------------------------------------------------------- | --------------------------------------------------------- |
 | **Dash**   | Anime          | Has seen every episode of everything. Every monster has a tragic past. | Huge shiny eyes, spiky hair, hard shadows                 |

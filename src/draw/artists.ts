@@ -49,3 +49,14 @@ export const artistOf = (name: string, turn: number): Kid => {
   }
   return order[turn]
 }
+
+/** How often a thing of this age has changed hands. Each keeps its own time. */
+export const turnOf = (
+  name: string,
+  age: number,
+  { wait, every }: Readonly<{ wait: number; every: number }>,
+): number => {
+  const first = wait * (1 + lot(`${name} first`))
+  if (age < first) return 0
+  return 1 + Math.floor((age - first) / (every * (0.75 + lot(name) * 0.5)))
+}

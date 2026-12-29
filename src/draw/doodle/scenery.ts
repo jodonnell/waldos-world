@@ -1,4 +1,5 @@
 import { GROUND_Y } from "@/src/sim/terrain"
+import type { Drawing } from "../drawings"
 import { treeSketch } from "../paint/woods"
 import { cloud, sun } from "./figures"
 import { crayon, INK, line, type Point, type Stroke } from "./strokes"
@@ -6,7 +7,11 @@ import { crayon, INK, line, type Point, type Stroke } from "./strokes"
 export const FONT = "Gloria Hallelujah"
 
 /** What stands on the page. Its places are those of the level. */
+/** Each of the kids has this many trees. */
+const TREES = ["tree0", "tree1", "tree2"] as const
+
 export const SCENERY: readonly Readonly<{
+  name: Drawing
   at: Point
   /** It hangs in the air, or it stands on the ground. */
   hangs: boolean
@@ -16,15 +21,17 @@ export const SCENERY: readonly Readonly<{
 }>[] = [
   // The three that Waldo talks about, and then those that he doesn't.
   ...[-1010, -740, -480, 300, 1690, 3230, 3960, 4400, 5480].map((x, index) => ({
+    name: TREES[index % TREES.length],
     at: [x, GROUND_Y] as const,
     hangs: false,
     doodle: () => treeSketch(index),
     tree: index,
   })),
-  { at: [-1190, 285], hangs: true, doodle: sun },
+  { name: "sun", at: [-1190, 285], hangs: true, doodle: sun },
   ...[-820, 330, 780, 1560, 2300, 3120, 3900, 4650, 5250].map(
     (x, index) =>
       ({
+        name: "cloud",
         at: [x, 275 + ((index * 37) % 60)],
         hangs: true,
         doodle: cloud,

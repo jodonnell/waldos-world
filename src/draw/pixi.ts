@@ -38,6 +38,7 @@ import { createGrass } from "./grass"
 import { createTigerArt } from "./tiger"
 import { createCreatures, turnsOf } from "./creatures"
 import { loadDrawings } from "./drawings"
+import { createGallery } from "./gallery"
 import { fitPage } from "./fit"
 import {
   between,
@@ -155,8 +156,11 @@ export const createPixiView = async (): Promise<View> => {
   const paper = new Graphics()
   const still = new Graphics()
   const moving = new Graphics()
-  const painted = createWorld()
-  world.addChild(paper, painted.behind, still)
+  const drawings = await loadDrawings(app.renderer)
+  const painted = createWorld(drawings)
+  const gallery = createGallery(drawings)
+  const creatures = createCreatures(drawings)
+  world.addChild(paper, painted.behind, gallery.behind, painted.front, still)
   for (const { at, text, size } of NOTES) {
     const note = new Text({
       text,
@@ -180,8 +184,7 @@ export const createPixiView = async (): Promise<View> => {
   const anime = createAnime(app.renderer, tiger.view)
   const grass = createGrass()
   world.addChild(anime.behind, grass.behind, moving, tiger.view, foePens)
-  const creatures = createCreatures(await loadDrawings(app.renderer))
-  world.addChild(creatures.view)
+  world.addChild(creatures.view, gallery.front)
   world.addChild(grass.front, front, anime.front)
   page.addChild(world)
   app.stage.addChild(page)
@@ -273,8 +276,10 @@ export const createPixiView = async (): Promise<View> => {
     still.clear()
     const isSeen = (from: number, to: number) =>
       to > left - 200 && from < left + PAGE_WIDTH + 200
-    for (const { at, doodle, isPainted } of background.done()) {
-      if (!isPainted && isSeen(at[0] - 100, at[0] + 100)) {
+    for (const spot of background.done()) {
+      const { at, doodle, isPainted } = spot
+      if (isPainted || gallery.isTaken(spot)) continue
+      if (isSeen(at[0] - 100, at[0] + 100)) {
         draw(still, place(doodle(game.step), at), seed + at[0])
       }
     }
@@ -295,7 +300,7 @@ export const createPixiView = async (): Promise<View> => {
     solid(LEVEL.arena.right)
     LEVEL.rocks.forEach(({ left: x, right, y }, index) => {
       const part = rocksDrawn(game) * LEVEL.rocks.length - index
-      if (part > 0) {
+      if (part > 0 && !gallery.isRockTaken(index)) {
         draw(
           still,
           place(drawnSoFar(rockDoodle(right - x), part), [x, y]),
@@ -367,6 +372,7 @@ export const createPixiView = async (): Promise<View> => {
       if (time < drawnUpTo - 1) {
         background = createBackground()
         painted.clear()
+        gallery.clear()
       }
       const needed = pencil(game, time)
       const passed = Math.max(0, Math.min(5, time - drawnUpTo))
@@ -388,8 +394,14 @@ export const createPixiView = async (): Promise<View> => {
             part,
           ]) => [x, part] as const,
         ),
-        ...background.done().map(({ at: [x] }) => [x, 1] as const),
+        // His own is gone once the kids have it.
+        ...background
+          .done()
+          .map((spot) => [spot.at[0], gallery.isTaken(spot) ? 0 : 1] as const),
       ])
+      gallery.begin()
+      gallery.showSpots(background.done(), view, time, seed)
+      if (rocksDrawn(game) === 1) gallery.showRocks(time)
       painted.draw(game, view, time, seed, (x) => drawn.get(x) ?? 0)
       painted.shade(game, [
         { at, wide: 24 },
@@ -407,6 +419,8 @@ export const createPixiView = async (): Promise<View> => {
         Math.floor(left / 90),
         game.trick.pit.right,
         background.done().length,
+        background.done().filter(gallery.isTaken).length,
+        LEVEL.rocks.map((_, index) => gallery.isRockTaken(index)),
       ].join()
       if (key !== stillKey) {
         stillKey = key
@@ -501,8 +515,11 @@ export const createPixiView = async (): Promise<View> => {
         ...foes.map(({ kind }) => grown(game.seen, kind)),
       )
       const finest = Math.min(1, best)
-      for (const { kind, x, y, vx, vy } of game.fires) {
+      for (const fire of game.fires) {
+        const { kind, x, y, vx, vy } = fire
         const spot: Point = [x - vx * back, y - vy * back]
+        const at = { x: spot[0], y: spot[1] }
+        if (best >= 1 && gallery.showFire(fire, at, time)) continue
         const flip = vx < 0
         draw(front, place(hazard(kind, time, finest), spot, { flip }), seed)
       }

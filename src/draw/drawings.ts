@@ -1,4 +1,11 @@
-import { Assets, Rectangle, type Renderer, type Sprite, Texture } from "pixi.js"
+import {
+  Assets,
+  Container,
+  Rectangle,
+  type Renderer,
+  Sprite,
+  Texture,
+} from "pixi.js"
 import abstract from "@/assets/drawings/abstract.json"
 import abstractSheet from "@/assets/drawings/abstract.webp"
 import anime from "@/assets/drawings/anime.json"
@@ -68,6 +75,48 @@ export const loadDrawings = async (renderer: Renderer) => {
   }
 }
 export type Drawings = Awaited<ReturnType<typeof loadDrawings>>
+
+/** Shows whatever it is told to, from anew each time. */
+export const createWall = (drawings: Drawings) => {
+  const view = new Container()
+  let used = 0
+  return {
+    view,
+    clear() {
+      used = 0
+      for (const sprite of view.children) sprite.visible = false
+    },
+    hang(
+      kid: Kid,
+      name: Drawing,
+      at: Readonly<{ x: number; y: number }>,
+      {
+        size = 1,
+        high = size,
+        turn = 0,
+        flip = false,
+        alpha = 1,
+      }: Readonly<{
+        size?: number
+        high?: number
+        turn?: number
+        flip?: boolean
+        alpha?: number
+      }> = {},
+    ) {
+      const known = view.children[used] as Sprite | undefined
+      const sprite = known ?? view.addChild(new Sprite())
+      used += 1
+      drawings.dress(sprite, kid, name)
+      sprite.scale.x *= flip ? -size : size
+      sprite.scale.y *= high
+      sprite.position.set(at.x, at.y)
+      sprite.rotation = turn
+      sprite.alpha = alpha
+      sprite.visible = true
+    },
+  }
+}
 
 const POP_STEPS = 16
 /** How much larger something is just as somebody else has drawn it. */

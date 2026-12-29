@@ -1,11 +1,13 @@
 import { LEVEL } from "@/src/sim/level"
 import { GROUND_Y } from "@/src/sim/terrain"
+import type { Drawing } from "./drawings"
 import { FLOATING, STANDING } from "./doodle/fillers"
 import { NOTES, SCENERY } from "./doodle/scenery"
 import { drawnSoFar, place, type Point, type Stroke } from "./doodle/strokes"
 
 /** A place in the background, and what Waldo draws there. */
-type Spot = Readonly<{
+export type Spot = Readonly<{
+  name: Drawing
   at: Point
   doodle: (time: number) => Stroke[]
   /** He draws these before the others. */
@@ -53,14 +55,14 @@ const fillers = (): Spot[] => {
         y + ((i * 31 + row * 17) % 44) - 22,
       ]
       // Not the same as any that is near.
-      const doodle = FLOATING[(i * 2 + row * 5) % FLOATING.length]
+      const filler = FLOATING[(i * 2 + row * 5) % FLOATING.length]
       if (isFree(at))
-        spots.push({ at, doodle, isFirst: false, isPainted: false })
+        spots.push({ at, ...filler, isFirst: false, isPainted: false })
     })
     const at: Point = [x + ((i * 29) % 50), GROUND_Y]
     if (i % 2 === 0 && isGround(at[0]) && isFree(at)) {
-      const doodle = STANDING[(i / 2) % STANDING.length]
-      spots.push({ at, doodle, isFirst: false, isPainted: false })
+      const filler = STANDING[(i / 2) % STANDING.length]
+      spots.push({ at, ...filler, isFirst: false, isPainted: false })
     }
   }
   return spots
@@ -69,7 +71,8 @@ const fillers = (): Spot[] => {
 /** Waldo fills the page while his pencil isn't needed for anything else. */
 export const createBackground = () => {
   let open: readonly Spot[] = [
-    ...SCENERY.map(({ at, doodle, hangs, tree }) => ({
+    ...SCENERY.map(({ name, at, doodle, hangs, tree }) => ({
+      name,
       at,
       doodle,
       // The trees, as he talks about them.

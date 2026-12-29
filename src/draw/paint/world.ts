@@ -12,6 +12,8 @@ import { LEVEL } from "@/src/sim/level"
 import { GROUND_Y, LAVA_Y, PAGE_WIDTH } from "@/src/sim/terrain"
 import { SCENERY } from "../doodle/scenery"
 import { spread } from "../doodle/strokes"
+import { artistOf, turnOf } from "../artists"
+import type { Drawings } from "../drawings"
 import type { Context } from "./brush"
 import {
   DIRT_SIZE,
@@ -90,7 +92,14 @@ type Far = {
   strength: number
   speed: number
   since: number | null
+  /** How often it has changed hands. */
+  turn: number
 }
+
+/** The kids' trees are wider, so that half as many of them do. */
+const KIDS_TREES = ["tree0", "tree1", "tree2"] as const
+const FAR_TREE = 0.7
+const WOODS_PACE = { wait: 150, every: 420 }
 
 const alongOf = (speed: number) =>
   (LEVEL.arena.right - LEVEL.left - PAGE_WIDTH) * speed + PAGE_WIDTH
@@ -117,7 +126,15 @@ const createSky = (): Far[] => {
     sprite.y = [200, 390, 150][index % 3] + spread(index + 90) * 60
     sprite.tint = colors[index % 3]
     sprite.blendMode = "multiply"
-    return { sprite, x, wide, strength: 0.72, speed: SKY_SPEED, since: null }
+    return {
+      sprite,
+      x,
+      wide,
+      strength: 0.72,
+      speed: SKY_SPEED,
+      since: null,
+      turn: 0,
+    }
   })
 }
 
@@ -138,6 +155,7 @@ const createWoods = (): Far[] => {
       strength: 0.13 + spread(index + 40) * 0.15,
       speed: WOODS_SPEED,
       since: null,
+      turn: 0,
     }
   })
 }
@@ -162,6 +180,10 @@ const createTrees = () => {
   })
 }
 
+/** So many tufts belong together, and change hands together. */
+const PATCH = 4
+const GRASS_PACE = { wait: 60, every: 300 }
+
 const createGrass = () => {
   const paintings = several(GRASSES, GRASS_SIZE, paintGrass)
   const every = 24
@@ -169,20 +191,20 @@ const createGrass = () => {
   return Array.from({ length: count }, (_, index) => {
     const sprite = new Sprite(paintings[(index * 5) % GRASSES])
     // It grows in patches.
-    const size = 0.35 + spread(Math.floor(index / 4)) * 0.6
+    const size = 0.35 + spread(Math.floor(index / PATCH)) * 0.6
+    const x = LEVEL.left + index * every + spread(index + 7) * 20
     sprite.anchor.set(0.5, 1 - 4 / GRASS_SIZE.height)
     sprite.scale.set(size / FINE)
-    sprite.position.set(
-      LEVEL.left + index * every + spread(index + 7) * 20,
-      GROUND_Y + 1,
-    )
-    return sprite
+    sprite.position.set(x, GROUND_Y + 1)
+    return { sprite, x, size, since: null as number | null, turn: 0 }
   })
 }
 
 /** The painted world, which stands still while all else goes on in it. */
-export const createWorld = () => {
+export const createWorld = (drawings: Drawings) => {
   const behind = new Container()
+  /** What the kids' trees stand behind. */
+  const front = new Container()
   const shadows = new Graphics()
   const sky = createSky()
   const woods = createWoods()
@@ -199,17 +221,17 @@ export const createWorld = () => {
   behind.addChild(
     ...far.map(({ sprite }) => sprite),
     ...trees.map(({ mesh }) => mesh),
-    ...grounds,
-    ...grass,
-    shadows,
   )
+  front.addChild(...grounds, ...grass.map(({ sprite }) => sprite), shadows)
   let wobbled = -1
 
   return {
     behind,
+    front,
     /** The page is empty again. */
     clear() {
       for (const each of far) each.since = null
+      for (const each of grass) each.since = null
     },
     /** `treeAt` is how much of the tree at a place is drawn, from 0 to 1. */
     draw(
@@ -220,7 +242,7 @@ export const createWorld = () => {
       treeAt: (x: number) => number,
     ) {
       const { left, right } = view
-      for (const each of far) {
+      for (const [index, each] of far.entries()) {
         const { sprite, speed, wide } = each
         const x = LEVEL.left + each.x + (left - LEVEL.left) * (1 - speed)
         sprite.visible = x > left - wide / 2 && x < right + wide / 2
@@ -236,6 +258,16 @@ export const createWorld = () => {
             : Math.max(0, Math.min(1, (time - each.since) / SOAK_STEPS))
         sprite.alpha = each.strength * part * (2 - part)
         sprite.x = x
+        if (each.since === null || speed === SKY_SPEED) continue
+        const name = `wood ${each.x}`
+        const turn = turnOf(name, time - each.since, WOODS_PACE)
+        if (turn > 0 && index % 2) sprite.visible = false
+        if (turn === each.turn) continue
+        each.turn = turn
+        const kid = artistOf(name, turn)
+        drawings.dress(sprite, kid, KIDS_TREES[index % KIDS_TREES.length])
+        sprite.anchor.set(0)
+        sprite.scale.set(sprite.scale.x * FAR_TREE)
       }
 
       const isNew = seed !== wobbled
@@ -266,15 +298,25 @@ export const createWorld = () => {
         ground.tilePosition.x = -from
       })
 
-      grass.forEach((sprite, index) => {
-        const { x } = sprite
+      grass.forEach((each, index) => {
+        const { sprite, x, size } = each
         sprite.visible =
           x > left - 40 &&
           x < right + 40 &&
           !pits.some((pit) => x > pit.left - 10 && x < pit.right + 10)
-        if (isNew && sprite.visible) {
-          sprite.skew.x = (spread(seed + index) - 0.5) * 0.16
-        }
+        if (!isNew || !sprite.visible) return
+        sprite.skew.x = (spread(seed + index) - 0.5) * 0.16
+        each.since ??= time
+        const patch = `grass ${Math.floor(index / PATCH)}`
+        const turn = turnOf(patch, time - each.since, GRASS_PACE)
+        if (turn === each.turn) return
+        each.turn = turn
+        if (turn === 0) return
+        drawings.dress(sprite, artistOf(patch, turn), "grass")
+        sprite.anchor.set(0)
+        // One of theirs is as wide as two of the painted ones.
+        const wide = index % 2 ? 0 : size
+        sprite.scale.set(sprite.scale.x * wide, sprite.scale.y * wide)
       })
     },
     /** Under everyone, on the ground below them, less the higher they are. */
