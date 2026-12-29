@@ -108,6 +108,14 @@ export type GameEvent =
   | "levelUp"
   | "inhale"
   | "breathe"
+  | "smack"
+  | "slurp"
+  | "pop"
+  | "gulp"
+  | "chomp"
+  | "gurgle"
+  | "splash"
+  | "bleugh"
 
 /** Where a shot ended, and how it flew. */
 export type Impact = Readonly<{

@@ -106,6 +106,40 @@ const TONES: Readonly<Record<GameEvent, readonly Tone[]>> = {
     tone("sawtooth", 85, 44, 2.6, 0.16),
     tone("triangle", 70, 34, 1.2, 0.6),
   ],
+  smack: [
+    tone("triangle", 150, 34, 0.25, 0.6),
+    tone("noise", 900, 200, 0.12, 0.4),
+    tone("square", 380, 1300, 0.16, 0.08),
+  ],
+  slurp: [
+    tone("noise", 500, 2600, 0.45, 0.35),
+    tone("sawtooth", 130, 520, 0.45, 0.09),
+  ],
+  pop: [tone("triangle", 300, 900, 0.09, 0.3)],
+  gulp: [
+    tone("triangle", 260, 48, 0.4, 0.7),
+    tone("sine", 90, 190, 0.5, 0.4),
+    tone("noise", 420, 90, 0.35, 0.35),
+  ],
+  chomp: [
+    tone("noise", 3600, 300, 0.12, 0.6),
+    tone("triangle", 150, 30, 0.4, 0.75),
+    tone("square", 1100, 500, 0.05, 0.12),
+  ],
+  gurgle: [
+    tone("sine", 110, 240, 0.5, 0.4),
+    tone("noise", 260, 800, 1.2, 0.35),
+    tone("triangle", 190, 80, 0.9, 0.3),
+  ],
+  splash: [
+    tone("noise", 1100, 4200, 0.3, 0.45),
+    tone("triangle", 120, 260, 0.2, 0.3),
+  ],
+  bleugh: [
+    tone("sawtooth", 230, 58, 1.1, 0.24),
+    tone("noise", 700, 2400, 0.9, 0.6),
+    tone("triangle", 140, 40, 1, 0.6),
+  ],
   sizzle: [tone("noise", 5000, 2500, 0.25, 0.16)],
   scribble: [tone("noise", 2200, 3400, 0.4, 0.2)],
   levelUp: [

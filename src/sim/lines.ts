@@ -38,6 +38,12 @@ export const SCRIPT = {
   // Drafts, which Jacob has read but not said yes to yet.
   anime: ["DASH. Why does it have HAIR."],
   real: ["Whoa. Juno. ...Juno, are you okay?"],
+  // Drafts for Benji's, which Jacob has seen in the lab.
+  weird: ["BENJI. NO. What is WRONG with you."],
+  eaten: ["Fine. It EATS you. The end."],
+  inside: ["...why can I still hear shooting?"],
+  gary: ["WHO is GARY."],
+  mum: ["He lives there with his MUM?!"],
   dragon: [
     "No. No no no. It wasn't a tiger.",
     "It was a DRAGON. The whole time.",
