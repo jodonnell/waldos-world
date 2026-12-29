@@ -15,6 +15,8 @@ const DUEL_INPUTS: readonly Input[] = [
   { jump: true, left: true },
   { jump: true, right: true },
   { down: true },
+  { dash: true, left: true },
+  { dash: true, right: true },
 ].map((held) => ({ ...NO_INPUT, shoot: true, ...held }))
 const HOLDS = 8
 const AHEAD = 70
@@ -27,7 +29,7 @@ const lasts = (game: Game, input: Input): number => {
   let { player, duel, random } = game
   const { left, right } = LEVEL.arena
   for (let i = 0; i < AHEAD && duel; i += 1) {
-    const now = i < HOLDS * 2 ? input : { ...input, jump: false }
+    const now = i < HOLDS * 2 ? input : { ...input, jump: false, dash: false }
     player = stepPlayer(player, now, { left, right, ...landOf(duel) })
     if (player.inLava) return i
     ;({ duel, random } = stepDuel(duel, player, random))
