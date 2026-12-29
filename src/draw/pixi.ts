@@ -25,6 +25,7 @@ import {
 import { createBackground } from "./background"
 import { createCamera } from "./camera"
 import { createEffects } from "./effects"
+import { createWorld } from "./paint/world"
 import { fitPage } from "./fit"
 import { between, boil, pencil, rocksDrawn, shaking, type View } from "./view"
 
@@ -131,7 +132,8 @@ export const createPixiView = async (): Promise<View> => {
   const paper = new Graphics()
   const still = new Graphics()
   const moving = new Graphics()
-  world.addChild(paper, still)
+  const painted = createWorld()
+  world.addChild(paper, painted.behind, still)
   for (const { at, text, size } of NOTES) {
     const note = new Text({
       text,
@@ -141,6 +143,8 @@ export const createPixiView = async (): Promise<View> => {
         fontSize: size,
         fill: NOTE_COLOR,
         align: "center",
+        // Paper around it, where it goes over a painting.
+        stroke: { color: "#fbf9f1", width: size / 5, join: "round" },
       },
     })
     note.anchor.set(0.5)
@@ -189,9 +193,20 @@ export const createPixiView = async (): Promise<View> => {
       top[0],
     ]
     return [
-      line(shape, "#d3342b", 3, "#ffe9e2"),
-      ...crayon(shape, "#d3342b", 10, 2.4),
-      line(wave(LAVA_Y + 8, 2), "#d3342b", 3),
+      line(shape, "#8e1f1a", 4, "#e4572e"),
+      line(
+        [...wave(LAVA_Y - 4, 2), ...shape.slice(-3, -1)],
+        "#f3a13c",
+        2.6,
+        "#d63c28",
+      ),
+      line(
+        [...wave(LAVA_Y + 22, 4), ...shape.slice(-3, -1)],
+        "#ef7a2c",
+        2.6,
+        "#b02a22",
+      ),
+      ...crayon(shape, "#7d1a1a", 19, 1.6),
       line(
         [
           [left, GROUND_Y],
@@ -219,8 +234,8 @@ export const createPixiView = async (): Promise<View> => {
     still.clear()
     const isSeen = (from: number, to: number) =>
       to > left - 200 && from < left + PAGE_WIDTH + 200
-    for (const { at, doodle } of background.done()) {
-      if (isSeen(at[0] - 100, at[0] + 100)) {
+    for (const { at, doodle, isPainted } of background.done()) {
+      if (!isPainted && isSeen(at[0] - 100, at[0] + 100)) {
         draw(still, place(doodle(game.step), at), seed + at[0])
       }
     }
@@ -229,26 +244,7 @@ export const createPixiView = async (): Promise<View> => {
       const start = Math.max(from, left - 100)
       const end = Math.min(to, left + PAGE_WIDTH + 100)
       if (start >= end) return
-      const shape: Point[] = [
-        [from, GROUND_Y + 6],
-        [to, GROUND_Y + 6],
-        [to, PAGE_HEIGHT + 6],
-        [from, PAGE_HEIGHT + 6],
-      ]
-      const lines = crayon(shape, "#b3b0bb", 34, 1.6).filter(({ points }) =>
-        isSeen(
-          Math.min(points[0][0], points[1][0]),
-          Math.max(points[0][0], points[1][0]),
-        ),
-      )
-      draw(still, lines, seed)
-      const top = groundLine(from, to)
-      draw(still, top.slice(0, 1), seed)
-      draw(
-        still,
-        top.slice(1).filter(({ points: [[x]] }) => isSeen(x, x)),
-        seed,
-      )
+      draw(still, [groundLine(from, to)], seed)
     }
     for (const pit of game.terrain.pits) {
       solid(pit.left)
@@ -302,7 +298,10 @@ export const createPixiView = async (): Promise<View> => {
       )
 
       // A new game begins on an empty page.
-      if (time < drawnUpTo - 1) background = createBackground()
+      if (time < drawnUpTo - 1) {
+        background = createBackground()
+        painted.clear()
+      }
       const needed = pencil(game, time)
       const tip = background.pass(
         Math.max(0, Math.min(5, time - drawnUpTo)),
@@ -311,6 +310,33 @@ export const createPixiView = async (): Promise<View> => {
         needed,
       )
       drawnUpTo = time
+
+      const drawn = new Map([
+        ...background.begun().map(
+          ([
+            {
+              at: [x],
+            },
+            part,
+          ]) => [x, part] as const,
+        ),
+        ...background.done().map(({ at: [x] }) => [x, 1] as const),
+      ])
+      painted.draw(
+        game,
+        { left, right: left + PAGE_WIDTH / zoom },
+        time,
+        seed,
+        (x) => drawn.get(x) ?? 0,
+      )
+      painted.shade(game, [
+        { at, wide: 24 },
+        ...game.goons.map((goon) => ({
+          at: goon,
+          wide: goon.kind === "strong" ? 48 : 26,
+        })),
+        ...(game.beast ? [{ at: game.beast, wide: 74 }] : []),
+      ])
 
       const key = [
         seed,

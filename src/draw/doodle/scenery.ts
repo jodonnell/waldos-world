@@ -1,5 +1,6 @@
 import { GROUND_Y } from "@/src/sim/terrain"
-import { cloud, sun, tree } from "./figures"
+import { treeSketch } from "../paint/woods"
+import { cloud, sun } from "./figures"
 import { crayon, INK, line, type Point, type Stroke } from "./strokes"
 
 export const FONT = "Gloria Hallelujah"
@@ -10,10 +11,16 @@ export const SCENERY: readonly Readonly<{
   /** It hangs in the air, or it stands on the ground. */
   hangs: boolean
   doodle: (time: number) => Stroke[]
+  /** Which of the trees is painted here, once it is drawn. */
+  tree?: number
 }>[] = [
-  { at: [-1000, GROUND_Y], hangs: false, doodle: () => tree(0) },
-  { at: [-690, GROUND_Y], hangs: false, doodle: () => tree(1) },
-  { at: [-370, GROUND_Y], hangs: false, doodle: () => tree(2) },
+  // The three that Waldo talks about, and then those that he doesn't.
+  ...[-1010, -740, -480, 300, 1690, 3230, 3960, 4400, 5480].map((x, index) => ({
+    at: [x, GROUND_Y] as const,
+    hangs: false,
+    doodle: () => treeSketch(index),
+    tree: index,
+  })),
   { at: [-1190, 285], hangs: true, doodle: sun },
   ...[-820, 330, 780, 1560, 2300, 3120, 3900, 4650, 5250].map(
     (x, index) =>
@@ -43,28 +50,11 @@ export const NOTES: readonly Readonly<{
 
 export const NOTE_COLOR = "#6f6f86"
 
-/** The top of a piece of ground, with some grass. */
-export const groundLine = (left: number, right: number): Stroke[] => {
-  const grass = Array.from(
-    { length: Math.floor((right - left - 40) / 90) },
-    (_, index) => {
-      const x = left + 40 + index * 90 + ((index * 53) % 37)
-      return line(
-        [
-          [x - 7, GROUND_Y - 12],
-          [x, GROUND_Y],
-          [x + 1, GROUND_Y - 16],
-          [x + 3, GROUND_Y],
-          [x + 11, GROUND_Y - 10],
-        ],
-        "#2f8a45",
-        1.8,
-      )
-    },
-  )
+/** The top of a piece of ground. */
+export const groundLine = (left: number, right: number): Stroke => {
   const top: Point[] = []
   for (let x = left; x < right; x += 60) top.push([x, GROUND_Y])
-  return [line([...top, [right, GROUND_Y]], INK, 2.8), ...grass]
+  return line([...top, [right, GROUND_Y]], INK, 4)
 }
 
 export const rockDoodle = (width: number): Stroke[] => {
@@ -78,8 +68,5 @@ export const rockDoodle = (width: number): Stroke[] => {
     [8, 18],
     [0, 0],
   ]
-  return [
-    line(shape, INK, 2.8, "#ffffff"),
-    ...crayon(shape, "#8a8a99", 12, 1.6),
-  ]
+  return [line(shape, INK, 3.4, "#a99c90"), ...crayon(shape, "#4a4350", 9, 1.6)]
 }

@@ -10,6 +10,8 @@ type Spot = Readonly<{
   doodle: (time: number) => Stroke[]
   /** He draws these before the others. */
   isFirst: boolean
+  /** It is a painting once he is done with it. */
+  isPainted: boolean
 }>
 type Place = Readonly<{ x: number; y: number }>
 
@@ -52,12 +54,13 @@ const fillers = (): Spot[] => {
       ]
       // Not the same as any that is near.
       const doodle = FLOATING[(i * 2 + row * 5) % FLOATING.length]
-      if (isFree(at)) spots.push({ at, doodle, isFirst: false })
+      if (isFree(at))
+        spots.push({ at, doodle, isFirst: false, isPainted: false })
     })
     const at: Point = [x + ((i * 29) % 50), GROUND_Y]
     if (i % 2 === 0 && isGround(at[0]) && isFree(at)) {
       const doodle = STANDING[(i / 2) % STANDING.length]
-      spots.push({ at, doodle, isFirst: false })
+      spots.push({ at, doodle, isFirst: false, isPainted: false })
     }
   }
   return spots
@@ -66,11 +69,12 @@ const fillers = (): Spot[] => {
 /** Waldo fills the page while his pencil isn't needed for anything else. */
 export const createBackground = () => {
   let open: readonly Spot[] = [
-    ...SCENERY.map(({ at, doodle, hangs }) => ({
+    ...SCENERY.map(({ at, doodle, hangs, tree }) => ({
       at,
       doodle,
       // The trees, as he talks about them.
       isFirst: !hangs,
+      isPainted: tree !== undefined,
     })),
     ...fillers(),
   ]

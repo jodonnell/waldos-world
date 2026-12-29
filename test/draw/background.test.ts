@@ -52,7 +52,7 @@ it("stops while the pencil is needed elsewhere, and then goes on with it", () =>
 
 it("has the three trees ready for somebody who runs past them", () => {
   const background = createBackground()
-  const trees = SCENERY.filter(({ hangs }) => !hangs)
+  const trees = SCENERY.filter(({ hangs }) => !hangs).slice(0, 3)
   const drawn = new Set<number>()
   const last = Math.max(...trees.map(({ at }) => at[0]))
   for (let x: number = LEVEL.start; x < last + 350; x += RUN_SPEED) {

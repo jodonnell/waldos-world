@@ -1,7 +1,7 @@
 import { line, type Point, type Stroke } from "./strokes"
 
 /** Faint, so that who plays stands out from it. */
-const FAINT = "#a3a3b8"
+const FAINT = "#8585a0"
 
 const pen = (...points: Point[]): Stroke => ({
   ...line(points, FAINT, 2),
