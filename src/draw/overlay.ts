@@ -47,6 +47,15 @@ const HEADS = {
   abstract: abstractHead,
   weird: weirdHead,
 } as const
+/** Each of them in turn, and then all four at once. */
+const STOPS = [...ARTISTS, "all"] as const
+/** How the four heads of the last one are put together. */
+const HEAP = [
+  { who: "real", x: -24, y: -26 },
+  { who: "weird", x: 24, y: -24 },
+  { who: "abstract", x: -22, y: 16 },
+  { who: "anime", x: 24, y: 18 },
+] as const
 const WAY = { left: 330, right: 950, y: 330, size: 92 }
 /** It takes a moment to draw how far it was. */
 const WAY_STEPS = 45
@@ -73,17 +82,33 @@ export const createOverlay = () => {
     weird: pictureOf(HEADS.weird),
   }
 
+  const drawHead = (
+    who: keyof typeof HEADS,
+    x: number,
+    y: number,
+    wide: number,
+    isMet: boolean,
+  ) => {
+    const image = heads[who]
+    if (!image.complete || image.naturalWidth === 0) return
+    const high = (wide * image.naturalHeight) / image.naturalWidth
+    context.save()
+    context.filter = isMet ? "none" : "brightness(0) opacity(0.35)"
+    context.drawImage(image, x - wide / 2, y - high / 2, wide, high)
+    context.restore()
+  }
+
   /** How far it was to the end of the tiger, once it is over. */
   const drawWay = (game: Game, seed: number) => {
     const { beast, duel, phase, phaseSince, step } = game
     if (phase !== "dead" || (!duel && beast?.kind !== "tiger")) return
     const artist = duel ? makerOf(duel.name) : beast!.artist
     const got = duel
-      ? ARTISTS.indexOf(artist) + 1 - healthOf(duel)
+      ? STOPS.indexOf(artist) + 1 - healthOf(duel)
       : progressOf(beast!)
     const { left, right, y, size } = WAY
     const part = Math.min(1, (step - phaseSince) / WAY_STEPS)
-    const reached = (got / ARTISTS.length) * part
+    const reached = (got / STOPS.length) * part
     const wide = right - left
     const paper: Point[] = [
       [left - 90, y - 96],
@@ -125,9 +150,9 @@ export const createOverlay = () => {
       seed,
       3,
     )
-    ARTISTS.forEach((each, index) => {
+    STOPS.forEach((each, index) => {
       // Each stands where its own part begins.
-      const x = left + (wide * index) / ARTISTS.length
+      const x = left + (wide * index) / STOPS.length
       if (each === "waldo") {
         const scribble = ring([x, y - 6], 20, 18, INK, 3, "#ffffff")
         const ears: Point[][] = [-1, 1].map((side) => [
@@ -151,15 +176,12 @@ export const createOverlay = () => {
         paint(context, [...face, line(mouth, INK, 3)], seed, 3)
         return
       }
-      const image = heads[each]
-      if (!image.complete || image.naturalWidth === 0) return
-      const high = (size * image.naturalHeight) / image.naturalWidth
       // Those that weren't met yet are only a shadow.
-      const isMet = index <= ARTISTS.indexOf(artist)
-      context.save()
-      context.filter = isMet ? "none" : "brightness(0) opacity(0.35)"
-      context.drawImage(image, x - size / 2, y - high / 2 - 8, size, high)
-      context.restore()
+      const isMet = index <= STOPS.indexOf(artist)
+      if (each !== "all") return drawHead(each, x, y - 8, size, isMet)
+      for (const { who, x: aside, y: down } of HEAP) {
+        drawHead(who, x + aside, y - 4 + down, size * 0.62, isMet)
+      }
     })
     const cross: Point[][] = [
       [

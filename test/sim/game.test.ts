@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest"
 import { atDuel, createGame, stepGame, type Game } from "@/src/sim/game"
 import { DUELISTS } from "@/src/sim/beast"
-import { healthOf, hitDuel, makerOf, TIGERS } from "@/src/sim/duels"
+import {
+  healthOf,
+  hitDuel,
+  makerOf,
+  ROUNDS,
+  targetsOf,
+  TIGERS,
+} from "@/src/sim/duels"
 import { NO_INPUT, type Input } from "@/src/sim/input"
 import { LEVEL } from "@/src/sim/level"
 import { REMARKS, SCRIPT } from "@/src/sim/lines"
@@ -44,8 +51,7 @@ describe("the first minute", () => {
     const finish = () =>
       until(createGame(1), botInput, ({ phase }) => phase === "won")
     const game = finish()
-    expect(game.beast?.mood).toBe("beaten")
-    expect(game.weapon).toBe("water")
+    expect(game.duel!.name).toBe(game.tigers.all)
     expect(finish()).toEqual(game)
   })
 
@@ -67,7 +73,8 @@ describe.each(TIGERS)("a duel with the %s", (name) => {
   const tired = (game: Game): Game => {
     let { duel } = game
     for (let i = 0; i < 20; i += 1) {
-      duel = hitDuel(hitDuel(duel!, "belly"), "body")
+      const [target] = targetsOf(duel!)
+      if (target) duel = hitDuel(duel!, target.id)
     }
     return { ...game, duel }
   }
@@ -106,11 +113,14 @@ describe.each(TIGERS)("a duel with the %s", (name) => {
     })
   })
 
-  it("can be won, and then comes the next kid's, or the dragon", () => {
-    const after = until(begun(), botInput, ({ beast }) => beast !== null)
-    const next = DUELISTS[DUELISTS.indexOf(makerOf(name)) + 1]
-    expect(after.beast?.kind).toBe(next ? "tiger" : "dragon")
-    if (next) expect(after.beast?.artist).toBe(next)
+  it("can be won, and then comes the next round, or the end", () => {
+    const isOver = ({ beast, duel, phase }: Game) =>
+      beast !== null || duel?.name !== name || phase === "won"
+    const after = until(begun(), botInput, isOver)
+    const next = ROUNDS[ROUNDS.indexOf(makerOf(name)) + 1]
+    if (!next) return expect(after.phase).toBe("won")
+    if (next === "all") return expect(after.duel!.name).toBe(after.tigers.all)
+    expect(after.beast?.artist).toBe(next)
     expect(after.duel).toBeNull()
   })
 })
@@ -135,7 +145,7 @@ describe("the duel of a game", () => {
       new Set(TIGERS),
     )
     for (const tigers of drawn) {
-      for (const kid of DUELISTS) expect(makerOf(tigers[kid])).toBe(kid)
+      for (const round of ROUNDS) expect(makerOf(tigers[round])).toBe(round)
     }
     expect(createGame(3).tigers).toEqual(createGame(3).tigers)
   })
@@ -297,25 +307,6 @@ describe("Waldo's rules", () => {
     until(burnt, nothing, ({ terrain }) => terrain.platforms.length > 0, MINUTE)
   })
 
-  it("says that the gun changes before it does", () => {
-    const start = until(
-      createGame(1),
-      botInput,
-      ({ beast }) => beast?.kind === "dragon" && beast.mood === "hover",
-    )
-    expect(start.weapon).toBe("bullet")
-    const told = until(
-      { ...start, player: { ...start.player, safe: 1e6 } },
-      nothing,
-      ({ talk }) => talk.said?.text === SCRIPT.water[0],
-      MINUTE,
-    )
-    expect(told.weapon).toBe("bullet")
-    expect(
-      until(told, nothing, ({ weapon }) => weapon === "water", MINUTE).step,
-    ).toBeGreaterThan(told.step)
-  })
-
   it("asks what is taking so long when nobody does anything", () => {
     until(
       createGame(1),
@@ -409,18 +400,5 @@ describe("dying", () => {
     const back = until(first, nothing, ({ phase }) => phase === "playing")
     const second = die(back)
     expect(second.talk.said?.text).not.toBe(first.talk.said?.text)
-  })
-
-  it("at the dragon, comes back to the dragon and keeps the water gun", () => {
-    const wet = until(
-      createGame(1),
-      botInput,
-      ({ weapon, beast, phase }) =>
-        weapon === "water" && beast?.mood === "hover" && phase === "playing",
-    )
-    const dead = until(weak(wet), nothing, ({ phase }) => phase === "dead")
-    const back = until(dead, nothing, ({ phase }) => phase === "playing")
-    expect(back.beast?.kind).toBe("dragon")
-    expect(back.weapon).toBe("water")
   })
 })

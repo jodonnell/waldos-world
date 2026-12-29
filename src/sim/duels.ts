@@ -1,4 +1,4 @@
-import { DUELISTS, type Duelist } from "./beast"
+import { DUELISTS } from "./beast"
 import type { Box } from "./box"
 import { BUILDER, posesOf, type Builder } from "./builder"
 import { LEVEL } from "./level"
@@ -9,12 +9,14 @@ import type { Duel, News, Target } from "./duel"
 import { EATER, UVULA, type Eater } from "./eater"
 import { BODY, HEAD, SHIFTER, type Shifter } from "./shifter"
 import { headAt, TOPPLER, type Toppler } from "./toppler"
+import { headOf, WAR, type War } from "./war"
 
 type States = {
   builder: Builder
   shifter: Shifter
   eater: Eater
   toppler: Toppler
+  war: War
 }
 export type Tiger = keyof States
 /** A duel that is being fought. */
@@ -27,25 +29,34 @@ const DUELS: Readonly<{ [Name in Tiger]: Duel<States[Name]> }> = {
   shifter: SHIFTER,
   eater: EATER,
   toppler: TOPPLER,
+  war: WAR,
 }
+/** Whose they are, one after the other. The last one is by all four kids at once. */
+export const ROUNDS = [...DUELISTS, "all"] as const
+type Round = (typeof ROUNDS)[number]
 /** What each of them has made: one of these comes in each game. */
-const MADE: Readonly<Record<Duelist, readonly Tiger[]>> = {
+const MADE: Readonly<Record<Round, readonly Tiger[]>> = {
   abstract: ["builder", "shifter"],
   weird: ["eater", "toppler"],
+  all: ["war"],
 }
 export const TIGERS = Object.values(MADE).flat()
-export const makerOf = (tiger: Tiger): Duelist =>
-  DUELISTS.find((duelist) => MADE[duelist].includes(tiger))!
+export const makerOf = (tiger: Tiger): Round =>
+  ROUNDS.find((round) => MADE[round].includes(tiger))!
 
-export type Tigers = Readonly<Record<Duelist, Tiger>>
+export type Tigers = Readonly<Record<Round, Tiger>>
 export const drawTigers = (random: number) => {
   let left = random
-  const pick = (duelist: Duelist) => {
-    const drawn = randomBelow(left, MADE[duelist].length)
+  const pick = (round: Round) => {
+    const drawn = randomBelow(left, MADE[round].length)
     left = drawn.random
-    return MADE[duelist][drawn.value]
+    return MADE[round][drawn.value]
   }
-  const tigers: Tigers = { abstract: pick("abstract"), weird: pick("weird") }
+  const tigers: Tigers = {
+    abstract: pick("abstract"),
+    weird: pick("weird"),
+    all: pick("all"),
+  }
   return { tigers, random: left }
 }
 
@@ -102,6 +113,8 @@ export const hitDuel = (
 export const healthOf = (fight: Fight): number =>
   rulesOf(fight).health(fight.state)
 
+export const cueOf = (fight: Fight) => rulesOf(fight).cue?.(fight.state) ?? null
+
 const wide = <Place extends Pit | Platform>(place: Place): Place => ({
   ...inArena(place),
   right: place.right + DUEL_LEFT,
@@ -123,6 +136,8 @@ const facing = ({ name, state }: Fight) => {
       return state.isInside ? { x: UVULA.x, y: UVULA.top } : state.head
     case "toppler":
       return headAt(state)
+    case "war":
+      return headOf(state)
   }
 }
 export const faceOf = (fight: Fight) => {

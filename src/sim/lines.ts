@@ -62,6 +62,15 @@ export const SCRIPT = {
   timber: ["It's just lying down. It's TIRED."],
   moreLegs: ["MORE LEGS! On TOP! Now it CAN'T fall over!"],
   over: ["See? Still standing. That's how it WALKS."],
+  // Drafts for the last one, which all four kids draw at once.
+  all: ["ALL of you! DRAW! On the SAME tiger! GO GO GO!"],
+  grabbing: ["Hey. HEY! No GRABBING!"],
+  whole: ["Who said ONE of you gets the WHOLE tiger?!"],
+  rubOut: ["Fine! I'll just RUB YOU OUT!"],
+  rubbedOut: ["NOT THE TIGER! Who put a tiger there?!"],
+  bigger: ["It doesn't fit on the page! ...BIGGER!"],
+  broke: ["...You broke it."],
+  fridge: ["...Okay. THAT one's going on the fridge."],
   dragon: [
     "No. No no no. It wasn't a tiger.",
     "It was a DRAGON. The whole time.",

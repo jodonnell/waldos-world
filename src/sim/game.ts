@@ -5,7 +5,6 @@ import {
   breathBoxes,
   createDragon,
   createRedrawn,
-  DUELISTS,
   type Duelist,
   createTiger,
   hitBeast,
@@ -25,6 +24,7 @@ import {
   hitDuel,
   landOf,
   makerOf,
+  ROUNDS,
   stepDuel,
   targetsOf,
   type Fight,
@@ -273,6 +273,8 @@ export const atDuel = (game: Game, tiger = game.tigers.abstract): Game => ({
   tigers: { ...game.tigers, [makerOf(tiger)]: tiger },
   player: createPlayer(LEVEL.arena.left + 200),
   duel: beginDuel(tiger),
+  // He has said that already.
+  trick: { ...game.trick, sprung: true },
   beats: BEATS.length,
   crossed: true,
   rocksAt: 0,
@@ -550,6 +552,30 @@ const hurtPlayer = (game: Game): Game => {
   return hold(hit, FREEZE.hurt)
 }
 
+/** What comes after a duel: another kid's tiger, the one by all of them, or the end. */
+const goOn = (game: Game, duel: Fight): Game => {
+  const round = ROUNDS[ROUNDS.indexOf(makerOf(duel.name)) + 1]
+  if (!round) {
+    const { step, talk } = game
+    const won: Game = {
+      ...game,
+      phase: "won",
+      phaseSince: step,
+      fires: [],
+      // He may still be talking about how it ended.
+      talk: queue(talk, SCRIPT.won),
+    }
+    return hold(event(won, "win"), FREEZE.win)
+  }
+  if (round === "all") {
+    const last = beginDuel(game.tigers.all)
+    return hold(change({ ...game, duel: last, fires: [] }), FREEZE.turn)
+  }
+  const beast = createRedrawn(faceOf(duel).x, round)
+  const redrawn = { ...exclaim(game, round), beast, duel: null, fires: [] }
+  return hold(change(redrawn), FREEZE.turn)
+}
+
 /** Has Waldo tell his story, and change it. */
 const tell = (before: Game, game: Game): Game => {
   let next = game
@@ -598,17 +624,8 @@ const tell = (before: Game, game: Game): Game => {
     const duel = beginDuel(game.tigers[beast.artist as Duelist])
     next = hold(change({ ...next, beast: null, duel, fires: [] }), FREEZE.turn)
   }
-  if (next.duel && healthOf(next.duel) <= 0) {
-    const artist = DUELISTS[DUELISTS.indexOf(makerOf(next.duel.name)) + 1]
-    next = change({
-      ...exclaim(next, artist ?? "dragon"),
-      beast: artist
-        ? createRedrawn(faceOf(next.duel).x, artist)
-        : createDragon(DRAGON_X),
-      duel: null,
-      fires: [],
-    })
-    next = hold(next, FREEZE.turn)
+  if (next.phase === "playing" && next.duel && healthOf(next.duel) <= 0) {
+    next = goOn(next, next.duel)
   }
   if (beast && before.beast) {
     if (beast.mood !== before.beast.mood) {

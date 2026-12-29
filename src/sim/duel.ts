@@ -1,5 +1,6 @@
 import type { Box } from "./box"
 import type { GameEvent } from "./game"
+import type { Style } from "./chimera"
 import type { SCRIPT } from "./lines"
 import type { Player } from "./player"
 import type { Pit, Platform } from "./terrain"
@@ -18,6 +19,12 @@ export type News = Readonly<{
   events: readonly GameEvent[]
   beat?: keyof typeof SCRIPT
 }>
+
+/**
+ * What the band does while all four kids draw: it goes along with one of them, all pull at
+ * it at once, or it is silent. `wild` is from 0 to 1.
+ */
+export type Cue = Readonly<{ lead: Style | "all" | null; wild: number }>
 
 /**
  * A fight as large as the page, with rules of its own. All places in it count from the
@@ -43,4 +50,6 @@ export type Duel<State> = Readonly<{
     state: State,
   ) => Readonly<{ pits: readonly Pit[]; platforms: readonly Platform[] }>
   news: (before: State, after: State) => News
+  /** Without this the band plays what it always does. */
+  cue?: (state: State) => Cue
 }>
