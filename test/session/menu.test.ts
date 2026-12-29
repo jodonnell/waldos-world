@@ -2,12 +2,13 @@ import { beforeEach, expect, it, vi } from "vitest"
 import { createMenu } from "@/src/session/menu"
 
 const restart = vi.fn()
+const goTo = vi.fn()
 const quit = vi.fn()
 const leave = vi.fn()
 let menu: ReturnType<typeof createMenu>
 beforeEach(() => {
   vi.resetAllMocks()
-  menu = createMenu({ restart, quit, leave })
+  menu = createMenu({ restart, goTo, quit, leave })
 })
 const chosen = () => menu.page()?.choices[menu.page()!.at]
 
@@ -45,6 +46,15 @@ it("goes around its choices, and starts over", () => {
   menu.press("down")
   menu.press("choose")
   expect(restart).toHaveBeenCalledOnce()
+  expect(menu.page()).toBeNull()
+})
+
+it("goes to another level", () => {
+  menu.press("start")
+  for (const press of ["down", "down", "down"] as const) menu.press(press)
+  expect(chosen()).toBe("Level 2")
+  menu.press("choose")
+  expect(goTo).toHaveBeenCalledExactlyOnceWith(2)
   expect(menu.page()).toBeNull()
 })
 

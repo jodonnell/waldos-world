@@ -2,8 +2,14 @@ import { createMenuPage } from "@/src/draw/menu"
 import type { View } from "@/src/draw/view"
 import type { Crew } from "@/src/sim/crew"
 import type { Seen } from "@/src/sim/evolve"
-import { TIGERS } from "@/src/sim/duels"
-import { atDuel, createGame, stepGame, type Game } from "@/src/sim/game"
+import { FIGHTS } from "@/src/sim/duels"
+import {
+  atDuel,
+  createGame,
+  stepGame,
+  type Game,
+  type Level,
+} from "@/src/sim/game"
 import { createControls } from "./controls"
 import { createLoop } from "./loop"
 import { createMenu } from "./menu"
@@ -26,13 +32,13 @@ export const play = (view: View, hear: (game: Game) => void): void => {
     const body = JSON.stringify(recording)
     void fetch("/plays", { method: "POST", body }).catch(() => {})
   })
-  const start = (seen?: Seen, crew?: Crew): Game => {
+  const start = (seen?: Seen, crew?: Crew, level?: Level): Game => {
     const seed = Date.now()
-    const duel = TIGERS.find((name) => name === asked)
+    const duel = FIGHTS.find((name) => name === asked)
     const isAtDuel = asked !== null
-    recorder.begin({ seed, seen, crew, isAtDuel, duel })
-    const game = createGame(seed, seen, crew)
-    return isAtDuel ? atDuel(game, duel) : game
+    recorder.begin({ seed, seen, crew, level, isAtDuel, duel })
+    const game = createGame(seed, seen, crew, level)
+    return isAtDuel && !level ? atDuel(game, duel) : game
   }
   let game = start()
   let before = game
@@ -50,7 +56,8 @@ export const play = (view: View, hear: (game: Game) => void): void => {
     before = game = next
   }
   const menu = createMenu({
-    restart: () => begin(start(game.seen, game.crew)),
+    restart: () => begin(start(game.seen, game.crew, game.level)),
+    goTo: (level) => begin(start(game.seen, game.crew, level)),
     quit() {
       begin(start())
       // In the app there is no need for the title first.

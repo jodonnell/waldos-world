@@ -1,3 +1,5 @@
+import type { Level } from "@/src/sim/game"
+
 /** What is pressed in a menu. Enter opens it too, and Start opens and closes it. */
 export type Press = "enter" | "start" | "up" | "down" | "choose" | "back"
 
@@ -12,7 +14,7 @@ export type MenuPage = Readonly<{
 
 const PAUSED = {
   title: "Paused",
-  choices: ["Keep going", "Start over", "Quit"],
+  choices: ["Keep going", "Start over", "Level 1", "Level 2", "Quit"],
   at: 0,
   isTitle: false,
 } as const
@@ -32,10 +34,13 @@ const LEFT = {
 
 export const createMenu = ({
   restart,
+  goTo,
   quit,
   leave,
 }: Readonly<{
   restart: () => void
+  /** Begins a level, whichever is played now. */
+  goTo: (level: Level) => void
   /** Ends the game that is played, and goes to the title. */
   quit: () => void
   /** Closes all of it. */
@@ -53,6 +58,8 @@ export const createMenu = ({
     page = choice === "Quit" ? TITLE : null
     if (choice === "Quit") quit()
     if (choice === "Start over") restart()
+    if (choice === "Level 1") goTo(1)
+    if (choice === "Level 2") goTo(2)
   }
 
   return {
