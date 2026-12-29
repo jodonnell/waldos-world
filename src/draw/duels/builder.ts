@@ -68,19 +68,27 @@ import {
 } from "@/src/sim/builder"
 import { GROUND_Y, PAGE_HEIGHT, PAGE_WIDTH } from "@/src/sim/terrain"
 import { blend } from "./blend"
+import {
+  BLACK,
+  BLUE,
+  bowl,
+  box,
+  CREAM,
+  dashed,
+  disc,
+  ORANGE,
+  PINK,
+  place,
+  RED,
+  TEAL,
+  tooth,
+  YELLOW,
+} from "./cuts"
 import { range, shake } from "./shapes"
 import { createStage, cut, type Cut, type Point, type Stage } from "./stage"
 
 type On = Stage<keyof typeof places>
 
-const RED = "#c1121f"
-const BLUE = "#1d4e89"
-const YELLOW = "#f9b233"
-const ORANGE = "#f26419"
-const BLACK = "#1c1815"
-const CREAM = "#f6efdc"
-const PINK = "#eab8c0"
-const TEAL = "#2a9d8f"
 const LAVA = "#e4572e"
 /** What flies about is harmless, and pale until it snaps in. */
 const PALE = 0.32
@@ -88,60 +96,8 @@ const PALE = 0.32
 const SMALL = 0.5
 const GROWS = 26
 
-const place = (
-  { x, y, turn }: Pick<Pose, "x" | "y" | "turn">,
-  points: readonly Point[],
-): Point[] =>
-  points.map(([px, py]) => [
-    x + px * Math.cos(turn) - py * Math.sin(turn),
-    y + px * Math.sin(turn) + py * Math.cos(turn),
-  ])
-const box = (l: number, t: number, r: number, b: number): Point[] => [
-  [l, t],
-  [r, t],
-  [r, b],
-  [l, b],
-]
-
-/** Half of something round, flat on top. The longer it is, the squarer. */
+/** The longer it is, the squarer. */
 const roundness = (p: Pose) => (p.a > p.b * 3 ? 6 : 2)
-const bowl = (rx: number, ry: number, n = 2): Point[] =>
-  range(29).map((i) => {
-    const c = Math.cos((i / 28) * Math.PI)
-    const s = Math.sin((i / 28) * Math.PI)
-    return [Math.sign(c) * Math.abs(c) ** (2 / n) * rx, s ** (2 / n) * ry]
-  })
-const disc = (x: number, y: number, r: number): Point[] =>
-  range(26).map((i) => {
-    const turn = (i / 26) * Math.PI * 2
-    return [x + Math.cos(turn) * r, y + Math.sin(turn) * r]
-  })
-
-/** Strips of paper along a line, in Morgan's way to say: here. */
-const dashed = (
-  points: readonly Point[],
-  color: string,
-  width = 6,
-  alpha = 0.9,
-): Cut[] =>
-  points.slice(1).flatMap((to, i): Cut[] => {
-    const from = points[i]
-    const far = Math.hypot(to[0] - from[0], to[1] - from[1]) || 1
-    const [ax, ay] = [
-      ((from[1] - to[1]) / far) * (width / 2),
-      ((to[0] - from[0]) / far) * (width / 2),
-    ]
-    const count = Math.max(1, Math.round(far / 34))
-    return range(count).map((n) => {
-      const at = (k: number, side: number): Point => [
-        mix(from[0], to[0], k / count) + ax * side,
-        mix(from[1], to[1], k / count) + ay * side,
-      ]
-      const strip = [at(n, 1), at(n + 0.55, 1), at(n + 0.55, -1), at(n, -1)]
-      return { points: strip, color, alpha, lift: 0 }
-    })
-  })
-
 /** Its trunk, put together from sheets of other colors. */
 const trunk = (
   p: Pose,
@@ -224,31 +180,6 @@ const leg = (p: Pose, i: number, alpha = 1): Cut[] => {
     { points: place(p, sole), color: foot, alpha, from: p },
   ]
 }
-
-/** A tooth is folded along its middle, so that one half is in the shade. */
-const tooth = (x: number, y: number, long: number, wide = TOOTH): Cut[] =>
-  Math.abs(long) < 3
-    ? []
-    : [
-        {
-          points: [
-            [x - wide / 2 + 1, y],
-            [x + wide / 2 - 1, y],
-            [x, y + long],
-          ],
-          color: CREAM,
-          lift: 5,
-        },
-        {
-          points: [
-            [x, y],
-            [x + wide / 2 - 1, y],
-            [x, y + long],
-          ],
-          color: "#dccfae",
-          lift: 0,
-        },
-      ]
 
 const ways = (p: Pose): Cut[] => {
   const points = place(p, bowl(p.a, p.b, roundness(p)))
@@ -363,8 +294,8 @@ const drawTeeth = (s: Builder): Cut[] => {
     // The one that was out grows back.
     const grown = isChomp && i === s.was ? smooth(part(since, 0, 18)) : 1
     return [
-      ...tooth(x + jitter, top, TOOTH_LONG * grown),
-      ...tooth(x + jitter, GROUND_Y, -up * grown),
+      ...tooth(x + jitter, top, TOOTH_LONG * grown, TOOTH),
+      ...tooth(x + jitter, GROUND_Y, -up * grown, TOOTH),
     ]
   })
 }

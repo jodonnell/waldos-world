@@ -9,8 +9,9 @@
  */
 import { mkdirSync, writeFileSync } from "node:fs"
 import { chromium } from "@playwright/test"
-import { builder, paper } from "./builder.mjs"
+import { builder } from "./builder.mjs"
 import { eater } from "./eater.mjs"
+import { paper } from "./morgan.mjs"
 import { toppler } from "./toppler.mjs"
 
 const OUT = new URL("../../assets/duels/", import.meta.url)
