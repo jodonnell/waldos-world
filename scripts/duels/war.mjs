@@ -217,7 +217,7 @@ const things = {
     `<g transform="rotate(-4)"><g transform="translate(0 0)">${word("SAD PAST", 68, "#5fd0ff", NIGHT)}</g><g transform="translate(20 66)">${word("METEOR!!", 80, "#ffe14a", HURTS)}</g></g>`,
   ],
   rip: [
-    [-300, -110, 600, 190],
+    [-300, -110, 600, 230],
     `<g transform="rotate(-6)">${word("RRRIP!", 150, "#fffdf4", INK)}</g>`,
   ],
   dot: [[-34, -34, 68, 68], `<circle r="32" fill="#fff"/>`],
