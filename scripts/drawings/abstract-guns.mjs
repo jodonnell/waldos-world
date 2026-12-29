@@ -67,4 +67,11 @@ export const abstractGuns = {
     circle(120, 120, 42, C) +
     half(120, 120, 42, K, 30) +
     circle(120, 120, 16, R),
+  // A piece of the dragon's fire.
+  puff:
+    rays(7, 116, 40, [R, O, R, K, O, Y, R], 8) +
+    circle(120, 120, 72, O) +
+    half(120, 120, 72, R, 200) +
+    circle(120, 120, 46, Y) +
+    half(120, 120, 46, C, 40),
 }

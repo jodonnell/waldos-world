@@ -40,6 +40,7 @@ import { createTigerArt } from "./tiger"
 import { createCreatures, turnsOf } from "./creatures"
 import { loadDrawings } from "./drawings"
 import { createGallery } from "./gallery"
+import { createFlames } from "./flames"
 import { fitPage } from "./fit"
 import {
   between,
@@ -162,6 +163,7 @@ export const createPixiView = async (): Promise<View> => {
   const gallery = createGallery(drawings)
   const creatures = createCreatures(drawings)
   const arsenal = createArsenal(drawings)
+  const flames = createFlames(drawings)
   world.addChild(paper, painted.behind, gallery.behind, painted.front, still)
   for (const { at, text, size } of NOTES) {
     const note = new Text({
@@ -186,7 +188,7 @@ export const createPixiView = async (): Promise<View> => {
   const anime = createAnime(app.renderer, tiger.view)
   const grass = createGrass()
   world.addChild(anime.behind, grass.behind, moving, tiger.view, foePens)
-  world.addChild(creatures.view, gallery.front)
+  world.addChild(creatures.view, flames.view, gallery.front)
   world.addChild(grass.front, arsenal.behind, front, arsenal.front)
   world.addChild(anime.front)
   page.addChild(world)
@@ -345,6 +347,7 @@ export const createPixiView = async (): Promise<View> => {
     see(game) {
       effects.see(game)
       arsenal.see(game)
+      flames.see(game)
       drawings.learn(game.crew)
       feelings.see(game)
     },
@@ -366,7 +369,7 @@ export const createPixiView = async (): Promise<View> => {
       const foe = game.beast && between(before.beast, game.beast, alpha).x
       const seen = camera(at.x, foe, time / STEPS_PER_SECOND)
       const { left, zoom } = seen
-      const jolt = shaking(game, time) * 8 + effects.shake()
+      const jolt = shaking(game, time) * 8 + effects.shake() + flames.shake()
       world.scale.set(zoom)
       world.position.set(
         -left * zoom + Math.sin(time * 1.9) * jolt,
@@ -519,6 +522,8 @@ export const createPixiView = async (): Promise<View> => {
         const turn = Math.atan2(vy, vx)
         draw(front, place(shotDoodle(kind), spot, { turn }), seed)
       }
+      const dragon = game.beast && between(before.beast, game.beast, alpha)
+      flames.show(game, dragon, back, time)
       // What they throw is as well made as the best of them.
       const foes = [...game.goons, ...(game.beast ? [game.beast] : [])]
       const best = Math.max(
@@ -530,6 +535,7 @@ export const createPixiView = async (): Promise<View> => {
         const { kind, x, y, vx, vy } = fire
         const spot: Point = [x - vx * back, y - vy * back]
         const at = { x: spot[0], y: spot[1] }
+        if (kind === "ball") continue
         if (best >= 1 && gallery.showFire(fire, at, time)) continue
         const flip = vx < 0
         draw(front, place(hazard(kind, time, finest), spot, { flip }), seed)

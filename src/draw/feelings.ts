@@ -51,8 +51,10 @@ const lasting = (game: Game, still: number): Kind => {
     case "crouch":
     case "rush":
     case "leap":
+    case "inhale":
       return "afraid"
     case "beam":
+    case "breathe":
       return "bracing"
     case "bald":
       return "ashamed"

@@ -41,11 +41,11 @@ export const shotBox = ({ x, y }: Shot): Box =>
   boxAround(x, y, SHOT_SIZE, SHOT_SIZE)
 
 /**
- * What hurts the player from afar: the dragon's fire through the air or along
- * the ground, the ground that shakes, the tiger's stripes, and spiky balls.
+ * What hurts the player from afar: balls of fire, the ground that shakes, the
+ * tiger's stripes, and spiky balls.
  */
 export type Fire = Readonly<{
-  kind: "ball" | "ground" | "wave" | "stripe" | "spiky"
+  kind: "ball" | "wave" | "stripe" | "spiky"
   x: number
   y: number
   vx: number
@@ -54,14 +54,13 @@ export type Fire = Readonly<{
 }>
 
 export const FIRE_SIZE: Readonly<Record<Fire["kind"], number>> = {
-  ball: 34,
-  ground: 44,
+  ball: 46,
   wave: 40,
   stripe: 34,
   spiky: 32,
 }
-/** Those that stay on the ground, and how fast they are and how long they last. */
-const ALONG = { ground: { speed: 8, life: 200 }, wave: { speed: 7, life: 62 } }
+/** What stays on the ground: how fast it is and how long it lasts. */
+const WAVE = { speed: 7, life: 62 }
 const THROUGH = { ball: 7, stripe: 8 }
 const FIRE_LIFE = 260
 const SPIKY_GRAVITY = 0.5
@@ -73,8 +72,8 @@ export const spit = (
   from: Place,
   to: Place,
 ): Fire => {
-  if (kind === "ground" || kind === "wave") {
-    const { speed, life } = ALONG[kind]
+  if (kind === "wave") {
+    const { speed, life } = WAVE
     const vx = to.x < from.x ? -speed : speed
     return {
       kind,

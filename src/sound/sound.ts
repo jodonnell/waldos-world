@@ -96,6 +96,16 @@ const TONES: Readonly<Record<GameEvent, readonly Tone[]>> = {
     tone("noise", 900, 160, 0.75, 0.75),
     tone("triangle", 120, 44, 0.6, 0.5),
   ],
+  inhale: [
+    tone("noise", 260, 2600, 0.8, 0.4),
+    tone("triangle", 60, 190, 0.8, 0.35),
+  ],
+  breathe: [
+    tone("noise", 1500, 420, 2.7, 0.9),
+    tone("noise", 420, 150, 2.7, 0.9),
+    tone("sawtooth", 85, 44, 2.6, 0.16),
+    tone("triangle", 70, 34, 1.2, 0.6),
+  ],
   sizzle: [tone("noise", 5000, 2500, 0.25, 0.16)],
   scribble: [tone("noise", 2200, 3400, 0.4, 0.2)],
   levelUp: [

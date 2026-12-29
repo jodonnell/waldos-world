@@ -70,7 +70,19 @@ const HOVER_Y = GROUND_Y - 190
 const SWOOP_Y = GROUND_Y - 120
 const SWOOP_STEPS = 75
 const SPIT_EVERY = 75
-const SPITS = 4
+/** Before it flies to the other side, it breathes fire so many times. */
+const BREATHS = 2
+/** It takes in air, and then what it breathes out goes over the ground towards it. */
+export const INHALE_STEPS = 50
+export const BREATHE_STEPS = 150
+/** Higher than otherwise, so that there is room under it. */
+const BREATHE_Y = HOVER_Y - 30
+/** So near in front of its middle does the fire come. */
+const NEAREST = 165
+/** How wide the fire is at its mouth and at the ground, and how much of that burns. */
+const JET = { near: 16, far: 62, burns: 0.6 }
+/** How far behind it the ground still burns, and how high. */
+const BURNING = { long: 220, high: 34 }
 /** Where they come down, there is room between them. */
 const BALLS_APART = 190
 const RISE_STEPS = 60
@@ -102,6 +114,8 @@ type Mood =
   | "bald"
   | "rising"
   | "hover"
+  | "inhale"
+  | "breathe"
   | "swoop"
   | "doused"
   | "beaten"
@@ -150,6 +164,10 @@ export type Beast = Readonly<{
   y: number
   vx: number
   vy: number
+  /** How often it has breathed fire on this side. */
+  breaths: number
+  /** Where the fire that it breathes comes down. */
+  burnsAt: number
   /** Where it was when this mood began. */
   from: Readonly<{ x: number; y: number }>
   facing: 1 | -1
@@ -178,6 +196,8 @@ export const createTiger = (x: number): Beast => {
     bounces: 0,
     zips: 0,
     patience: 0,
+    breaths: 0,
+    burnsAt: x,
     x,
     y,
     vx: 0,
@@ -217,6 +237,45 @@ export const beamBox = ({ mood, x, facing }: Beast): Box | null =>
         height: BEAM.bottom - BEAM.top,
       }
     : null
+
+export const mouthOf = ({ kind, x, y, facing }: Beast): Place => ({
+  x: x + (facing * SIZE[kind].width * 1.12) / 2,
+  y: y - 32,
+})
+
+/** The middle of the fire that it breathes, from its mouth, at 0, to the ground, at 1. */
+export const jetAt = (beast: Beast, part: number) => {
+  const mouth = mouthOf(beast)
+  return {
+    x: mix(mouth.x, beast.burnsAt, part),
+    // It shoots out far, and then comes down steeply.
+    y: mix(mouth.y, GROUND_Y - 34, part ** 4),
+    size: mix(JET.near, JET.far, part),
+  }
+}
+
+/** From where to where the ground still burns, the newest first. */
+export const burningOf = ({ since, facing, burnsAt }: Beast) => {
+  const long = Math.min(BURNING.long, since * 6)
+  return { from: burnsAt, to: burnsAt + facing * long }
+}
+
+/** Where the fire that it breathes hurts. */
+export const breathBoxes = (beast: Beast): Box[] => {
+  if (beast.mood !== "breathe") return []
+  const { from, to } = burningOf(beast)
+  const jet = Array.from({ length: 12 }, (_, index) => {
+    const { x, y, size } = jetAt(beast, (index + 1) / 12)
+    return boxAround(x, y, size * JET.burns, size * JET.burns)
+  })
+  const ground = {
+    left: Math.min(from, to),
+    top: GROUND_Y - BURNING.high,
+    width: Math.abs(to - from),
+    height: BURNING.high,
+  }
+  return [...jet, ground]
+}
 
 /** Only its eyes are seen, and shots go through the grass. */
 export const isHidden = ({ mood }: Beast): boolean =>
@@ -565,24 +624,41 @@ export const stepBeast = (
         facing: towards,
       }
       if (since < RISE_STEPS) return same(next)
-      return same(turn({ ...next, heat: HEAT }, "hover"))
+      return same(turn({ ...next, heat: HEAT, breaths: 0 }, "hover"))
     }
 
     case "hover": {
       const y = HOVER_Y + Math.sin(since / 25) * 40
       const next: Beast = { ...beast, y, facing: towards }
-      if (since % SPIT_EVERY !== 0) return same(next)
-      const spits = since / SPIT_EVERY
-      if (spits > SPITS) return same(turn(next, "swoop"))
-      const mouth = { x: beast.x + towards * half * 0.8, y: y - 20 }
+      if (since === SPIT_EVERY * 2) return same(turn(next, "inhale"))
+      if (since !== SPIT_EVERY) return same(next)
+      const mouth = mouthOf(next)
       const chest = { x: player.x, y: player.y - 40 }
-      const kind = spits % 2 === 0 ? "ground" : "ball"
-      if (kind === "ground") return same(next, [spit(kind, mouth, chest)])
       const balls = Array.from({ length: 1 + power }, (_, index) => {
         const x = chest.x + (index - power / 2) * BALLS_APART
-        return spit(kind, mouth, { ...chest, x })
+        return spit("ball", mouth, { ...chest, x })
       })
       return same(next, balls)
+    }
+
+    case "inhale": {
+      const burnsAt = beast.facing < 0 ? arena.left : arena.right
+      const next = { ...beast, y: drift(BREATHE_Y), burnsAt }
+      return same(since < INHALE_STEPS ? next : turn(next, "breathe"))
+    }
+
+    case "breathe": {
+      const from = beast.facing < 0 ? arena.left : arena.right
+      const to = beast.x + beast.facing * NEAREST
+      const burnsAt = mix(from, to, since / BREATHE_STEPS)
+      const next = { ...beast, y: drift(BREATHE_Y), burnsAt }
+      if (since < BREATHE_STEPS) return same(next)
+      const breaths = beast.breaths + 1
+      return same(
+        breaths < BREATHS
+          ? turn({ ...next, breaths }, "hover")
+          : turn({ ...next, breaths: 0 }, "swoop"),
+      )
     }
 
     case "swoop": {

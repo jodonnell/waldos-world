@@ -2,6 +2,7 @@ import {
   beamBox,
   beastBox,
   biteBox,
+  breathBoxes,
   createDragon,
   createTiger,
   hitBeast,
@@ -105,6 +106,8 @@ export type GameEvent =
   | "roar"
   | "win"
   | "levelUp"
+  | "inhale"
+  | "breathe"
 
 /** Where a shot ended, and how it flew. */
 export type Impact = Readonly<{
@@ -458,7 +461,8 @@ const isDangerAt = ({ goons, fires, beast }: Game, box: Box): boolean => {
     goons.some((goon) => overlap(goonBox(goon), box)) ||
     fires.some((fire) => overlap(fireBox(fire), box)) ||
     (beast !== null && isDangerous(beast) && overlap(biteBox(beast), box)) ||
-    (beam !== null && overlap(beam, box))
+    (beam !== null && overlap(beam, box)) ||
+    (beast !== null && breathBoxes(beast).some((fire) => overlap(fire, box)))
   )
 }
 
@@ -542,6 +546,8 @@ const tell = (before: Game, game: Game): Game => {
       if (beast.mood === "yell") next = event(next, "charge")
       if (beast.mood === "beam") next = event(next, "beam")
       if (beast.mood === "crouch") next = event(next, "growl")
+      if (beast.mood === "inhale") next = event(next, "inhale")
+      if (beast.mood === "breathe") next = event(next, "breathe")
       if (beast.mood === "rush") next = event(next, "rustle")
       if (beast.mood === "leap") next = event(next, "roar")
       if (beast.mood === "bald") next = once(next, "bald")
@@ -590,6 +596,8 @@ const NOISES: readonly GameEvent[] = [
   "growl",
   "rustle",
   "roar",
+  "inhale",
+  "breathe",
 ]
 const BIG: readonly string[] = ["strong", "tiger", "dragon"]
 /** So many hits in a row are no longer luck. */

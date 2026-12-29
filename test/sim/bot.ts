@@ -13,7 +13,7 @@ export const botInput = (game: Game): Input => {
 
   const flame = fires.some(
     ({ kind, x, vx }) =>
-      (kind === "ground" || kind === "wave") &&
+      kind === "wave" &&
       Math.abs(x - player.x) < 130 &&
       Math.sign(player.x - x) === Math.sign(vx),
   )
@@ -75,6 +75,12 @@ export const botInput = (game: Game): Input => {
   const isFree = away === (player.x > middle ? "left" : "right")
   if (beast.kind === "tiger" && isCornered && (isFree || distance > 420)) {
     return { ...input, [player.x > middle ? "left" : "right"]: true }
+  }
+  if (beast.mood === "inhale" || beast.mood === "breathe") {
+    // Right under it is the only place that doesn't burn.
+    return distance > 20
+      ? { ...input, [towards]: true }
+      : { ...input, up: true }
   }
   if (beast.mood === "hover") {
     const box = beastBox(beast)

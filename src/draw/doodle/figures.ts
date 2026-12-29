@@ -1388,7 +1388,9 @@ export const beastDoodle = (
 
   const crouch = mood === "prowl" && plan === "pounce" ? 10 : 0
   const headDown = mood === "prowl" && plan === "charge" ? 24 : 0
-  const isFlying = ["hover", "swoop", "rising"].includes(mood)
+  const isFlying = ["hover", "inhale", "breathe", "swoop", "rising"].includes(
+    mood,
+  )
   const phase = time * 0.42
   const wag = Math.sin(time * (crouch ? 0.6 : 0.12)) * 10
 

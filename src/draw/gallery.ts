@@ -100,18 +100,10 @@ export const createGallery = (drawings: Drawings) => {
       at: Readonly<{ x: number; y: number }>,
       time: number,
     ): boolean {
-      if (kind === "wave" || kind === "stripe") return false
+      if (kind !== "spiky") return false
       // It flies as fast as it did at first, by which it is known again.
       const kid = drawings.artistOf(`${kind} ${vx.toFixed(3)}`, 1)
-      const flip = vx < 0
-      if (kind === "spiky") {
-        front.hang(kid, "spiky", at, { turn: time / 7 })
-      } else if (kind === "ball") {
-        front.hang(kid, "ball", at, { flip })
-      } else {
-        const high = 1 + Math.sin(time * 0.9) * 0.1
-        front.hang(kid, "fire", { x: at.x, y: at.y + 22 }, { flip, high })
-      }
+      front.hang(kid, "spiky", at, { turn: time / 7 })
       return true
     },
   }

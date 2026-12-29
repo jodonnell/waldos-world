@@ -3,6 +3,7 @@ import {
   ARTISTS,
   beamBox,
   biteBox,
+  breathBoxes,
   createTiger,
   hitBeast,
   isDangerous,
@@ -14,7 +15,12 @@ import {
 } from "@/src/sim/beast"
 import { boxAround, overlap, type Box } from "@/src/sim/box"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
-import { createPlayer, playerBox } from "@/src/sim/player"
+import {
+  createPlayer,
+  HALF_WIDTH,
+  playerBox,
+  RUN_SPEED,
+} from "@/src/sim/player"
 import type { Fire } from "@/src/sim/shots"
 import { GROUND_Y } from "@/src/sim/terrain"
 import { seedRandom } from "@/src/sim/random"
@@ -365,14 +371,66 @@ describe("the real tiger", () => {
 })
 
 describe("the dragon", () => {
-  it("spits fire, along the ground too, and swoops to the other side", () => {
+  const breathing = () =>
+    until(dragon(), ({ mood }) => mood === "breathe").beast
+  /** Where nobody can stand while it breathes, at each step of that. */
+  const burnt = (x: number) =>
+    until(breathing(), ({ mood }) => mood !== "breathe")
+      .seen.slice(0, -1)
+      .map((now) =>
+        breathBoxes(now).some((box) =>
+          overlap(box, playerBox(createPlayer(x))),
+        ),
+      )
+
+  it("spits fire, breathes it, and swoops to the other side", () => {
     const start = dragon()
-    const { fires, beast } = until(start, ({ mood }) => mood === "swoop")
-    expect(new Set(fires.map(({ kind }) => kind))).toEqual(
-      new Set(["ball", "ground"]),
-    )
+    const { beast, seen, fires } = until(start, ({ mood }) => mood === "swoop")
+    expect(fires.length).toBeGreaterThan(0)
+    expect(seen.map(({ mood }) => mood)).toContain("breathe")
     const after = until(beast, ({ mood }) => mood === "hover").beast
-    expect(Math.sign(after.x - 1640)).toBe(-Math.sign(beast.x - 1640))
+    expect(Math.sign(after.x - PLAYER.x)).not.toBe(
+      Math.sign(start.x - PLAYER.x),
+    )
+  })
+
+  it("takes a deep breath first, which burns nobody", () => {
+    const deep = until(dragon(), ({ mood }) => mood === "inhale").beast
+    const { seen } = until(deep, ({ mood }) => mood === "breathe")
+    expect(seen.length).toBeGreaterThan(STEPS_PER_SECOND / 2)
+    for (const now of seen.slice(0, -1)) expect(breathBoxes(now)).toEqual([])
+  })
+
+  it("burns all of the ground in front of it, from the far wall on", () => {
+    const { x, facing } = breathing()
+    const wall = facing < 0 ? ARENA.left : ARENA.right
+    const [far, middle] = [0.1, 0.5].map((part) => wall + (x - wall) * part)
+    expect(burnt(far)).toContain(true)
+    expect(burnt(middle)).toContain(true)
+    expect(burnt(middle).indexOf(true)).toBeGreaterThan(
+      burnt(far).indexOf(true),
+    )
+  })
+
+  it("burns nobody who is right under it", () => {
+    const { x } = breathing()
+    expect(burnt(x)).not.toContain(true)
+    const player = playerBox(createPlayer(x))
+    const { seen } = until(breathing(), ({ mood }) => mood !== "breathe")
+    expect(seen.some((now) => overlap(biteBox(now), player))).toBe(false)
+  })
+
+  it("leaves enough time to run there from the far wall", () => {
+    const deep = until(dragon(), ({ mood }) => mood === "inhale").beast
+    const { seen } = until(deep, ({ mood }) => mood === "hover")
+    const { facing } = deep
+    let x = (facing < 0 ? ARENA.left : ARENA.right) - facing * HALF_WIDTH
+    // It takes a moment to see what is coming.
+    for (const now of seen.slice(STEPS_PER_SECOND / 3)) {
+      if (Math.abs(now.x - x) > RUN_SPEED) x -= facing * RUN_SPEED
+      const player = playerBox(createPlayer(x))
+      expect(breathBoxes(now).some((box) => overlap(box, player))).toBe(false)
+    }
   })
 
   it("burns up bullets", () => {

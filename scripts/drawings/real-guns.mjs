@@ -27,4 +27,8 @@ export const realGuns = {
   boom: {
     paint: `{vec2 a=(q-120.)/112.;float r=length(a);vec3 f=vec3(a*2.4,4.);float n=fbm(f+fbm(f*2.)*1.3);float m=fbm(f+vec3(.1,.16,0.)+fbm(f*2.+vec3(.1,.16,0.))*1.3);float e=smoothstep(1.,.72,r+(n-.5)*1.1)*smoothstep(1.06,.96,r);float h=clamp(1.25-r*1.15+(n-.5)*1.6,0.,1.);vec3 k=mix(vec3(.09,.07,.07),vec3(.8,.14,.01),smoothstep(.15,.4,h));k=mix(k,vec3(1.,.6,.08),smoothstep(.38,.62,h));k=mix(k,vec3(1.,.96,.75),smoothstep(.62,.9,h));k*=clamp(.95+(m-n)*2.2,.5,1.4);c=vec4(clamp(k,0.,1.),e);}`,
   },
+  // A piece of the dragon's fire.
+  puff: {
+    paint: `{vec2 a=(q-120.)/112.;float r=length(a);float t=atan(a.y,a.x);vec3 f=vec3(a*2.1,9.);float n=fbm(f+fbm(f*1.8+vec3(0.,0.,r*2.))*1.6);float lick=fbm(vec3(cos(t)*2.6,sin(t)*2.6,r*1.4+3.));float e=smoothstep(1.02,.45,r+(lick-.5)*1.3+(n-.5)*.5)*smoothstep(1.,.86,r);float h=clamp(1.2-r*1.05+(n-.5)*1.9,0.,1.);vec3 k=mix(vec3(.62,.06,.0),vec3(1.,.36,.02),smoothstep(.1,.42,h));k=mix(k,vec3(1.,.74,.16),smoothstep(.4,.68,h));k=mix(k,vec3(1.,.97,.78),smoothstep(.68,.95,h));c=vec4(k,e);}`,
+  },
 }

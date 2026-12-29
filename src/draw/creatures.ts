@@ -1,5 +1,5 @@
 import { Container, Sprite } from "pixi.js"
-import type { Beast } from "@/src/sim/beast"
+import { INHALE_STEPS, type Beast } from "@/src/sim/beast"
 import { grown, sizeOf, type Seen } from "@/src/sim/evolve"
 import type { Goon } from "@/src/sim/goon"
 import { GROUND_Y } from "@/src/sim/terrain"
@@ -162,7 +162,7 @@ const bird = ({ mood, since }: Goon, time: number): Pose => {
   }
 }
 
-const dragon = ({ mood, vy }: Beast, time: number): Pose => {
+const dragon = ({ mood, vy, since }: Beast, time: number): Pose => {
   const flicker = {
     long: 1 + Math.sin(time * 0.9) * 0.09,
     turn: Math.sin(time * 0.5) * 0.03,
@@ -184,6 +184,40 @@ const dragon = ({ mood, vy }: Beast, time: number): Pose => {
       },
     }
   }
+  const wings = (flap: number) => ({
+    wingNear: { turn: flap * 0.6, long: 1 + flap * 0.12 },
+    wingFar: { turn: flap * 0.55, long: 1 + flap * 0.12 },
+  })
+  if (mood === "inhale") {
+    // It swells, and rears back further and further.
+    const full = Math.min(1, since / INHALE_STEPS)
+    const shiver = Math.sin(time * 2) * 0.03 * full
+    return {
+      lift: -8 * full,
+      squash: 1 + full * 0.12,
+      turn: -0.24 * full + shiver,
+      parts: {
+        ...still,
+        ...wings(0.4 + full * 0.8),
+        head: { turn: -0.3 * full + shiver, x: -12 * full },
+        fire: { long: 1 + full * 0.8 },
+      },
+    }
+  }
+  if (mood === "breathe") {
+    const shake = Math.sin(time * 2.4)
+    return {
+      turn: 0.04 + shake * 0.012,
+      parts: {
+        ...still,
+        ...wings(Math.sin(time * 0.8) * 0.8),
+        head: { turn: shake * 0.03, x: 4 },
+        fire: { long: 1.7 + shake * 0.15 },
+        legBack: { turn: 0.5 },
+        legFront: { turn: 0.5 },
+      },
+    }
+  }
   if (["hover", "swoop", "rising"].includes(mood)) {
     const flap = Math.sin(time * (mood === "swoop" ? 0.25 : 0.42))
     return {
@@ -191,8 +225,7 @@ const dragon = ({ mood, vy }: Beast, time: number): Pose => {
       turn: Math.max(-0.3, Math.min(0.3, vy * 0.03)),
       parts: {
         ...still,
-        wingNear: { turn: flap * 0.6, long: 1 + flap * 0.12 },
-        wingFar: { turn: flap * 0.55, long: 1 + flap * 0.12 },
+        ...wings(flap),
         legBack: { turn: 0.5 + flap * 0.08 },
         legFront: { turn: 0.45 - flap * 0.08 },
       },

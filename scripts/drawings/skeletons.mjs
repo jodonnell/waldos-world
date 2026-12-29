@@ -103,6 +103,7 @@ export const skeletons = {
   bullet: { ...prop([292, 60], 0.3), width: 360, height: 120 },
   drop: { ...prop([292, 60], 0.3), width: 360, height: 120 },
   boom: prop([120, 120], 0.5),
+  puff: prop([120, 120], 0.45),
   cloud: { ...prop([180, 110], 0.55), width: 360, height: 220 },
   sun: { ...prop([180, 180], 0.55), width: 360, height: 360 },
   rock: { ...prop([180, 20], 0.5), width: 360, height: 120 },
