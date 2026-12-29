@@ -63,7 +63,11 @@ export const createControls = (
     held.add(event.code)
     if (!event.repeat) tapped.add(action)
   }
-  const up = (event: KeyboardEvent) => held.delete(event.code)
+  const up = (event: KeyboardEvent) => {
+    held.delete(event.code)
+    // A Mac doesn't tell of keys that are let go while Command is held.
+    if (event.key === "Meta") held.clear()
+  }
   const mouseDown = ({ button }: MouseEvent) => {
     const action = MOUSE[button]
     if (!action) return

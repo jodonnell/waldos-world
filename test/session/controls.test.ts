@@ -79,3 +79,11 @@ it("lets go of everything when the window loses the keyboard", () => {
   window.dispatchEvent(new Event("blur"))
   expect(controls.read().right).toBe(false)
 })
+
+it("lets go of all keys with Command, as a Mac doesn't tell of them", () => {
+  key("keydown", "KeyS")
+  window.dispatchEvent(new KeyboardEvent("keydown", { key: "Meta" }))
+  window.dispatchEvent(new KeyboardEvent("keyup", { key: "Meta" }))
+  controls.read()
+  expect(controls.read().down).toBe(false)
+})
