@@ -3,6 +3,7 @@ import places from "@/assets/duels/builder.json"
 import sheet from "@/assets/duels/builder.webp"
 import paperSheet from "@/assets/duels/paper.webp"
 import {
+  BUILDER,
   arrived,
   BELLY_FULL,
   BUILDS,
@@ -90,6 +91,7 @@ import { createStage, cut, type Cut, type Point, type Stage } from "./stage"
 type On = Stage<keyof typeof places>
 
 const LAVA = "#e4572e"
+const GOLD = "#ffc21a"
 /** What flies about is harmless, and pale until it snaps in. */
 const PALE = 0.32
 /** It comes as small as the one before it, and goes as small as the next. */
@@ -121,16 +123,6 @@ const trunk = (
       })
       const points: Point[] = [[left * p.a, 0], [right * p.a, 0], ...under]
       shapes.push({ points: place(p, points), color: inlay, lift: 0, from: p })
-    }
-    // A sun, or an eye. It isn't red, as only its heart is to be aimed at.
-    const r = Math.min(p.b * 0.3, 34)
-    const [x, y] = [p.a * 0.52, p.b * 0.46]
-    if (r > 9 && p.a > 80) {
-      const half = bowl(r, r).map(([u, v]): Point => [x + v, y + u])
-      shapes.push(
-        { points: place(p, disc(x, y, r)), color: TEAL, from: p, lift: 2 },
-        { points: place(p, half), color: CREAM, from: p, lift: 0 },
-      )
     }
   }
   const [count, ink] = stripes
@@ -627,6 +619,25 @@ const drawAll = (on: On, s: Builder, time: number) => {
   if (mood === "tail") on.cuts(drawTail(s))
   if (mood === "climb") on.cuts(drawClimb(s, time))
   const beats = 1 + s.flash * 0.05 + 0.12 * Math.max(0, Math.sin(time / 5))
+  if (BUILDER.targets(s).some(({ id }) => id === "heart")) {
+    // Golden is where it is hurt more, as in the other fights.
+    const far = p.heart.a * beats
+    const ring = (r: number) =>
+      disc(0, 0, r).map(([u, v]): Point => [p.heart.x + u, p.heart.y + v])
+    const rays = range(8).map((i): Point[] => {
+      const turn = time / 40 + (i * Math.PI) / 4
+      return [far + 16, far + 27].map((r): Point => [
+        p.heart.x + Math.cos(turn) * r,
+        p.heart.y + Math.sin(turn) * r,
+      ])
+    })
+    on.cuts([
+      { points: ring(far + 13), color: GOLD, lift: 5 },
+      { points: ring(far + 5), color: BLACK, lift: 0 },
+    ])
+    on.ink(rays, 12, BLACK)
+    on.ink(rays, 6, GOLD)
+  }
   on.put("heart", p.heart.x, p.heart.y, { size: (p.heart.a / 25) * beats })
   if (ow > 0) {
     const isHigh = y < 270
