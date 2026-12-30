@@ -22,10 +22,10 @@ export const SCRIPT = {
     "Winnie takes REAL lessons. She tells EVERYBODY.",
     "That's Gus. His mom made him come.",
     "Mo and Flo are twins. One's early and one's late.",
-    "And that's Tiny. ...Yeah. I know.",
+    "And that's Tiny. ...He's really.. Tiny.",
   ],
   artists: [
-    "And I hired ARTISTS. They're drawing this RIGHT NOW.",
+    "And my friends are also ARTISTS. They're drawing this RIGHT NOW.",
     "Dash gives everybody giant eyes.",
     "Morgan only draws shapes. Nobody knows why.",
     "Juno draws stuff so real it's creepy.",
