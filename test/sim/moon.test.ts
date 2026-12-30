@@ -4,7 +4,7 @@ import { NO_INPUT, type Input } from "@/src/sim/input"
 import { SCRIPT } from "@/src/sim/lines"
 import { heightOf, isAfloat, MOON } from "@/src/sim/moon"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
-import { MAX_HP } from "@/src/sim/player"
+import { HALF_WIDTH, MAX_HP } from "@/src/sim/player"
 import { PAGE_HEIGHT } from "@/src/sim/terrain"
 import { stepsFor } from "@/src/sim/talk"
 import { botInput } from "./bot"
@@ -120,6 +120,37 @@ describe("over the great pit", () => {
     expect(after({ down: true }).y).toBeGreaterThan(usual.y)
     expect(after({ left: true }).x).toBeLessThan(usual.x)
     expect(after({ right: true }).x).toBeGreaterThan(usual.x)
+  })
+
+  /** Holds something for a second, high up, and then something else. */
+  const holding = (first: Partial<Input>, then: Partial<Input>) => {
+    let game: Game = { ...afloat(), goons: [] }
+    const go = (input: Partial<Input>) => {
+      for (let i = 0; i < STEPS_PER_SECOND; i += 1) {
+        game = stepGame(game, { ...NO_INPUT, ...input })
+      }
+      return game.player
+    }
+    return [go(first), go(then)] as const
+  }
+
+  it("stops going sideways soon after one lets go", () => {
+    const [going, after] = holding({ right: true }, {})
+    expect(after.x - going.x).toBeLessThan(HALF_WIDTH * 2)
+  })
+
+  it("lets one stay where one is, to wait for something to pass", () => {
+    const [there, after] = holding({ down: true }, { down: true })
+    expect(Math.abs(there.y - after.y)).toBeLessThan(HALF_WIDTH * 2)
+  })
+
+  it("shoots to where one is going, unless one stands still to aim", () => {
+    const [going, aiming] = holding({ left: true }, { left: true, lock: true })
+    expect(going.aim.x).toBe(0)
+    expect(going.aim.y).toBeLessThan(0)
+    expect(aiming.aim.x).toBeLessThan(0)
+    const [, slower] = holding({}, { down: true, right: true })
+    expect(slower.aim.y).toBeLessThan(0)
   })
 
   it("has every bad guy that is there come, and hurt who does nothing", () => {

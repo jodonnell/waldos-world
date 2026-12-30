@@ -22,8 +22,11 @@ const COYOTE_STEPS = 6
 /** A jump pressed this many steps before landing still counts. */
 const JUMP_BUFFER = 7
 
-/** Where nothing pulls it down it goes up by itself, faster or slower, and swims. */
-const AFLOAT = { up: 4.6, faster: 2.2, slower: 2.8, ease: 0.07, side: 0.12 }
+/**
+ * Where nothing pulls it down it goes up by itself, faster or not at all, and swims. It soon does
+ * what is held, and soon stops: gliding on was too hard to steer.
+ */
+const AFLOAT = { up: 3.8, faster: 2.6, slower: 3.8, ease: 0.28 }
 const KICK = 6
 const SWIM = 6.2
 
@@ -150,16 +153,16 @@ const floatOn = (before: Player, input: Input, terrain: Terrain): Player => {
   }
   const isStill = input.lock
   const { swim } = terrain
-  const { ease, side } = AFLOAT
+  const { ease } = AFLOAT
   const { up, faster, slower } = swim
     ? { up: 0, faster: SWIM, slower: SWIM }
     : AFLOAT
   const wanted =
     -up +
     (isStill ? 0 : Number(input.down) * slower - Number(input.up) * faster)
-  vy += (wanted - vy) * (swim ? side : ease)
+  vy += (wanted - vy) * ease
   if (pressed("jump")) vy = Math.min(vy, -up) - KICK
-  vx += ((isStill ? 0 : direction * RUN_SPEED) - vx) * side
+  vx += ((isStill ? 0 : direction * RUN_SPEED) - vx) * ease
   if (dashLeft > 0) vx = facing * DASH_SPEED
   return {
     ...before,
@@ -172,7 +175,8 @@ const floatOn = (before: Player, input: Input, terrain: Terrain): Player => {
     vx,
     vy,
     facing,
-    aim: aimOf(input, facing, false),
+    // On the way up everything comes from above, so one only has to steer.
+    aim: swim || isStill ? aimOf(input, facing, false) : { x: 0, y: -1 },
     grounded: false,
     ducking: false,
     inLava: false,

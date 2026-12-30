@@ -231,6 +231,16 @@ describe("where one swims", () => {
     expect(run(start, hold("down"), 10, SPACE).y).toBeGreaterThan(300)
   })
 
+  it("stops soon after one lets go", () => {
+    const start = { ...createPlayer(START), y: 300, grounded: false }
+    for (const key of ["right", "up"] as const) {
+      const going = run(start, hold(key), 30, SPACE)
+      const after = run(going, NO_INPUT, 60, SPACE)
+      const far = Math.hypot(after.x - going.x, after.y - going.y)
+      expect(far).toBeLessThan(HALF_WIDTH * 2)
+    }
+  })
+
   it("doesn't leave the page", () => {
     const start = { ...createPlayer(START), y: 300, grounded: false }
     const { top, bottom } = ROOM_TO_SWIM
