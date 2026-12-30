@@ -23,12 +23,11 @@ const COYOTE_STEPS = 6
 const JUMP_BUFFER = 7
 
 /**
- * Where nothing pulls it down it goes up by itself, faster or not at all, and swims. It soon does
- * what is held, and soon stops: gliding on was too hard to steer.
+ * Where nothing pulls it down it goes up by itself, but slowly. Only the gun gets it anywhere: it
+ * pushes the other way for as long as it shoots.
  */
-const AFLOAT = { up: 3.8, faster: 2.6, slower: 3.8, ease: 0.28 }
+const AFLOAT = { up: 3, push: 7.5, ease: 0.24 }
 const KICK = 6
-const SWIM = 6.2
 
 const LAVA_BOUNCE = 21
 export const MAX_HP = 3
@@ -139,7 +138,7 @@ const landing = (x: number, from: number, to: number, terrain: Terrain) => {
   return reached.length > 0 ? Math.min(...reached) : undefined
 }
 
-/** Goes up and up. Nothing is there to stand on, so it can dash whenever it has rested. */
+/** Nothing is there to stand on, so it can dash whenever it has rested. */
 const floatOn = (before: Player, input: Input, terrain: Terrain): Player => {
   const pressed = (key: keyof Input) => input[key] && !before.last[key]
   const direction = Number(input.right) - Number(input.left)
@@ -151,18 +150,15 @@ const floatOn = (before: Player, input: Input, terrain: Terrain): Player => {
     dashLeft = DASH_STEPS
     dashRest = DASH_REST
   }
-  const isStill = input.lock
   const { swim } = terrain
-  const { ease } = AFLOAT
-  const { up, faster, slower } = swim
-    ? { up: 0, faster: SWIM, slower: SWIM }
-    : AFLOAT
-  const wanted =
-    -up +
-    (isStill ? 0 : Number(input.down) * slower - Number(input.up) * faster)
-  vy += (wanted - vy) * ease
+  const { push, ease } = AFLOAT
+  const up = swim ? 0 : AFLOAT.up
+  const aim = aimOf(input, facing, false)
+  // Holding still, it shoots without being pushed.
+  const pushed = input.shoot && !input.lock ? push : 0
+  vx += (-aim.x * pushed - vx) * ease
+  vy += (-aim.y * pushed - up - vy) * ease
   if (pressed("jump")) vy = Math.min(vy, -up) - KICK
-  vx += ((isStill ? 0 : direction * RUN_SPEED) - vx) * ease
   if (dashLeft > 0) vx = facing * DASH_SPEED
   return {
     ...before,
@@ -171,12 +167,11 @@ const floatOn = (before: Player, input: Input, terrain: Terrain): Player => {
       terrain.left + HALF_WIDTH,
       terrain.right - HALF_WIDTH,
     ),
-    y: clamp(before.y + vy, swim?.top ?? -Infinity, swim?.bottom ?? Infinity),
+    y: clamp(before.y + vy, swim?.top ?? -Infinity, swim?.bottom ?? GROUND_Y),
     vx,
     vy,
     facing,
-    // On the way up everything comes from above, so one only has to steer.
-    aim: swim || isStill ? aimOf(input, facing, false) : { x: 0, y: -1 },
+    aim,
     grounded: false,
     ducking: false,
     inLava: false,

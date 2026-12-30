@@ -56,14 +56,14 @@ export const MOON = {
     { kind: "thrower", high: 2900, x: 0.8 },
     { kind: "strong", high: 4350, x: 0.5 },
     { kind: "jelly", high: 5000, x: 0.2 },
-    { kind: "jelly", high: 5100, x: 0.8 },
-    { kind: "bird", high: 5650, x: 0.15 },
-    { kind: "thrower", high: 5800, x: 0.85 },
+    { kind: "jelly", high: 5450, x: 0.8 },
+    { kind: "bird", high: 6000, x: 0.15 },
+    { kind: "thrower", high: 6500, x: 0.85 },
   ] as readonly Readonly<{ kind: Kind; high: number; x: number }>[],
   /** Where rocks come down, and one after so many steps. */
   showers: [
     { from: 3150, to: 3850, every: 24 },
-    { from: 6150, to: 6700, every: 20 },
+    { from: 5300, to: 5750, every: 26 },
   ],
 } as const
 

@@ -233,6 +233,13 @@ export const createEffects = () => {
       if (game.events.includes("shoot")) {
         shake = Math.max(shake, 1.4)
         stub(game)
+        const { x, y, aim, last } = game.player
+        if (game.terrain.pull === 0 && !last.lock) {
+          // One sees what pushes it.
+          const [nozzle, chest] = [x + aim.x * 80, y - 50 + aim.y * 80]
+          const jet = { x: nozzle, y: chest, vx: aim.x, vy: aim.y }
+          smoke({ kind: "hit", ...jet }, 4, "#ffd98a")
+        }
       }
       if (game.events.includes("evolve")) {
         shake = Math.max(shake, 8)

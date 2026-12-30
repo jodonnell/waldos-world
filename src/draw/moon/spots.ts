@@ -67,8 +67,8 @@ const sketch = (name: keyof typeof places.sketches, size: number) => () =>
 export const MOON_NOTES: typeof NOTES = [
   {
     at: [(MOON.column.left + MOON.column.right) / 2, GROUND_Y - 640],
-    text: "FLOAT: up, down, left, right\nKICK OFF: jump",
-    size: 24,
+    text: "YOUR GUN PUSHES YOU\nshoot down to go up, shoot left to go right",
+    size: 34,
   },
 ]
 

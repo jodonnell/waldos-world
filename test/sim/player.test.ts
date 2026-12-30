@@ -221,20 +221,42 @@ describe("with the ceiling as the floor", () => {
   })
 })
 
-describe("where one swims", () => {
+describe("where nothing pulls", () => {
   const SPACE: Terrain = { ...FLAT, pull: 0, swim: ROOM_TO_SWIM }
+  const start = { ...createPlayer(START), y: 300, grounded: false }
+  const shoot = (...keys: (keyof Input)[]): Input =>
+    [...keys, "shoot" as const].reduce(
+      (input, key) => ({ ...input, [key]: true }),
+      NO_INPUT,
+    )
 
-  it("stays where it is, until something is held", () => {
-    const start = { ...createPlayer(START), y: 300, grounded: false }
-    expect(run(start, NO_INPUT, 100, SPACE).y).toBeCloseTo(300)
-    expect(run(start, hold("up"), 10, SPACE).y).toBeLessThan(300)
-    expect(run(start, hold("down"), 10, SPACE).y).toBeGreaterThan(300)
+  it("only aims with what is held, and stays where it is", () => {
+    for (const key of ["left", "right", "up", "down"] as const) {
+      const player = run(start, hold(key), 60, SPACE)
+      expect([player.x, player.y]).toEqual([start.x, start.y])
+    }
+    expect(run(start, hold("up"), 1, SPACE).aim.y).toBeLessThan(0)
+    expect(run(start, hold("left"), 1, SPACE).aim.x).toBeLessThan(0)
+  })
+
+  it("is pushed away from where it shoots", () => {
+    expect(run(start, shoot("down"), 20, SPACE).y).toBeLessThan(start.y)
+    expect(run(start, shoot("up"), 20, SPACE).y).toBeGreaterThan(start.y)
+    expect(run(start, shoot("left"), 20, SPACE).x).toBeGreaterThan(start.x)
+    expect(run(start, shoot("right"), 20, SPACE).x).toBeLessThan(start.x)
+    const aside = run(start, shoot("down", "left"), 20, SPACE)
+    expect(aside.x).toBeGreaterThan(start.x)
+    expect(aside.y).toBeLessThan(start.y)
+  })
+
+  it("isn't pushed while it holds still to aim", () => {
+    const player = run(start, shoot("down", "lock"), 60, SPACE)
+    expect([player.x, player.y]).toEqual([start.x, start.y])
   })
 
   it("stops soon after one lets go", () => {
-    const start = { ...createPlayer(START), y: 300, grounded: false }
-    for (const key of ["right", "up"] as const) {
-      const going = run(start, hold(key), 30, SPACE)
+    for (const key of ["left", "down"] as const) {
+      const going = run(start, shoot(key), 30, SPACE)
       const after = run(going, NO_INPUT, 60, SPACE)
       const far = Math.hypot(after.x - going.x, after.y - going.y)
       expect(far).toBeLessThan(HALF_WIDTH * 2)
@@ -242,9 +264,8 @@ describe("where one swims", () => {
   })
 
   it("doesn't leave the page", () => {
-    const start = { ...createPlayer(START), y: 300, grounded: false }
     const { top, bottom } = ROOM_TO_SWIM
-    expect(run(start, hold("up"), 300, SPACE).y).toBe(top)
-    expect(run(start, hold("down"), 300, SPACE).y).toBe(bottom)
+    expect(run(start, shoot("down"), 300, SPACE).y).toBe(top)
+    expect(run(start, shoot("up"), 300, SPACE).y).toBe(bottom)
   })
 })

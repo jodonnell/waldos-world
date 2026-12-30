@@ -25,6 +25,7 @@ const DUEL_INPUTS: readonly Input[] = [
   { up: true, right: true },
   { down: true, left: true },
   { down: true, right: true },
+  { lock: true },
 ].map((held) => ({ ...NO_INPUT, shoot: true, ...held }))
 const HOLDS = 8
 const AHEAD = 70
@@ -77,9 +78,13 @@ const duelInput = (game: Game): Input => {
     }
   }
   // To the middle and shooting at its face from there, unless that hurts.
+  const isAdrift = landOf(duel).pull === 0
   const home =
     Math.abs(aside) > 60
-      ? { up: true, left: aside > 0, right: aside < 0 }
+      ? isAdrift
+        ? // There the gun pushes it the other way.
+          { left: aside < 0, right: aside > 0 }
+        : { up: true, left: aside > 0, right: aside < 0 }
       : aimed(game)
   const wanted = { ...NO_INPUT, shoot: true, ...home }
   let best = { input: wanted, long: lasts(game, wanted) }
@@ -107,7 +112,7 @@ const floats = (game: Game, input: Input): number => {
   return AHEAD
 }
 
-/** Goes to below whoever is above it and shoots, or out of the way. */
+/** Goes to below whoever is above it and shoots, or up, or out of the way. The gun pushes it there. */
 const floatInput = (game: Game): Input => {
   if (game.step % HOLDS !== 0) return { ...game.player.last, dash: false }
   const { player, goons } = game
@@ -116,9 +121,11 @@ const floatInput = (game: Game): Input => {
   const wanted = {
     ...NO_INPUT,
     shoot: true,
-    up: true,
-    left: aside < -30,
-    right: aside > 30,
+    ...(Math.abs(aside) > 30
+      ? { left: aside > 0, right: aside < 0 }
+      : above
+        ? { up: true, lock: true }
+        : { down: true }),
   }
   let best = { input: wanted, long: floats(game, wanted) }
   for (const input of DUEL_INPUTS) {
