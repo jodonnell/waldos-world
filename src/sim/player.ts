@@ -39,7 +39,9 @@ const KICK = 6
 const LAVA_BOUNCE = 21
 /** How fast something soft throws it up. */
 const BOUNCE = 23
-export const MAX_HP = 3
+/** How often one can be hurt in a life, by how hard it is. */
+export const HEARTS = { easy: 10, normal: 5, hard: 3 } as const
+export type Difficulty = keyof typeof HEARTS
 const SAFE_STEPS = 100
 
 export type Player = Readonly<{
@@ -66,12 +68,17 @@ export type Player = Readonly<{
   /** What it stands on, if that is something that can move. */
   on: number | null
   hp: number
+  /** How many hearts it has when nothing has hurt it. */
+  most: number
   /** Steps for which nothing hurts it. */
   safe: number
   last: Input
 }>
 
-export const createPlayer = (x: number): Player => ({
+export const createPlayer = (
+  x: number,
+  most: number = HEARTS.hard,
+): Player => ({
   x,
   y: GROUND_Y,
   vx: 0,
@@ -89,7 +96,8 @@ export const createPlayer = (x: number): Player => ({
   isUpside: false,
   isThrown: false,
   on: null,
-  hp: MAX_HP,
+  hp: most,
+  most,
   safe: 0,
   last: NO_INPUT,
 })
@@ -102,6 +110,13 @@ export const playerBox = ({ x, y, ducking, isUpside }: Player): Box => {
     width: HALF_WIDTH * 2,
     height,
   }
+}
+
+/** It keeps its wounds, but nobody dies of a choice in the menu. */
+export const withHearts = (player: Player, most: number): Player => {
+  if (player.most === most) return player
+  const hp = player.hp && Math.max(1, player.hp + most - player.most)
+  return { ...player, hp, most }
 }
 
 export const hurt = (player: Player): Player => {

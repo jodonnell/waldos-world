@@ -8,7 +8,6 @@ import type { Member } from "@/src/sim/crew"
 import type { Game } from "@/src/sim/game"
 import { FROM, HP } from "@/src/sim/house"
 import { isBenji } from "@/src/sim/lines"
-import { MAX_HP } from "@/src/sim/player"
 import { PAGE_WIDTH } from "@/src/sim/terrain"
 import { faceOf } from "./crew"
 import { FONT } from "./doodle/scenery"
@@ -20,6 +19,8 @@ import { boil, words } from "./view"
 
 const TEXT_SIZE = 36
 const LINE_HEIGHT = 50
+/** More hearts than this go into another row, or they would run into his words. */
+const HEARTS_WIDE = 5
 /** Between the hearts and what the kids have learned. */
 const WIDEST = 730
 /** The drawings of the kids, how many steps each takes to come, and where his words are under them. */
@@ -258,12 +259,13 @@ export const createOverlay = () => {
     const { said: saying } = game.talk
     const isHis = saying !== null && isBenji(saying.text)
     const age = saying ? game.step - saying.since : 0
-    const { hp } = game.player
+    const { hp, most } = game.player
     const isHuge = game.duel !== null
     const next = [
       isHuge,
       said,
       hp,
+      most,
       seed,
       isHis && Math.min(age, KID.pops),
       width,
@@ -297,12 +299,16 @@ export const createOverlay = () => {
         seed,
         3,
       )
-    if (isHuge) scrap(14, 14, 38 + MAX_HP * 46, 82)
+    const rows = Math.ceil(most / HEARTS_WIDE)
+    const wide = Math.min(most, HEARTS_WIDE)
+    if (isHuge) scrap(14, 14, 38 + wide * 46, 38 + rows * 44)
     // Golden while nothing can take them.
     const color = game.player.last.isInvincible ? "#e2a100" : undefined
-    for (let index = 0; index < MAX_HP; index += 1) {
-      const doodle = heart(index < game.player.hp, color)
-      paint(context, place(doodle, [48 + index * 46, 48]), seed, 3)
+    for (let index = 0; index < most; index += 1) {
+      const doodle = heart(index < hp, color)
+      const x = 48 + (index % HEARTS_WIDE) * 46
+      const y = 48 + Math.floor(index / HEARTS_WIDE) * 44
+      paint(context, place(doodle, [x, y]), seed, 3)
     }
     drawWay(game, seed)
     notices.draw(context, seed)

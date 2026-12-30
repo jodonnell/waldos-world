@@ -365,7 +365,7 @@ export const atDuel = (
   if (tiger === "house") {
     const { random, seen, crew } = game
     const there = createGame(random, seen, crew, 2)
-    const player = createPlayer(MOON.arena.left + 200)
+    const player = createPlayer(MOON.arena.left + 200, game.player.most)
     const flight: Flight = { ...NO_FLIGHT, mood: "after" }
     return meetHouse({
       ...there,
@@ -378,7 +378,7 @@ export const atDuel = (
   return {
     ...game,
     tigers: { ...game.tigers, [makerOf(tiger)]: tiger },
-    player: createPlayer(LEVEL.arena.left + 200),
+    player: createPlayer(LEVEL.arena.left + 200, game.player.most),
     duel: beginDuel(tiger),
     // He has said that already.
     trick: { ...game.trick, sprung: true },
@@ -505,7 +505,7 @@ const respawn = (game: Game): Game => {
   const start = arena ? arena.left + 200 : game.checkpoint
   const flight = game.flight && retryFlight(game.flight)
   const isUp = flight !== null && isAfloat(flight)
-  const player = createPlayer(start)
+  const player = createPlayer(start, game.player.most)
   const placed: Player = isUp
     ? {
         ...player,

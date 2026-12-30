@@ -11,6 +11,7 @@ import {
   type Game,
   type Level,
 } from "@/src/sim/game"
+import { HEARTS, withHearts } from "@/src/sim/player"
 import { createControls } from "./controls"
 import { createLoop } from "./loop"
 import { createMenu } from "./menu"
@@ -50,7 +51,8 @@ export const play = (view: View, sound: Sound): void => {
     step() {
       before = game
       const input = { ...controls.read(), isInvincible: menu.isInvincible() }
-      game = stepGame(game, input)
+      const player = withHearts(game.player, HEARTS[menu.difficulty()])
+      game = stepGame({ ...game, player }, input)
       recorder.step(input, game)
       view.see(game)
       isHeard = sound.hear(game, menu.isVoiceOn())

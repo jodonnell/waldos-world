@@ -4,7 +4,7 @@ import { NO_INPUT, type Input } from "@/src/sim/input"
 import { SCRIPT } from "@/src/sim/lines"
 import { heightOf, isAfloat, MOON } from "@/src/sim/moon"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
-import { createPlayer, MAX_HP } from "@/src/sim/player"
+import { createPlayer, HEARTS } from "@/src/sim/player"
 import { GROUND_Y, PAGE_HEIGHT } from "@/src/sim/terrain"
 import { SILENCE, stepsFor } from "@/src/sim/talk"
 import { botInput } from "./bot"
@@ -71,7 +71,7 @@ describe("the moon", () => {
     const [first] = MOON.pits
     const start = { ...place(moon(), first.left - 40), goons: [] }
     const { now } = until(start, jump, ({ player }) => player.x > first.right)
-    expect(now.player.hp).toBe(MAX_HP)
+    expect(now.player.hp).toBe(HEARTS.hard)
   })
 })
 
@@ -242,7 +242,7 @@ describe("over the great pit", () => {
     expect(
       seen.some(({ fires }) => fires.some(({ kind }) => kind === "meteor")),
     ).toBe(true)
-    until(afloat(), nothing, ({ player }) => player.hp < MAX_HP)
+    until(afloat(), nothing, ({ player }) => player.hp < HEARTS.hard)
   })
 
   it("leaves nobody behind that was left far below", () => {

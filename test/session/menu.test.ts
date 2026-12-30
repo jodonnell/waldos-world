@@ -76,7 +76,7 @@ it("is left from its title, and says so if it is still there", () => {
   menu.press("up")
   menu.press("enter")
   expect(leave).not.toHaveBeenCalled()
-  menu.press("down")
+  menu.press("up")
   expect(chosen()).toBe("Quit")
   menu.press("enter")
   expect(leave).toHaveBeenCalledOnce()
@@ -110,6 +110,29 @@ it("switches Waldo's voice off and on, and stays open", () => {
   expect(menu.isVoiceOn()).toBe(false)
   menu.press("choose")
   expect(menu.isVoiceOn()).toBe(true)
+})
+
+it("goes through how hard it is, and stays open", () => {
+  expect(menu.difficulty()).toBe("normal")
+  menu.press("start")
+  menu.choose(menu.page()!.choices.indexOf("Difficulty: normal"))
+  expect(chosen()).toBe("Difficulty: hard")
+  expect(menu.difficulty()).toBe("hard")
+  menu.press("choose")
+  expect(menu.difficulty()).toBe("easy")
+  menu.press("choose")
+  expect(menu.difficulty()).toBe("normal")
+})
+
+it("can be made easier on its title, too", () => {
+  menu.press("start")
+  menu.press("up")
+  menu.press("enter")
+  menu.press("down")
+  expect(chosen()).toBe("Difficulty: normal")
+  menu.press("choose")
+  expect(chosen()).toBe("Difficulty: hard")
+  expect(menu.page()?.isTitle).toBe(true)
 })
 
 it("does what is clicked", () => {

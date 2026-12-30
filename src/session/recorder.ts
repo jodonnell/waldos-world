@@ -22,6 +22,8 @@ type Recording = Beginning &
     held: [number, number][]
     /** Where it hurt. This can still be read once the rules have changed. */
     hurts: { step: number; by: string; x: number }[]
+    /** From which step on there were how many hearts, as it can be changed at any time. */
+    hearts: { step: number; most: number }[]
     steps: number
     end: Game["phase"]
   }>
@@ -62,6 +64,7 @@ export const createRecorder = (send: (recording: Recording) => void) => {
         keys: KEYS,
         held: [],
         hurts: [],
+        hearts: [],
         steps: 0,
         end: "playing",
       }
@@ -73,11 +76,13 @@ export const createRecorder = (send: (recording: Recording) => void) => {
         0,
       )
       // It is added to in place, as this gets long and must not hold up the game.
-      const { held, hurts } = recording
+      const { held, hurts, hearts } = recording
       const last = held.at(-1)
       if (last?.[0] === now) last[1] += 1
       else held.push([now, 1])
       const steps = recording.steps + 1
+      const { most } = game.player
+      if (hearts.at(-1)?.most !== most) hearts.push({ step: steps, most })
       if (game.events.includes("hurt")) {
         hurts.push({ step: steps, by: whereOf(game), x: game.player.x })
       }

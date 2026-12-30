@@ -12,7 +12,7 @@ import {
 import { NO_INPUT, type Input } from "@/src/sim/input"
 import { LEVEL } from "@/src/sim/level"
 import { REMARKS, SCRIPT } from "@/src/sim/lines"
-import { HALF_WIDTH, MAX_HP } from "@/src/sim/player"
+import { HALF_WIDTH, HEARTS, withHearts } from "@/src/sim/player"
 import { GROUND_Y, PAGE_WIDTH } from "@/src/sim/terrain"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
 import { botInput } from "./bot"
@@ -97,7 +97,7 @@ describe.each(TIGERS)("a duel with the %s", (name) => {
       ({ phase, step, phaseSince }) =>
         phase === "playing" && step === phaseSince && step > start.step,
     )
-    expect(back.player.hp).toBe(MAX_HP)
+    expect(back.player.hp).toBe(HEARTS.hard)
     expect(back.beast).toBeNull()
     expect(back.duel!.name).toBe(name)
     expect(healthOf(back.duel!)).toBe(1)
@@ -391,8 +391,8 @@ describe("dying", () => {
 
   it("lava takes a heart and throws you out", () => {
     const start = inLava(createGame(1))
-    const burnt = until(start, nothing, ({ player }) => player.hp < MAX_HP)
-    expect(burnt.player.hp).toBe(MAX_HP - 1)
+    const burnt = until(start, nothing, ({ player }) => player.hp < HEARTS.hard)
+    expect(burnt.player.hp).toBe(HEARTS.hard - 1)
     expect(burnt.player.vy).toBeLessThan(0)
   })
 
@@ -402,7 +402,7 @@ describe("dying", () => {
     const dead = dies(there)
     const back = until(dead, nothing, ({ phase }) => phase === "playing")
     expect(back.player.x).toBe(second)
-    expect(back.player.hp).toBe(MAX_HP)
+    expect(back.player.hp).toBe(HEARTS.hard)
   })
 
   it.each(LEVEL.checkpoints.slice(1))(
@@ -445,7 +445,7 @@ describe("dying", () => {
       expect(back.beast).toMatchObject({ artist, hp: beast!.hp })
       expect(back.player.x).toBeGreaterThan(LEVEL.arena.left)
       expect(back.player.x).toBeLessThan(back.beast!.x - 500)
-      expect(back.player.hp).toBe(MAX_HP)
+      expect(back.player.hp).toBe(HEARTS.hard)
       expect(back.goons).toEqual([])
       // And then it goes on.
       until(back, nothing, ({ beast: now }) => now!.mood !== "redrawn")
@@ -482,5 +482,45 @@ describe("who is invincible", () => {
     expect(stepGame(createGame(1), invincible()).idle).toBe(
       stepGame(createGame(1), NO_INPUT).idle,
     )
+  })
+})
+
+describe("how hard it is", () => {
+  const as = (game: Game, hearts: number): Game => ({
+    ...game,
+    player: withHearts(game.player, hearts),
+  })
+
+  it("begins with all of its hearts, of which there are more if it is easier", () => {
+    expect(as(createGame(1), HEARTS.normal).player.hp).toBe(HEARTS.normal)
+    expect(HEARTS.easy).toBeGreaterThan(HEARTS.normal)
+    expect(HEARTS.normal).toBeGreaterThan(HEARTS.hard)
+  })
+
+  it("keeps the wounds if it is changed on the way, but kills nobody", () => {
+    const { player } = createGame(1)
+    const wounded = { ...withHearts(player, HEARTS.normal), hp: 1 }
+    const lost = HEARTS.normal - 1
+    expect(withHearts(wounded, HEARTS.easy).hp).toBe(HEARTS.easy - lost)
+    expect(withHearts(wounded, HEARTS.hard).hp).toBe(1)
+    expect(withHearts({ ...wounded, hp: 0 }, HEARTS.easy).hp).toBe(0)
+  })
+
+  it("stays as it is for whoever comes back", () => {
+    const start = as(createGame(1), HEARTS.easy)
+    const back = until(
+      { ...start, player: { ...start.player, hp: 0 } },
+      nothing,
+      ({ phase, step, phaseSince }) =>
+        phase === "playing" && step === phaseSince && step > 0,
+    )
+    expect(back.player.hp).toBe(HEARTS.easy)
+  })
+
+  it("stays as it is at a tiger, and in the house", () => {
+    const start = as(createGame(1), HEARTS.easy)
+    for (const boss of [undefined, "house"] as const) {
+      expect(atDuel(start, boss).player.hp).toBe(HEARTS.easy)
+    }
   })
 })

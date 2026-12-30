@@ -1,4 +1,5 @@
 import type { Level } from "@/src/sim/game"
+import type { Difficulty } from "@/src/sim/player"
 
 /** What is pressed in a menu. Enter opens it too, and Start opens and closes it. */
 export type Press = "enter" | "start" | "up" | "down" | "choose" | "back"
@@ -12,15 +13,25 @@ export type MenuPage = Readonly<{
   isTitle: boolean
 }>
 
-type Switches = Readonly<{ isVoiceOn: boolean; isInvincible: boolean }>
+type Switches = Readonly<{
+  difficulty: Difficulty
+  isVoiceOn: boolean
+  isInvincible: boolean
+}>
+const HARDER = { easy: "normal", normal: "hard", hard: "easy" } as const
 
-const paused = ({ isVoiceOn, isInvincible }: Switches): MenuPage => ({
+const paused = ({
+  difficulty,
+  isVoiceOn,
+  isInvincible,
+}: Switches): MenuPage => ({
   title: "Paused",
   choices: [
     "Keep going",
     "Start over",
     "Level 1",
     "Level 2",
+    `Difficulty: ${difficulty}`,
     `Waldo's voice: ${isVoiceOn ? "on" : "off"}`,
     `Invincible: ${isInvincible ? "on" : "off"}`,
     "Quit",
@@ -28,12 +39,12 @@ const paused = ({ isVoiceOn, isInvincible }: Switches): MenuPage => ({
   at: 0,
   isTitle: false,
 })
-const TITLE = {
+const titled = ({ difficulty }: Switches): MenuPage => ({
   title: "Waldo's World",
-  choices: ["Play", "Quit"],
+  choices: ["Play", `Difficulty: ${difficulty}`, "Quit"],
   at: 0,
   isTitle: true,
-} as const
+})
 /** Seen only where the browser doesn't let the page close itself. */
 const LEFT = {
   title: "You can close this now",
@@ -57,7 +68,11 @@ export const createMenu = ({
   leave: () => void
 }>) => {
   let page: MenuPage | null = null
-  let switches: Switches = { isVoiceOn: true, isInvincible: false }
+  let switches: Switches = {
+    difficulty: "normal",
+    isVoiceOn: true,
+    isInvincible: false,
+  }
 
   const choose = (index: number) => {
     const choice = page?.choices[index]
@@ -66,7 +81,13 @@ export const createMenu = ({
       leave()
       return
     }
-    const { isVoiceOn, isInvincible } = switches
+    const { difficulty, isVoiceOn, isInvincible } = switches
+    if (choice?.startsWith("Difficulty")) {
+      switches = { ...switches, difficulty: HARDER[difficulty] }
+      const show = page?.isTitle ? titled : paused
+      page = { ...show(switches), at: index }
+      return
+    }
     if (choice?.startsWith("Waldo's voice")) {
       switches = { ...switches, isVoiceOn: !isVoiceOn }
       page = { ...paused(switches), at: index }
@@ -77,7 +98,7 @@ export const createMenu = ({
       page = { ...paused(switches), at: index }
       return
     }
-    page = choice === "Quit" ? TITLE : null
+    page = choice === "Quit" ? titled(switches) : null
     if (choice === "Quit") quit()
     if (choice === "Start over") restart()
     if (choice === "Level 1") goTo(1)
@@ -89,6 +110,7 @@ export const createMenu = ({
     page: () => page,
     choose,
     /** These stay as they are until they are switched again, or the page is closed. */
+    difficulty: () => switches.difficulty,
     isInvincible: () => switches.isInvincible,
     isVoiceOn: () => switches.isVoiceOn,
     press(press: Press) {
