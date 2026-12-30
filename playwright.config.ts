@@ -17,6 +17,8 @@ const url = `http://127.0.0.1:${port}`
 export default defineConfig({
   testDir: "e2e",
   forbidOnly: !!process.env.CI,
+  // Without a graphics card, as at GitHub, the game takes long to load.
+  expect: { timeout: 20_000 },
   use: { baseURL: url },
   webServer: {
     // The built game, as that is what players get. It fails if the port is taken.
