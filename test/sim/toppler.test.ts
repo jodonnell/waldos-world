@@ -334,6 +334,16 @@ describe("whoever is in a corner", () => {
   })
 })
 
+it("has Waldo tell that one can run under it, either way up", () => {
+  for (const from of [start, rolled().now]) {
+    const { seen } = until(from, ({ clock }) => clock > from.clock + 1500)
+    const beats = seen
+      .slice(1)
+      .map((state, i) => TOPPLER.news(seen[i], state).beat)
+    expect(beats).toContain("under")
+  }
+})
+
 it("begins again upside down for whoever has got that far", () => {
   const again = TOPPLER.again!(rolled().now)
   expect(TOPPLER.health(again)).toBeCloseTo(0.5)

@@ -51,7 +51,7 @@ const SCENES: readonly (readonly [string, string, readonly Beat[]])[] = [
   [
     "Benji's other tiger",
     "It's huge, it has too many legs, and it falls over.",
-    ["lodgers", "timber", "moreLegs", "over"],
+    ["lodgers", "under", "timber", "moreLegs", "over"],
   ],
   [
     "The big finish: they fight over one tiger",

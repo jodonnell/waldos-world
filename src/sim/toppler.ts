@@ -1264,7 +1264,10 @@ const news = (before: Toppler, after: Toppler): News => {
         ? "moreLegs"
         : starts("dizzy")
           ? "over"
-          : undefined
+          : // Nobody would try it by themselves. By then he has said what comes first.
+            starts("lick") || (after.isOver && starts("march"))
+            ? "under"
+            : undefined
   return { events, beat }
 }
 

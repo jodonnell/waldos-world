@@ -59,6 +59,8 @@ export const SCRIPT = {
   mum: ["He lives there with his MUM?!"],
   // Drafts for Benji's other tiger.
   lodgers: ["WHO is living in there?!"],
+  // A draft.
+  under: ["Don't run UNDER it! That's CHEATING!"],
   timber: ["It's just lying down. It's TIRED."],
   moreLegs: ["MORE LEGS! On TOP! Now it CAN'T fall over!"],
   over: ["See? Still standing. That's how it WALKS."],
