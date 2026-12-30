@@ -14,7 +14,18 @@ export const ROOM_TO_SWIM = { top: 135, bottom: GROUND_Y }
 
 export type Pit = Readonly<{ left: number; right: number }>
 /** It can be jumped through from below. */
-export type Platform = Readonly<{ left: number; right: number; y: number }>
+export type Platform = Readonly<{
+  left: number
+  right: number
+  y: number
+  /** By which it is known again as it moves. */
+  id?: number
+  /** How far it carries whoever stands on it, in the step that comes. */
+  dx?: number
+  dy?: number
+  /** It throws up whoever lands on it. */
+  bounces?: boolean
+}>
 
 export type Terrain = Readonly<{
   /** Walls that the player can't leave. */

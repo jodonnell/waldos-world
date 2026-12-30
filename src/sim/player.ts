@@ -1,6 +1,13 @@
 import type { Box } from "./box"
 import { NO_INPUT, type Input } from "./input"
-import { flipY, GROUND_Y, LAVA_Y, type Pit, type Terrain } from "./terrain"
+import {
+  flipY,
+  GROUND_Y,
+  LAVA_Y,
+  type Pit,
+  type Platform,
+  type Terrain,
+} from "./terrain"
 
 export const HALF_WIDTH = 14
 const HEIGHT = 80
@@ -30,6 +37,8 @@ const AFLOAT = { up: 3, push: 7.5, ease: 0.24 }
 const KICK = 6
 
 const LAVA_BOUNCE = 21
+/** How fast something soft throws it up. */
+const BOUNCE = 23
 export const MAX_HP = 3
 const SAFE_STEPS = 100
 
@@ -52,6 +61,10 @@ export type Player = Readonly<{
   canDash: boolean
   /** Its feet are on the ceiling, and its head is below them. */
   isUpside: boolean
+  /** Something has thrown it up, so that it makes no difference to let go of jump. */
+  isThrown: boolean
+  /** What it stands on, if that is something that can move. */
+  on: number | null
   hp: number
   /** Steps for which nothing hurts it. */
   safe: number
@@ -74,6 +87,8 @@ export const createPlayer = (x: number): Player => ({
   dashRest: 0,
   canDash: true,
   isUpside: false,
+  isThrown: false,
+  on: null,
   hp: MAX_HP,
   safe: 0,
   last: NO_INPUT,
@@ -126,16 +141,28 @@ const aimOf = (
   return { x: x / length, y: y / length }
 }
 
-/** The height that it lands on between two heights, if there is any. */
-const landing = (x: number, from: number, to: number, terrain: Terrain) => {
-  const under = terrain.platforms
-    .filter(
-      ({ left, right }) => x + HALF_WIDTH > left && x - HALF_WIDTH < right,
-    )
-    .map(({ y }) => y)
-  if (!pitAt(x, terrain)) under.push(GROUND_Y)
-  const reached = under.filter((y) => from <= y && to >= y)
-  return reached.length > 0 ? Math.min(...reached) : undefined
+/** What it lands on between two heights, if there is anything. */
+const landing = (
+  x: number,
+  from: number,
+  to: number,
+  { platforms, ...terrain }: Terrain,
+): Platform | undefined => {
+  const under = platforms.filter(
+    ({ left, right }) => x + HALF_WIDTH > left && x - HALF_WIDTH < right,
+  )
+  if (!pitAt(x, { platforms, ...terrain })) {
+    under.push({ left: terrain.left, right: terrain.right, y: GROUND_Y })
+  }
+  return (
+    under
+      // One that comes up may have just passed its feet.
+      .filter(({ y, dy = 0 }) => from <= y + Math.abs(dy) && to >= y)
+      .reduce<Platform | undefined>(
+        (best, each) => (best && best.y <= each.y ? best : each),
+        undefined,
+      )
+  )
 }
 
 /** Nothing is there to stand on, so it can dash whenever it has rested. */
@@ -175,6 +202,8 @@ const floatOn = (before: Player, input: Input, terrain: Terrain): Player => {
     grounded: false,
     ducking: false,
     inLava: false,
+    isThrown: false,
+    on: null,
     coyote: 0,
     jumpBuffer: 0,
     dashLeft,
@@ -261,12 +290,12 @@ const stepUpright = (
       coyote = 0
       const onPlatform = grounded && y !== GROUND_Y
       if (ducking && onPlatform) {
-        // Just under it, so that it doesn't land on it again.
-        top = y + 1
+        // Well under it, so that it doesn't land on it again, even if it moves.
+        top = y + 8
       } else {
         vy = -JUMP_SPEED
       }
-    } else if (vy < 0 && !input.jump && before.last.jump) {
+    } else if (vy < 0 && !input.jump && before.last.jump && !before.isThrown) {
       vy *= CUT_JUMP
     }
     vy = Math.min(MAX_FALL * Math.max(1, pull), vy + GRAVITY * pull)
@@ -282,11 +311,15 @@ const stepUpright = (
 
   const to = top + vy
   const landed = vy >= 0 ? landing(x, top, to, terrain) : undefined
-  grounded = landed !== undefined
-  y = Math.min(landed ?? to, LAVA_Y)
-  if (grounded) {
-    vy = 0
-    if (!dashing) canDash = true
+  grounded = landed !== undefined && !landed.bounces
+  y = Math.min(landed?.y ?? to, LAVA_Y)
+  if (grounded) vy = 0
+  if (landed && !dashing) canDash = true
+  if (landed?.bounces) vy = -BOUNCE
+  const isThrown = landed ? !grounded : before.isThrown && vy < 0
+  if (landed && grounded) {
+    x += landed.dx ?? 0
+    y = Math.min(y + (landed.dy ?? 0), LAVA_Y)
   }
 
   return {
@@ -300,6 +333,8 @@ const stepUpright = (
     grounded,
     ducking: ducking && grounded,
     inLava: y >= LAVA_Y,
+    isThrown,
+    on: grounded ? (landed?.id ?? null) : null,
     coyote,
     jumpBuffer,
     dashLeft,
