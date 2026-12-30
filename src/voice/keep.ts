@@ -1,4 +1,3 @@
-import { execFile } from "node:child_process"
 import {
   existsSync,
   mkdirSync,
@@ -8,11 +7,10 @@ import {
 } from "node:fs"
 import type { IncomingMessage } from "node:http"
 import { resolve } from "node:path"
-import { promisify } from "node:util"
 import type { Plugin } from "vite"
 import { STEPS_PER_SECOND } from "../sim/pace"
+import { polish } from "./polish"
 
-const run = promisify(execFile)
 /** What the game plays, and how long each is. */
 const VOICE = "assets/voice"
 const SPOKEN = "src/sim/spoken.json"
@@ -40,12 +38,7 @@ const keep = async (name: string, from: number, to: number, wav: Buffer) => {
   mkdirSync(VOICE, { recursive: true })
   const raw = `${RAW}/${name}.wav`
   writeFileSync(raw, wav)
-  // Without the rumble of the room, and each as loud as the others.
-  const sound = "highpass=f=70,loudnorm=I=-16:TP=-1.5:LRA=11"
-  const cut = ["-ss", `${from}`, "-to", `${to}`, "-i", raw]
-  const small = ["-ar", "44100", "-ac", "1", "-b:a", "80k"]
-  const all = ["-v", "error", "-y", ...cut, "-af", sound, ...small]
-  await run("ffmpeg", [...all, `${VOICE}/${name}.mp3`])
+  await polish(raw, [from, to], `${VOICE}/${name}.mp3`)
   add(SPOKEN, name, Math.ceil((to - from) * STEPS_PER_SECOND))
 }
 
