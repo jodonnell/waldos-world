@@ -47,7 +47,7 @@ export const play = (view: View, hear: (game: Game) => void): void => {
   const loop = createLoop({
     step() {
       before = game
-      const input = controls.read()
+      const input = { ...controls.read(), isInvincible: menu.isInvincible() }
       game = stepGame(game, input)
       recorder.step(input, game)
       view.see(game)

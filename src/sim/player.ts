@@ -87,10 +87,11 @@ export const playerBox = ({ x, y, ducking, isUpside }: Player): Box => {
   }
 }
 
-export const hurt = (player: Player): Player =>
-  player.safe > 0
-    ? player
-    : { ...player, hp: Math.max(0, player.hp - 1), safe: SAFE_STEPS }
+export const hurt = (player: Player): Player => {
+  if (player.safe > 0) return player
+  const lost = player.last.isInvincible ? 0 : 1
+  return { ...player, hp: Math.max(0, player.hp - lost), safe: SAFE_STEPS }
+}
 
 /** Lava hurts, and throws whoever fell in it back out, with a dash to use. */
 export const burn = (player: Player): Player => ({

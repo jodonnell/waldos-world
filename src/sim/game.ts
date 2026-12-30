@@ -438,7 +438,7 @@ const movePlayer = (game: Game, input: Input): Game => {
   if (player.dashLeft > before.dashLeft) next = event(next, "dash")
   if (player.inLava) {
     const burnt = burn(player)
-    if (burnt.hp < player.hp) next = remark(event(next, "hurt"), "burnt")
+    if (burnt.safe > player.safe) next = remark(event(next, "hurt"), "burnt")
     player = burnt
   }
   return { ...next, player }
@@ -922,7 +922,8 @@ export const stepGame = (before: Game, input: Input): Game => {
   const reached = layoutOf(game.level).checkpoints.filter(
     (x) => player.x >= x && !isUp,
   )
-  const isIdle = Object.values(input).every((held) => !held)
+  const { isInvincible: _, ...held } = input
+  const isIdle = Object.values(held).every((each) => !each)
   game = {
     ...game,
     terrain: game.flight

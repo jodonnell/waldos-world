@@ -1661,7 +1661,7 @@ export const cloud = (): Stroke[] => {
   ]
 }
 
-export const heart = (isFull: boolean): Stroke[] => {
+export const heart = (isFull: boolean, color = RED): Stroke[] => {
   const shape: Point[] = [
     [1, 17],
     [-17, -1],
@@ -1674,7 +1674,7 @@ export const heart = (isFull: boolean): Stroke[] => {
     [-1, 19],
   ]
   return isFull
-    ? [scrawl(shape, RED, 2.6, "#ffffff"), scribble(shape, RED, 5, 2)]
+    ? [scrawl(shape, color, 2.6, "#ffffff"), scribble(shape, color, 5, 2)]
     : [
         scrawl(shape, "#a9a4a0", 2),
         scrawl(

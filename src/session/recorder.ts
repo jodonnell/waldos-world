@@ -35,6 +35,7 @@ const KEYS: readonly (keyof Input)[] = [
   "shoot",
   "dash",
   "lock",
+  "isInvincible",
 ]
 const SEND_EVERY = 20 * 60
 

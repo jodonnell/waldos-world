@@ -12,12 +12,19 @@ export type MenuPage = Readonly<{
   isTitle: boolean
 }>
 
-const PAUSED = {
+const paused = (isInvincible: boolean): MenuPage => ({
   title: "Paused",
-  choices: ["Keep going", "Start over", "Level 1", "Level 2", "Quit"],
+  choices: [
+    "Keep going",
+    "Start over",
+    "Level 1",
+    "Level 2",
+    `Invincible: ${isInvincible ? "on" : "off"}`,
+    "Quit",
+  ],
   at: 0,
   isTitle: false,
-} as const
+})
 const TITLE = {
   title: "Waldo's World",
   choices: ["Play", "Quit"],
@@ -47,12 +54,18 @@ export const createMenu = ({
   leave: () => void
 }>) => {
   let page: MenuPage | null = null
+  let isInvincible = false
 
   const choose = (index: number) => {
     const choice = page?.choices[index]
     if (choice === "Quit" && page?.isTitle) {
       page = LEFT
       leave()
+      return
+    }
+    if (choice?.startsWith("Invincible")) {
+      isInvincible = !isInvincible
+      page = { ...paused(isInvincible), at: index }
       return
     }
     page = choice === "Quit" ? TITLE : null
@@ -66,9 +79,11 @@ export const createMenu = ({
     /** What is shown now, or nothing while the game goes on. */
     page: () => page,
     choose,
+    /** It stays as it is until it is switched again, or the page is closed. */
+    isInvincible: () => isInvincible,
     press(press: Press) {
       if (!page) {
-        if (press === "enter" || press === "start") page = PAUSED
+        if (press === "enter" || press === "start") page = paused(isInvincible)
         return
       }
       const { at, choices, isTitle } = page

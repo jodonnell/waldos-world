@@ -86,6 +86,22 @@ it("is left from its title, and says so if it is still there", () => {
   expect(menu.page()).toBeNull()
 })
 
+it("switches being invincible on and off, and stays open", () => {
+  expect(menu.isInvincible()).toBe(false)
+  menu.press("start")
+  for (const press of ["up", "up"] as const) menu.press(press)
+  expect(chosen()).toBe("Invincible: off")
+  menu.press("choose")
+  expect(chosen()).toBe("Invincible: on")
+  expect(menu.isInvincible()).toBe(true)
+  // It stays on for the next game.
+  menu.press("start")
+  menu.press("start")
+  expect(menu.page()?.choices).toContain("Invincible: on")
+  menu.choose(menu.page()!.choices.indexOf("Invincible: on"))
+  expect(menu.isInvincible()).toBe(false)
+})
+
 it("does what is clicked", () => {
   menu.press("start")
   menu.choose(1)

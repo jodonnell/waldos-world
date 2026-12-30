@@ -259,8 +259,10 @@ export const createOverlay = () => {
         3,
       )
     if (isHuge) scrap(14, 14, 38 + MAX_HP * 46, 82)
+    // Golden while nothing can take them.
+    const color = game.player.last.isInvincible ? "#e2a100" : undefined
     for (let index = 0; index < MAX_HP; index += 1) {
-      const doodle = heart(index < game.player.hp)
+      const doodle = heart(index < game.player.hp, color)
       paint(context, place(doodle, [48 + index * 46, 48]), seed, 3)
     }
     drawWay(game, seed)

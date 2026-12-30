@@ -9,6 +9,8 @@ export type Input = Readonly<{
   dash: boolean
   /** Stands still to aim, as in Cuphead. */
   lock: boolean
+  /** Switched on in the menu, not held: whoever is hit keeps every heart. */
+  isInvincible: boolean
 }>
 
 export const NO_INPUT: Input = {
@@ -20,4 +22,5 @@ export const NO_INPUT: Input = {
   shoot: false,
   dash: false,
   lock: false,
+  isInvincible: false,
 }

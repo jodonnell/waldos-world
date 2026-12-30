@@ -364,6 +364,19 @@ describe("dying", () => {
   const inLava = (game: Game) =>
     place(game, (LEVEL.pits[0].left + LEVEL.pits[0].right) / 2)
 
+  it("lava only throws out whoever is invincible", () => {
+    const start = inLava(weak(createGame(1)))
+    const invincible = { ...NO_INPUT, isInvincible: true }
+    const burnt = until(
+      start,
+      () => invincible,
+      ({ events }) => events.includes("hurt"),
+    )
+    expect(burnt.player.hp).toBe(1)
+    expect(burnt.player.vy).toBeLessThan(0)
+    expect(burnt.phase).toBe("playing")
+  })
+
   it("lava takes a heart and throws you out", () => {
     const start = inLava(createGame(1))
     const burnt = until(start, nothing, ({ player }) => player.hp < MAX_HP)
@@ -420,5 +433,28 @@ describe("dying", () => {
     const back = until(first, nothing, ({ phase }) => phase === "playing")
     const second = die(back)
     expect(second.talk.said?.text).not.toBe(first.talk.said?.text)
+  })
+})
+
+describe("who is invincible", () => {
+  const invincible = () => ({ ...NO_INPUT, isInvincible: true })
+  const isHurt = ({ events }: Game) => events.includes("hurt")
+
+  it("flinches when hit, and keeps every heart", () => {
+    const hit = until(weak(atDuel(createGame(1))), invincible, isHurt)
+    expect(hit.player.hp).toBe(1)
+    expect(hit.player.safe).toBeGreaterThan(0)
+    expect(hit.phase).toBe("playing")
+  })
+
+  it("can be hurt again once it is switched off", () => {
+    const hit = until(weak(atDuel(createGame(1))), invincible, isHurt)
+    until(hit, nothing, ({ phase }) => phase === "dead")
+  })
+
+  it("is still idle when nothing is pressed", () => {
+    expect(stepGame(createGame(1), invincible()).idle).toBe(
+      stepGame(createGame(1), NO_INPUT).idle,
+    )
   })
 })

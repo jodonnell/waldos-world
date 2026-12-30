@@ -66,7 +66,7 @@ type Pad = Readonly<{
 
 export type Controls = Readonly<{
   /** What is held now, or was tapped since it was last read. */
-  read: () => Input
+  read: () => Omit<Input, "isInvincible">
   /** What was newly pressed for the menu since this was last asked. */
   presses: () => Press[]
   /** What was pressed in the menu isn't meant for the game. */
