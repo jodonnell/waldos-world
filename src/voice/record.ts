@@ -1,6 +1,7 @@
 import { nameOf } from "@/src/sim/lines"
 import { clipOf, wavOf } from "./clip"
 import { createMicrophone, type Microphone } from "./microphone"
+import type { Asked } from "./scene"
 import { LINES, type Line } from "./script"
 
 /*
@@ -51,6 +52,27 @@ const post = async (query: string, body: Blob | string) => {
   if (!response.ok) throw new Error(await response.text())
 }
 
+// ---- Where in the game it is said
+
+/** It stays on the page, as it takes a moment to begin. */
+const scene = document.createElement("iframe")
+scene.src = "/scene.html"
+scene.title = "Where he says it"
+scene.hidden = true
+main.before(scene)
+let asked: Asked | null = null
+const ask = () => {
+  if (asked) scene.contentWindow?.postMessage(asked, location.origin)
+}
+window.addEventListener("message", ({ source, data }) => {
+  if (source === scene.contentWindow && data === "ready") ask()
+})
+const showScene = (line: Line | null) => {
+  scene.hidden = line === null
+  asked = line && { text: line.text, words: wordsOf(line) }
+  ask()
+}
+
 // ---- All of them
 
 const listen = (line: Line) => {
@@ -68,6 +90,7 @@ const listenAll = (lines: readonly Line[]) => {
 }
 
 const showAll = () => {
+  showScene(null)
   press = () => false
   const left = LINES.filter(({ text }) => !recorded.has(nameOf(text)))
   const has = LINES.filter(({ text }) => recorded.has(nameOf(text)))
@@ -126,6 +149,7 @@ const read = (heard: Microphone, lines: readonly Line[], at: number): void => {
   const { text, scene, about } = line
   const name = nameOf(text)
   main.className = "reading"
+  showScene(line)
   main.replaceChildren()
   const top = add(main, "div", "", "top")
   add(top, "span", scene)
@@ -142,13 +166,13 @@ const read = (heard: Microphone, lines: readonly Line[], at: number): void => {
   }
   heard.begin()
 
-  const next = () => {
-    const samples = heard.take()
+  /** Keeps what was said, if there was anything. */
+  const keep = (samples: Float32Array) => {
     const clip = clipOf(samples, heard.rate)
     if (!clip) {
       note.textContent = "I didn't hear anything. Say it again, or skip it."
       heard.begin()
-      return
+      return false
     }
     const query = new URLSearchParams({
       name,
@@ -162,19 +186,23 @@ const read = (heard: Microphone, lines: readonly Line[], at: number): void => {
       })
       .finally(() => waiting.delete(kept))
     waiting.add(kept)
-    read(heard, lines, at + 1)
+    return true
+  }
+  const next = () => {
+    if (keep(heard.take())) read(heard, lines, at + 1)
   }
   const again = () => {
     note.textContent = "Okay, from the start of the line."
     heard.begin()
   }
-  const change = () => {
+  /** Lets him write other words, and then goes on to a line. */
+  const write = (how: string, to: number) => {
     press = () => false
     keys.hidden = true
     const field = document.createElement("textarea")
     field.value = wordsOf(line)
     words.replaceChildren(field)
-    note.textContent = "Write it the way you'd say it, then press Enter."
+    note.textContent = how
     field.focus()
     field.addEventListener("keydown", (event) => {
       if (event.key !== "Enter") return
@@ -187,15 +215,22 @@ const read = (heard: Microphone, lines: readonly Line[], at: number): void => {
           problem = `The new words weren't kept: ${error}`
         })
       }
-      read(heard, lines, at)
+      read(heard, lines, to)
     })
+  }
+  const change = () =>
+    write("Write it the way you'd say it, press Enter, and then say it.", at)
+  const improvised = () => {
+    if (!keep(heard.take())) return
+    write("Got it. Now write what you said, and press Enter.", at + 1)
   }
   const acts: readonly [string, string, () => void][] = [
     [" ", "Space: next", next],
     ["r", "R: start this line again", again],
     ["ArrowLeft", "←: back one", () => read(heard, lines, Math.max(0, at - 1))],
     ["s", "S: skip it", () => read(heard, lines, at + 1)],
-    ["c", "C: change the words", change],
+    ["i", "I: I said something else", improvised],
+    ["c", "C: change the words first", change],
     ["Escape", "Esc: stop", () => void stop()],
   ]
   const keys = add(main, "div", "", "keys")

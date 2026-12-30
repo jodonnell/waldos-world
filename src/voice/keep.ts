@@ -7,6 +7,7 @@ import {
   writeFileSync,
 } from "node:fs"
 import type { IncomingMessage } from "node:http"
+import { resolve } from "node:path"
 import { promisify } from "node:util"
 import type { Plugin } from "vite"
 import { STEPS_PER_SECOND } from "../sim/pace"
@@ -52,6 +53,13 @@ const keep = async (name: string, from: number, to: number, wav: Buffer) => {
 export const keepVoice: Plugin = {
   name: "keep-voice",
   apply: "serve",
+  // Otherwise each line that is kept would load the page anew, while the next one is read.
+  hotUpdate({ file }) {
+    const isKept = [VOICE, SPOKEN, RAW].some((path) =>
+      file.startsWith(resolve(path)),
+    )
+    return isKept ? [] : undefined
+  },
   configureServer(server) {
     server.middlewares.use("/voice", async (request, response) => {
       try {

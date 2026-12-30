@@ -11,6 +11,21 @@ body {
   font-family: "Gloria Hallelujah", cursive;
 }
 
+iframe {
+  display: block;
+  width: min(1100px, calc(100vw - 32px), calc((100vh - 470px) * 16 / 9));
+  aspect-ratio: 16 / 9;
+  margin: 12px auto 0;
+  border: 4px solid #33333d;
+  border-radius: 14px;
+  /* The keys are for the page around it. */
+  pointer-events: none;
+}
+
+iframe[hidden] {
+  display: none;
+}
+
 main {
   box-sizing: border-box;
   width: min(1100px, calc(100vw - 32px));
@@ -147,4 +162,23 @@ button.main {
   flex-wrap: wrap;
   gap: 10px;
   justify-content: center;
+}
+
+/* There is a picture above it now. */
+main.reading {
+  min-height: 0;
+  margin-top: 10px;
+  padding-block: 12px;
+}
+
+.reading .line {
+  font-size: clamp(26px, 3.4vw, 44px);
+}
+
+.reading .next {
+  min-height: 34px;
+}
+
+.keys[hidden] {
+  display: none;
 }

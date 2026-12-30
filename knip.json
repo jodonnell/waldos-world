@@ -3,6 +3,7 @@
   "entry": [
     "electron/main.cjs",
     "src/voice/record.ts",
+    "src/voice/scene.ts",
     "scripts/tigers/make.mjs",
     "scripts/drawings/make.mjs",
     "scripts/duels/make.mjs",

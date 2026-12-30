@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Where Waldo says it</title>
+    <link rel="stylesheet" href="/style.css" />
+    <style>
+      p {
+        position: fixed;
+        inset: 0;
+        z-index: 2;
+        display: grid;
+        place-content: center;
+        margin: 0;
+        background: #fbf9f1;
+        color: #33333d;
+        font: 26px "Gloria Hallelujah", cursive;
+      }
+      p[hidden] {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <p>Looking for where he says it…</p>
+    <script type="module" src="/src/voice/scene.ts"></script>
+  </body>
+</html>
