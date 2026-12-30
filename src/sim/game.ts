@@ -529,8 +529,12 @@ const change = (game: Game): Game =>
 
 const respawn = (game: Game): Game => {
   // Who got that far doesn't have to beat all the tigers before it again.
-  const isLate = game.duel !== null
-  const start = game.duel ? arenaOf(game.duel).left + 200 : game.checkpoint
+  const { artist = "waldo" } = game.beast ?? {}
+  const beast =
+    artist === "waldo" ? null : createRedrawn(LEVEL.arena.right - 280, artist)
+  const isLate = game.duel !== null || beast !== null
+  const arena = game.duel ? arenaOf(game.duel) : beast && LEVEL.arena
+  const start = arena ? arena.left + 200 : game.checkpoint
   const flight = game.flight && retryFlight(game.flight)
   const isUp = flight !== null && isAfloat(flight)
   const player = createPlayer(start)
@@ -564,7 +568,7 @@ const respawn = (game: Game): Game => {
     isClose: false,
     shots: [],
     fires: [],
-    beast: null,
+    beast,
     duel,
     idle: 0,
   }

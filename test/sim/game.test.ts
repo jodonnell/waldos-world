@@ -430,6 +430,28 @@ describe("dying", () => {
     expect(after.player.x).toBeLessThan(LEVEL.arena.left)
   })
 
+  it.each(["anime", "real"] as const)(
+    "comes back to the %s one, as it was at first, without those before it",
+    (artist) => {
+      const isIts = ({ beast }: Game) => beast?.artist === artist
+      const start = until(
+        createGame(1),
+        (game) => ({ ...botInput(game), isInvincible: true }),
+        isIts,
+      )
+      const { beast } = start
+      const hit = { ...start, beast: { ...beast!, hp: 1 } }
+      const back = until(dies(hit), nothing, ({ phase }) => phase === "playing")
+      expect(back.beast).toMatchObject({ artist, hp: beast!.hp })
+      expect(back.player.x).toBeGreaterThan(LEVEL.arena.left)
+      expect(back.player.x).toBeLessThan(back.beast!.x - 500)
+      expect(back.player.hp).toBe(MAX_HP)
+      expect(back.goons).toEqual([])
+      // And then it goes on.
+      until(back, nothing, ({ beast: now }) => now!.mood !== "redrawn")
+    },
+  )
+
   it("says something else each time", () => {
     const die = (game: Game) =>
       until(inLava(weak(game)), nothing, ({ phase }) => phase === "dead")
