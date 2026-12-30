@@ -21,8 +21,8 @@ export type News = Readonly<{
 }>
 
 /**
- * What the music does while all four kids draw: it goes along with one of them, or with all at
- * once, or it is silent. `wild` is how much is going on, from 0 to 1.
+ * What the band does while all four kids draw: it goes along with one of them, all pull at
+ * it at once, or it is silent. `wild` is from 0 to 1.
  */
 export type Cue = Readonly<{ lead: Style | "all" | null; wild: number }>
 

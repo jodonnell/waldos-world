@@ -40,10 +40,6 @@ That goes for your gun too: each of the four draws you another one, with its own
 
 How each plays is in `src/sound/band/kids.ts`.
 
-By the end of the forest it gets truly beautiful: from Morgan's or Benji's large tigers on, they play the same "nyah nyah"
-slowly, as an orchestra. It starts with only a piano, more join in for the next tiger, and all of them play for the last one.
-When it is won, the piano is left. It is in `src/sound/orchestra/`.
-
 | Who        | Plays                  | Is                                                                | Goes wrong by                                       | Once good                           |
 | ---------- | ---------------------- | ----------------------------------------------------------------- | --------------------------------------------------- | ----------------------------------- |
 | **Nash**   | Lead kazoo             | Sure that he is a star. Never notices that it was the wrong note. | A little late, off key, and loud. Takes the longest | Slides into notes like a crooner    |
@@ -59,7 +55,7 @@ When it is won, the piano is left. It is in `src/sound/orchestra/`.
 They don't agree on what anything looks like, and each is sure that theirs is best. Waldo starts the tiger as a scribble,
 and each time it is beaten, the next of them grabs it, and it fights in another way. Dash and Juno are first. Then come
 Morgan and Benji, whose tigers are as large as the page: each has several, and one of them comes in each game. For the end,
-Waldo has all four of them draw one tiger at once. They fight over it, in one of several ways, and the music goes along
+Waldo has all four of them draw one tiger at once. They fight over it, in one of several ways, and the band goes wild along
 with whoever is winning. The pictures of the tigers come from `scripts/tigers/` and `scripts/duels/`.
 
 Everything else is up for grabs, too: the other bad guys, what they throw, the trees, the grass, the clouds and each of

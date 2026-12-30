@@ -42,7 +42,7 @@ const read = (text: string, from: number) => {
       return { name, at: at - long, long }
     })
 }
-export const tune = (text: string, from: number): Note[] =>
+const tune = (text: string, from: number): Note[] =>
   read(text, from).flatMap(({ name, at, long }) => {
     const pitch = toneOf(name) + 12 * (Number(name.at(-1)) + 1)
     return name === "r" ? [] : [[at, pitch, long, 1] as const]
@@ -57,7 +57,7 @@ const chords = (text: string, from: number): Chord[] =>
   })
 
 /** "Nyah nyah nyah nyah nyah" */
-export const NYAH = "E5:2 E5:1 C5:1 F5:2 E5:1 C5:1"
+const NYAH = "E5:2 E5:1 C5:1 F5:2 E5:1 C5:1"
 const VERSE = `${NYAH} | r:1 B4:1 D5:1 B4:1 G#4:2 E4:2 | ${NYAH} | r:1 A5:1 G5:1 E5:1 C#5:2 A4:2
   F5:1 E5:1 F5:1 A5:1 r:1 A5:3 | E5:1 D5:1 E5:1 A5:1 r:1 A5:3`
 const VERSE_CHORDS = "Am:8 E7:8 Am:8 A7:8 | Dm:8 Am:8"
@@ -111,6 +111,10 @@ export const ROUND = FORM[FORM.length - 1].to
 /** Which part of the piece is played at a step of a round. */
 export const sectionAt = (step: number): Section =>
   (FORM.find(({ to }) => step < to) ?? FORM[0]).name
+
+/** The step of a round in which it is played for the first time. */
+export const startOf = (section: Section): number =>
+  FORM.find(({ name }) => name === section)!.from
 
 const CHORDS = FORM.flatMap(({ name, from }) =>
   chords(SECTIONS[name].chords, from),
