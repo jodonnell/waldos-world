@@ -5,7 +5,7 @@ import { createPlayer, stepPlayer, type Player } from "@/src/sim/player"
 import { GROUND_Y, LAVA_Y, type Terrain } from "@/src/sim/terrain"
 
 const LEDGE: Ledge = {
-  look: "box",
+  look: "rock",
   left: 400,
   right: 600,
   y: GROUND_Y - 100,

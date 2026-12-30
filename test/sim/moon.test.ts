@@ -4,7 +4,7 @@ import { NO_INPUT, type Input } from "@/src/sim/input"
 import { SCRIPT } from "@/src/sim/lines"
 import { heightOf, isAfloat, MOON } from "@/src/sim/moon"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
-import { MAX_HP } from "@/src/sim/player"
+import { createPlayer, MAX_HP } from "@/src/sim/player"
 import { GROUND_Y, PAGE_HEIGHT } from "@/src/sim/terrain"
 import { SILENCE, stepsFor } from "@/src/sim/talk"
 import { botInput } from "./bot"
@@ -133,6 +133,20 @@ describe("the way to the great pit", () => {
     }
     expect(said(GROUND_Y - high)).toBe(SCRIPT.tooGood[0])
     expect(said(GROUND_Y - 100)).toBeUndefined()
+  })
+
+  it("has bad guys that stay up on what they stand on", () => {
+    const high = MOON.goons.find((each) => "floor" in each)!
+    let game = moon()
+    game = {
+      ...game,
+      player: createPlayer(high.min - 200),
+      goons: game.goons.filter(({ min }) => min === high.min),
+    }
+    for (let i = 0; i < 300; i += 1) {
+      game = stepGame(game, NO_INPUT)
+      expect(game.goons[0].y).toBeLessThan(GROUND_Y)
+    }
   })
 
   it("has stars to pop", () => {

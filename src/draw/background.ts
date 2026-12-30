@@ -48,7 +48,7 @@ const isFree = ([x, y]: Point): boolean =>
     (ledge) =>
       x > ledge.left - 70 &&
       x < ledge.right + 70 &&
-      (ledge.look === "box" ? y > ledge.y - 70 : Math.abs(y - ledge.y) < 110),
+      Math.abs(y - ledge.y) < 110,
   ) &&
   !LEVEL.stars.some((star) => Math.hypot(star.x - x, star.y - y) < 85)
 

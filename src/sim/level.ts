@@ -13,14 +13,6 @@ const LAKE: Pit = { left: 9750, right: 11500 }
 
 export const up = (high: number) => GROUND_Y - high
 
-/** How large a box is. A pile is so many of them wide and high. */
-export const BOX = { width: 80, height: 75 }
-const boxes = (left: number, right: number, high: number): Ledge => ({
-  look: "box",
-  left,
-  right,
-  y: up(high),
-})
 const cloud = (left: number, high: number, sways?: Ledge["sways"]): Ledge => ({
   look: "cloud",
   left,
@@ -87,36 +79,21 @@ export const LEVEL = {
   },
   ledges: [
     // While he tells who one is: things to jump on.
-    boxes(-780, -620, 75),
-    boxes(-620, -380, 150),
     cloud(-240, 110),
-    boxes(290, 450, 75),
-    boxes(450, 690, 150),
-    boxes(690, 850, 75),
     cloud(950, 90),
     cloud(1240, 190),
     cloud(1540, 290),
     saucer(1930, 190, { y: 120, every: 260 }),
     saucer(2230, 300, { x: 90, every: 300 }),
-    boxes(2540, 2700, 75),
     cloud(2760, 130),
     // The birds are up there too.
     cloud(3520, 100),
-    boxes(3860, 4020, 75),
-    boxes(4020, 4180, 150),
     cloud(4360, 120),
     // The lava.
     rock(5900, 45),
-    // Whoever throws things stands high up.
-    boxes(7440, 7600, 75),
-    boxes(7600, 7840, 150),
+    // The gang.
     cloud(7980, 110),
-    boxes(8360, 8520, 75),
-    boxes(8520, 8680, 150),
-    boxes(8680, 8920, 225),
     // To jump over whoever is strong.
-    boxes(11840, 12000, 75),
-    boxes(12380, 12620, 150),
     cloud(12780, 110),
     // Nothing happens here.
     cloud(14900, 100),
@@ -175,10 +152,10 @@ export const LEVEL = {
     { kind: "bird", min: 3360, max: 4500, x: 3830 },
     { kind: "bird", min: 4100, max: 4840, x: 4600 },
     { kind: "hopper", min: 7020, max: 7460, x: 7400 },
-    { kind: "thrower", min: 7630, max: 7810, x: 7720, floor: up(150) },
+    { kind: "thrower", min: 7630, max: 7810, x: 7720 },
     { kind: "hopper", min: 7860, max: 8420, x: 8300 },
     { kind: "bird", min: 7900, max: 9000, x: 8600 },
-    { kind: "thrower", min: 8710, max: 8890, x: 8830, floor: up(225) },
+    { kind: "thrower", min: 8710, max: 8890, x: 8830 },
     { kind: "hopper", min: 9240, max: 9680, x: 9580 },
     { kind: "strong", min: 11780, max: 12700, x: 12220 },
     { kind: "bird", min: 12500, max: 13400, x: 13100 },

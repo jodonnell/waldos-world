@@ -1,7 +1,7 @@
 import { LAVA_Y, type Platform } from "./terrain"
 
 /** What the kids draw. */
-type Drawn = "rock" | "box" | "cloud" | "saucer"
+type Drawn = "rock" | "cloud" | "saucer"
 /** What there is on the moon. */
 const PAINTED = ["slab", "stump", "pillar", "sofa", "bed"] as const
 export type Painted = (typeof PAINTED)[number]

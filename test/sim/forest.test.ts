@@ -58,20 +58,6 @@ describe("the forest", () => {
     until(up, nothing, ({ fires }) => fires.every((each) => each.x !== x), 200)
   })
 
-  it("has bad guys that stay up on what they stand on", () => {
-    const high = LEVEL.goons.find((each) => "floor" in each)!
-    let game = createGame(1)
-    game = {
-      ...game,
-      player: createPlayer(high.min - 200),
-      goons: game.goons.filter(({ min }) => min === high.min),
-    }
-    for (let i = 0; i < 300; i += 1) {
-      game = stepGame(game, NO_INPUT)
-      expect(game.goons[0].y).toBeLessThan(GROUND_Y)
-    }
-  })
-
   it("has nobody who could be met between the last lava and the tiger", () => {
     const { right } = LEVEL.trick
     expect(LEVEL.goons.filter(({ max }) => max > right)).toEqual([])

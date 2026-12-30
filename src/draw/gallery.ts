@@ -6,11 +6,10 @@ import {
   type Ledge,
   type Painted,
 } from "@/src/sim/ledge"
-import { BOX, LEVEL } from "@/src/sim/level"
+import { LEVEL } from "@/src/sim/level"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
 import type { Fire } from "@/src/sim/shots"
-import { GROUND_Y } from "@/src/sim/terrain"
-import { lot, turnOf } from "./artists"
+import { turnOf } from "./artists"
 import type { Spot } from "./background"
 import type { View } from "./camera"
 import { createWall, popOf, type Drawing, type Drawings } from "./drawings"
@@ -35,7 +34,6 @@ const LOOKS: Readonly<
   >
 > = {
   rock: { width: 176, below: 2 },
-  box: { width: 92, below: BOX.height / 2 },
   cloud: { width: 172, below: 36 },
   saucer: { width: 104, below: 14 },
 }
@@ -44,11 +42,9 @@ const SQUASH_STEPS = 11
 
 const fillerOf = (name: Drawing) =>
   FLOATING.find((each) => each.name === name)!.doodle
-const [box, saucer, star, fish] = (
-  ["box", "saucer", "star", "fish"] as const
-).map(fillerOf)
+const [saucer, star, fish] = (["saucer", "star", "fish"] as const).map(fillerOf)
 /** How Waldo draws them, around their middles. */
-const WALDOS = { box, cloud, saucer }
+const WALDOS = { cloud, saucer }
 
 /** How flat something is that has just thrown somebody up, from 0 to 1. */
 export const squashOf = (
@@ -170,29 +166,6 @@ export const createGallery = (drawings: Drawings) => {
         const x = at.x + wide / 2 + (isLoose ? Math.sin(time * 1.7) * 1.8 : 0)
         const squash = squashOf(ledge, at.x, at.y, game)
         const y = at.y + squash * 26
-
-        if (look === "box") {
-          const across = Math.round(wide / BOX.width)
-          const down = Math.round((GROUND_Y - ledge.y) / BOX.height)
-          for (let index = 0; index < across * down; index += 1) {
-            const name = `box ${id} ${index}`
-            const column = index % across
-            const row = down - 1 - Math.floor(index / across)
-            const spot = {
-              x: at.x + (column + 0.5) * BOX.width,
-              y: at.y + below + row * BOX.height,
-            }
-            const kid = handled(name, time)
-            const turn = (lot(name) - 0.5) * 0.09
-            if (kid) {
-              front.hang(kid.kid, look, spot, { size: kid.pop * 0.92, turn })
-            } else {
-              const doodle = place(box(), [spot.x - 3, spot.y], { scale: 1.32 })
-              strokes.push(...doodle)
-            }
-          }
-          continue
-        }
 
         const kid = drawn < 1 ? null : handled(`${look} ${id}`, time)
         const size = wide / width
