@@ -361,10 +361,18 @@ const exclaim = (game: Game, ...beats: Beat[]): Game => ({
   ),
 })
 
-const once = (game: Game, beat: Beat): Game =>
-  game.told.includes(beat)
-    ? game
-    : { ...exclaim(game, beat), told: [...game.told, beat] }
+const once = (game: Game, beat: Beat): Game => {
+  if (game.told.includes(beat)) return game
+  const { talk } = game
+  const told = [...game.told, beat]
+  // Nobody cuts off Benji, but Waldo, who has the last word.
+  const isArguing = [talk.said?.text, ...talk.next].some(
+    (text) => text === SCRIPT.under.at(-1),
+  )
+  return isArguing
+    ? { ...game, told, talk: queue(talk, SCRIPT[beat]) }
+    : { ...exclaim(game, beat), told }
+}
 
 const remark = (game: Game, kind: keyof typeof REMARKS): Game => {
   const count = game.remarks[kind]

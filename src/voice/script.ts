@@ -1,4 +1,4 @@
-import { REMARKS, SCRIPT } from "@/src/sim/lines"
+import { isBenji, REMARKS, SCRIPT } from "@/src/sim/lines"
 
 type Beat = keyof typeof SCRIPT | keyof typeof REMARKS
 export type Line = Readonly<{ text: string; scene: string; about: string }>
@@ -139,8 +139,15 @@ const SCENES: readonly (readonly [string, string, readonly Beat[]])[] = [
   ],
 ]
 
+const BENJI =
+  "This one is BENJI, who is mad at you. It is made higher by itself."
+
 export const LINES: readonly Line[] = SCENES.flatMap(([scene, about, beats]) =>
   beats.flatMap((beat) =>
-    ({ ...SCRIPT, ...REMARKS })[beat].map((text) => ({ text, scene, about })),
+    ({ ...SCRIPT, ...REMARKS })[beat].map((text) => ({
+      text,
+      scene,
+      about: isBenji(text) ? BENJI : about,
+    })),
   ),
 )

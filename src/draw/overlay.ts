@@ -7,7 +7,7 @@ import { healthOf, makerOf } from "@/src/sim/duels"
 import type { Member } from "@/src/sim/crew"
 import type { Game } from "@/src/sim/game"
 import { FROM, HP } from "@/src/sim/house"
-import { KIDS } from "@/src/sim/lines"
+import { facesOf, isBenji } from "@/src/sim/lines"
 import { MAX_HP } from "@/src/sim/player"
 import { PAGE_WIDTH } from "@/src/sim/terrain"
 import { faceOf } from "./crew"
@@ -223,7 +223,12 @@ export const createOverlay = () => {
   }
 
   /** Waldo's little drawings of whom he introduces. */
-  const drawKids = (kids: readonly Member[], age: number, seed: number) => {
+  const drawKids = (
+    kids: readonly Member[],
+    age: number,
+    seed: number,
+    isMad: boolean,
+  ) => {
     const { width, height, gap, top } = KID
     const wide = kids.length * (width + gap) - gap
     kids.forEach((who, index) => {
@@ -247,7 +252,7 @@ export const createOverlay = () => {
         [-x, -y + 3],
       ]
       paint(context, [line(paper, INK, 3, "#fffef8")], seed + index, 3)
-      const face = place(faceOf(who), [0, 0], { scale: 1.45 })
+      const face = place(faceOf(who, isMad), [0, 0], { scale: 1.45 })
       paint(context, place(face, [0, -10]), seed + index, 3)
       context.font = `20px "${FONT}"`
       context.textAlign = "center"
@@ -262,7 +267,7 @@ export const createOverlay = () => {
     const said = isHeard ? "" : words(game)
     const seed = boil(game.step)
     const { said: saying } = game.talk
-    const kids = KIDS.find(({ text }) => text === saying?.text)?.who ?? []
+    const kids = saying ? facesOf(saying.text) : []
     const age = saying ? game.step - saying.since : 0
     const { hp } = game.player
     const isHuge = game.duel !== null
@@ -324,10 +329,10 @@ export const createOverlay = () => {
       game.talk.said?.text ?? "",
       isBelow ? WIDEST_BELOW : WIDEST,
     )
-    drawKids(kids, age, seed)
+    drawKids(kids, age, seed, saying !== null && isBenji(saying.text))
     const usual = kids.length > 0 ? UNDER_KIDS : 92
     const top = isBelow ? 716 - lines.length * LINE_HEIGHT : usual
-    if (isHuge) {
+    if (isHuge && said) {
       const widths = lines.map((each) => context.measureText(each).width)
       const half = Math.max(...widths) / 2 + 26
       const middle = PAGE_WIDTH / 2

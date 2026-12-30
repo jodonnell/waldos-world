@@ -1,8 +1,8 @@
 import { expect, it } from "vitest"
 import { MEMBERS } from "@/src/sim/crew"
-import { createGame, stepGame, type Game } from "@/src/sim/game"
+import { atDuel, createGame, stepGame, type Game } from "@/src/sim/game"
 import { NO_INPUT, type Input } from "@/src/sim/input"
-import { KIDS, SCRIPT } from "@/src/sim/lines"
+import { facesOf, KIDS, SCRIPT } from "@/src/sim/lines"
 import { LEVEL } from "@/src/sim/level"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
 import { botInput } from "./bot"
@@ -64,6 +64,17 @@ it("doesn't introduce Oscar before he has made a noise", () => {
 it("introduces the artists only once somebody walks through their forest", () => {
   const { texts } = heard(createGame(1), 2 * MINUTE)
   expect(texts).not.toContain(SCRIPT.artists[0])
+})
+
+it("has Benji complain about his own tiger, and be told to shut up", () => {
+  const { texts } = heard(atDuel(createGame(1), "toppler"), MINUTE, (game) => ({
+    ...botInput(game),
+    isInvincible: true,
+  }))
+  const at = texts.indexOf(SCRIPT.under[0])
+  expect(texts.slice(at, at + 3)).toEqual([...SCRIPT.under])
+  expect(facesOf(SCRIPT.under[1])).toEqual(["benji"])
+  expect(facesOf(SCRIPT.under[2])).toEqual([])
 })
 
 it("introduces nobody on the moon", () => {

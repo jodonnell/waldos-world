@@ -78,8 +78,12 @@ export const SCRIPT = {
   mum: ["He lives there with his MUM?!"],
   // Drafts for Benji's other tiger.
   lodgers: ["WHO is living in there?!"],
-  // A draft.
-  under: ["Don't run UNDER it! That's CHEATING!"],
+  // The second is Benji, as Jacob wants it.
+  under: [
+    "Don't run UNDER it! That's CHEATING!",
+    "WALDO THAT'S NOT FAIR!",
+    "SHUT UP BENJI!",
+  ],
   timber: ["It's just lying down. It's TIRED."],
   moreLegs: ["MORE LEGS! On TOP! Now it CAN'T fall over!"],
   over: ["See? Still standing. That's how it WALKS."],
@@ -168,6 +172,15 @@ export const KIDS: readonly Readonly<{
   { text: benji, who: ["benji"] },
   { text: SCRIPT.oscar[0], who: ["oscar"] },
 ]
+
+/** The one line that isn't Waldo's. */
+export const isBenji = (text: string): boolean => text === SCRIPT.under[1]
+
+/** Whose faces are shown while it is said. */
+export const facesOf = (text: string): readonly Member[] =>
+  isBenji(text)
+    ? ["benji"]
+    : (KIDS.find((each) => each.text === text)?.who ?? [])
 
 /** What the anime tiger yells, one after the other. Drafts, too. */
 export const ATTACK = ["ULTIMATE", "TIGER", "FOREVER", "BEEEEAM!!!"] as const

@@ -139,8 +139,33 @@ export const CARDS: Readonly<Record<Member, Card>> = {
   },
 }
 
+const SMILE: readonly Point[] = [
+  [-9, 8],
+  [-4, 13],
+  [4, 13],
+  [9, 8],
+  [-9, 8],
+]
+const YELL: readonly Point[] = [
+  [-8, 15],
+  [-5, 7],
+  [5, 7],
+  [8, 15],
+  [-8, 15],
+]
+const BROWS: readonly (readonly Point[])[] = [
+  [
+    [-13, -8],
+    [-3, -3],
+  ],
+  [
+    [13, -8],
+    [3, -3],
+  ],
+]
+
 /** The face of one of them, as wide as 50. */
-export const faceOf = (who: Member): Stroke[] => {
+export const faceOf = (who: Member, isMad = false): Stroke[] => {
   const { hair, cut } = CARDS[who]
   const small = (stroke: Stroke): Stroke => ({ ...stroke, wobble: 0.5 })
   return [
@@ -148,17 +173,7 @@ export const faceOf = (who: Member): Stroke[] => {
     line([...cut, cut[0]], INK, 2.4, hair),
     ring([-7, 1], 2, 2.6, INK, 2.4, INK),
     ring([7, 1], 2, 2.6, INK, 2.4, INK),
-    line(
-      [
-        [-9, 8],
-        [-4, 13],
-        [4, 13],
-        [9, 8],
-        [-9, 8],
-      ],
-      INK,
-      2.4,
-      "#8f2340",
-    ),
+    line(isMad ? YELL : SMILE, INK, 2.4, "#8f2340"),
+    ...(isMad ? BROWS.map((brow) => line(brow, INK, 3)) : []),
   ].map(small)
 }

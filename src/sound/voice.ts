@@ -1,4 +1,4 @@
-import { nameOf } from "@/src/sim/lines"
+import { isBenji, nameOf } from "@/src/sim/lines"
 import type { Talk } from "@/src/sim/talk"
 
 const FILES = import.meta.glob<string>("@/assets/voice/*.mp3", {
@@ -7,6 +7,8 @@ const FILES = import.meta.glob<string>("@/assets/voice/*.mp3", {
   import: "default",
 })
 const LOUD = 1.1
+/** So much higher, and faster, is the voice of a smaller kid. */
+const BENJI = 1.22
 const FADE_SECONDS = 0.05
 /** Nobody would understand a line that begins later than this in the middle of it. */
 const LATE_STEPS = 20
@@ -28,12 +30,13 @@ export const createVoice = (context: AudioContext, out: AudioNode) => {
     said?.text === last?.text && said?.since === last?.since
   let hush = () => {}
 
-  const start = async (recording: Promise<ArrayBuffer>) => {
+  const start = async (recording: Promise<ArrayBuffer>, rate: number) => {
     let isOver = false
     const gain = context.createGain()
     gain.gain.value = LOUD
     gain.connect(out)
     const source = context.createBufferSource()
+    source.playbackRate.value = rate
     source.connect(gain)
     hush = () => {
       isOver = true
@@ -59,7 +62,9 @@ export const createVoice = (context: AudioContext, out: AudioNode) => {
         const failed = () => {
           if (isSame(said)) isOn = false
         }
-        if (recording && isOn) start(recording).catch(failed)
+        if (recording && isOn) {
+          start(recording, isBenji(said!.text) ? BENJI : 1).catch(failed)
+        }
       }
       last = said
       return isOn

@@ -3,7 +3,7 @@ import { isHidden, YELL_STEPS } from "@/src/sim/beast"
 import { levelOf } from "@/src/sim/crew"
 import { cueOf } from "@/src/sim/duels"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
-import { SCRIPT } from "@/src/sim/lines"
+import { isBenji, SCRIPT } from "@/src/sim/lines"
 import { lettersSaid } from "@/src/sim/talk"
 import { createBand } from "./band/band"
 import { createWildBand } from "./band/wild"
@@ -280,8 +280,8 @@ export const createSound = (): Sound => {
   }
 
   /** A nasal little voice, at a pitch that goes with the letter. */
-  const mumble = (letter: string, isLoud: boolean) => {
-    const pitch = 250 + (letter.toLowerCase().charCodeAt(0) % 13) * 14
+  const mumble = (letter: string, isLoud: boolean, higher = 1) => {
+    const pitch = higher * 250 + (letter.toLowerCase().charCodeAt(0) % 13) * 14
     play({
       type: "sawtooth",
       from: isLoud ? pitch * 1.3 : pitch,
@@ -334,7 +334,11 @@ export const createSound = (): Sound => {
     if (count === lettersSaid(said, game.step - 1)) return false
     const letter = said.text[count - 1]
     if (count % LETTERS_PER_MUMBLE === 0 && /[a-z]/i.test(letter)) {
-      mumble(letter, letter === letter.toUpperCase())
+      mumble(
+        letter,
+        letter === letter.toUpperCase(),
+        isBenji(said.text) ? 1.5 : 1,
+      )
     }
     return false
   }
