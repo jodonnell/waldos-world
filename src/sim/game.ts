@@ -12,13 +12,7 @@ import {
   type Beast,
 } from "./beast"
 import { around, boxAround, overlap, type Box } from "./box"
-import {
-  NEW_CREW,
-  practise,
-  type Crew,
-  type LevelUp,
-  type Member,
-} from "./crew"
+import { NEW_CREW, practise, type Crew, type LevelUp } from "./crew"
 import {
   arenaOf,
   beginDuel,
@@ -49,7 +43,7 @@ import {
 import type { Input } from "./input"
 import { ledgeAt, NOT_SUNK, sinkStep, type Ledge, type Sunk } from "./ledge"
 import { LEVEL, type Star } from "./level"
-import { KIDS, REMARKS, SCRIPT } from "./lines"
+import { REMARKS, SCRIPT } from "./lines"
 import {
   heightOf,
   isAfloat,
@@ -64,14 +58,7 @@ import {
   type Flight,
 } from "./moon"
 import { STEPS_PER_SECOND } from "./pace"
-import {
-  burn,
-  createPlayer,
-  hurt,
-  playerBox,
-  RUN_SPEED,
-  stepPlayer,
-} from "./player"
+import { burn, createPlayer, hurt, playerBox, stepPlayer } from "./player"
 import type { Player } from "./player"
 import { randomBelow, seedRandom } from "./random"
 import {
@@ -146,9 +133,6 @@ const HIGH_BEATS: typeof BEATS = [
   [4000, "dad"],
   [6750, "earth"],
 ]
-
-/** For so long he is quiet before he introduces somebody who has leveled up before that. */
-const QUIET_STEPS = 4 * STEPS_PER_SECOND
 
 /** So near, something nearly has the player. */
 const CLOSE = 26
@@ -253,12 +237,6 @@ export type Game = Readonly<{
   /** How many of the beats he has told. */
   beats: number
   crossed: boolean
-  /** The lines with which he has introduced some of the kids. */
-  introduced: readonly string[]
-  /** Who has leveled up in this game. */
-  proud: readonly Member[]
-  /** For how many steps he has said nothing. */
-  quiet: number
   /** What he has said once already, and won't again. */
   told: readonly Beat[]
   remarks: Readonly<Record<keyof typeof REMARKS, number>>
@@ -364,9 +342,6 @@ export const createGame = (
     talk: SILENCE,
     beats: 0,
     crossed: false,
-    introduced: [],
-    proud: [],
-    quiet: 0,
     told: [],
     remarks: { dead: 0, burnt: 0, idle: 0 },
     checkpoint: start,
@@ -420,15 +395,9 @@ const meetHouse = (game: Game): Game => {
   return hold(change(met), FREEZE.turn)
 }
 
-const isKid = (text: string) => KIDS.some((kid) => kid.text === text)
-
 /** For how long he is still going to say this line. */
 const stepsLeft = ({ talk: { said }, step }: Game): number =>
   said ? said.since + stepsFor(said.text) - step : 0
-
-/** What he says about a kid can be cut off for a joke. */
-const isAboutKid = ({ talk: { said } }: Game): boolean =>
-  said !== null && isKid(said.text)
 
 /**
  * Has Waldo say something about what is seen right now. Said later it isn't funny any more, so it is
@@ -436,7 +405,6 @@ const isAboutKid = ({ talk: { said } }: Game): boolean =>
  */
 const comment = (game: Game, beat: Beat): Game => {
   const { talk } = game
-  if (isAboutKid(game)) return exclaim(game, beat)
   const isBusy = stepsLeft(game) > WORD_STEPS || talk.next.length > 0
   return isBusy ? game : { ...game, talk: follow(talk, SCRIPT[beat]) }
 }
@@ -915,61 +883,6 @@ const tellOfMoon = (before: Game, game: Game, flight: Flight): Game => {
   return !next.duel && isThere ? meetHouse(next) : next
 }
 
-/** How far it is to what he says next, or how high. */
-const nextJoke = ({
-  level,
-  beats,
-  highBeats,
-  flight,
-  trick,
-  player,
-  beast,
-  duel,
-}: Game): number => {
-  if (beast || duel) return Infinity
-  if (level === 1) {
-    const { x } = player
-    const more = [trick.pit.left, LEVEL.arena.left + 300].find((at) => at > x)
-    return Math.min(BEATS[beats]?.[0] ?? Infinity, more ?? Infinity) - x
-  }
-  if (flight?.mood === "up") {
-    return (HIGH_BEATS[highBeats]?.[0] ?? MOON.top) - heightOf(player)
-  }
-  const at = MOON_BEATS[beats]?.[0] ?? Infinity
-  const pit = flight?.mood === "before" ? MOON.great.left : Infinity
-  return Math.min(at, pit) - player.x
-}
-
-/**
- * He introduces a kid who has just leveled up, if he has nothing else to say. If he has, he does it
- * once he has been quiet for a while. Before the first of the artists he tells that there are any.
- */
-const introduce = (game: Game): Game => {
-  const { talk, introduced, proud, levelUps, quiet } = game
-  const ready = quiet > QUIET_STEPS ? proud : levelUps.map(({ who }) => who)
-  const kid = KIDS.find(
-    ({ text, who }) =>
-      !introduced.includes(text) && ready.some((each) => who.includes(each)),
-  )
-  const isBusy = talk.said !== null || talk.next.length > 0
-  if (!kid || isBusy || game.phase !== "playing") return game
-  // There has to be time for it before the next joke.
-  if (nextJoke(game) < stepsFor(kid.text) * RUN_SPEED) return game
-  return {
-    ...game,
-    talk: queue(talk, [kid.text]),
-  }
-}
-
-/** Whom he has introduced, for which at least half of it has to be heard. */
-const remember = (before: Game, game: Game): Game => {
-  const { said } = before.talk
-  const isOver = said !== null && game.talk.said?.since !== said.since
-  if (!isOver || !isKid(said.text)) return game
-  if (game.step - said.since < stepsFor(said.text) / 2) return game
-  return { ...game, introduced: [...game.introduced, said.text] }
-}
-
 /** Has Waldo tell his story, and change it. */
 const tell = (before: Game, game: Game): Game => {
   if (game.flight) return tellOfMoon(before, game, game.flight)
@@ -1111,11 +1024,9 @@ const teach = (before: Game, game: Game): Game => {
     crew,
     levelUps,
     streak,
-    proud: [...game.proud, ...levelUps.map(({ who }) => who)],
-    quiet: game.talk.said ? 0 : game.quiet + 1,
     furthest: Math.max(game.furthest, player.x),
   }
-  return introduce(levelUps.length > 0 ? event(next, "levelUp") : next)
+  return levelUps.length > 0 ? event(next, "levelUp") : next
 }
 
 export const stepGame = (before: Game, input: Input): Game => {
@@ -1191,5 +1102,5 @@ export const stepGame = (before: Game, input: Input): Game => {
     game = event(remark(game, "dead"), "die")
     game = { ...game, phase: "dead", phaseSince: step }
   }
-  return teach(before, remember(before, game))
+  return teach(before, game)
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { createGame, stepGame, type Game } from "@/src/sim/game"
 import { NO_INPUT } from "@/src/sim/input"
 import { LEVEL } from "@/src/sim/level"
-import { KIDS, SCRIPT } from "@/src/sim/lines"
+import { SCRIPT } from "@/src/sim/lines"
 import { SILENCE, stepsFor, type Talk } from "@/src/sim/talk"
 import { botInput } from "./bot"
 
@@ -43,11 +43,6 @@ describe("each joke has its place", () => {
     expect(after(comesTo("babyLava"))[0]).toBe(SCRIPT.babyLava[0])
   })
 
-  it("drops what he says about a kid for any of them", () => {
-    const busy = comesTo("moreGoons", KIDS[0].text)
-    expect(after(busy)[0]).toBe(SCRIPT.moreGoons[0])
-  })
-
   it("has the tiger wait for nothing", () => {
     const game = comesTo("babyLava", SCRIPT.rocks[0])
     const x = LEVEL.arena.left + 299
@@ -83,10 +78,8 @@ it.each([1, 2])(
   (seed) => {
     const heard = heardOnTheWay(seed)
     // What he says of who one is takes longer than somebody who only runs.
-    const kids = KIDS.map(({ text }) => text)
     const intro: readonly string[] = SCRIPT.intro
-    const isStory = (text: string) =>
-      !kids.includes(text) && !intro.includes(text)
+    const isStory = (text: string) => !intro.includes(text)
     const cut = heard.filter(({ text, isWhole }) => isStory(text) && !isWhole)
     expect(cut.map(({ text }) => text)).toEqual([])
     const texts = heard.map(({ text }) => text)

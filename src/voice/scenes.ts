@@ -2,7 +2,7 @@ import { TIGERS } from "@/src/sim/duels"
 import { atDuel, createGame, stepGame, type Game } from "@/src/sim/game"
 import { NO_INPUT, type Input } from "@/src/sim/input"
 import { LEVEL } from "@/src/sim/level"
-import { KIDS, REMARKS } from "@/src/sim/lines"
+import { REMARKS } from "@/src/sim/lines"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
 import { SILENCE, stepsFor } from "@/src/sim/talk"
 import { botInput } from "@/test/sim/bot"
@@ -98,9 +98,7 @@ export function* searchScenes(): Generator<Found | null> {
     yield* played(atDuel(createGame(2), tiger), botInput)
   }
   yield* played(foldedByOne(), botInput, 900)
-  // He has introduced everybody already, or he would never be quiet.
-  const introduced = KIDS.map(({ text }) => text)
-  const fresh = { ...createGame(1), introduced }
+  const fresh = createGame(1)
   for (const [dead] of REMARKS.dead.entries()) {
     // Each at another tiger.
     const start = atDuel(createGame(2), TIGERS[dead % TIGERS.length])
@@ -119,7 +117,7 @@ export function* searchScenes(): Generator<Found | null> {
   const crosses = { ...fresh, beats: TELLS, goons: [], player, talk: SILENCE }
   yield* played(crosses, leaping, 900)
   // The house isn't hit by itself in each fight, but in this one.
-  yield* played(atDuel(createGame(8), "house"), botInput, 4000)
+  yield* played(atDuel(createGame(6), "house"), botInput, 4200)
   for (const [burnt] of REMARKS.burnt.entries()) {
     const x = LEVEL.pits[0].left - 300
     const player = { ...fresh.player, x }

@@ -7,7 +7,7 @@ import { healthOf, makerOf } from "@/src/sim/duels"
 import type { Member } from "@/src/sim/crew"
 import type { Game } from "@/src/sim/game"
 import { FROM, HP } from "@/src/sim/house"
-import { facesOf, isBenji } from "@/src/sim/lines"
+import { isBenji } from "@/src/sim/lines"
 import { MAX_HP } from "@/src/sim/player"
 import { PAGE_WIDTH } from "@/src/sim/terrain"
 import { faceOf } from "./crew"
@@ -23,8 +23,8 @@ const LINE_HEIGHT = 50
 /** Between the hearts and what the kids have learned. */
 const WIDEST = 730
 /** The drawings of the kids, how many steps each takes to come, and where his words are under them. */
-const KID = { width: 118, height: 128, gap: 10, top: 12, next: 5, pops: 9 }
-const UNDER_KIDS = 190
+const KID = { width: 118, height: 128, top: 12, pops: 9 }
+const UNDER_KID = 190
 /** On the ground there is nothing beside them. */
 const WIDEST_BELOW = 1100
 
@@ -222,44 +222,33 @@ export const createOverlay = () => {
     )
   }
 
-  /** Waldo's little drawings of whom he introduces. */
-  const drawKids = (
-    kids: readonly Member[],
-    age: number,
-    seed: number,
-    isMad: boolean,
-  ) => {
-    const { width, height, gap, top } = KID
-    const wide = kids.length * (width + gap) - gap
-    kids.forEach((who, index) => {
-      // One after the other, and each a little too large at first.
-      const part = Math.min(1, Math.max(0, (age - index * KID.next) / KID.pops))
-      if (part === 0) return
-      const pop = 1 + Math.sin(part * Math.PI) * 0.18 - (1 - part) * 0.5
-      context.save()
-      context.translate(
-        (PAGE_WIDTH - wide) / 2 + index * (width + gap) + width / 2,
-        top + height / 2,
-      )
-      context.scale(pop, pop)
-      context.rotate((index % 2 ? 1 : -1) * 0.035)
-      const [x, y] = [width / 2, height / 2]
-      const paper: Point[] = [
-        [-x, -y + 3],
-        [x - 2, -y],
-        [x, y - 2],
-        [-x + 3, y],
-        [-x, -y + 3],
-      ]
-      paint(context, [line(paper, INK, 3, "#fffef8")], seed + index, 3)
-      const face = place(faceOf(who, isMad), [0, 0], { scale: 1.45 })
-      paint(context, place(face, [0, -10]), seed + index, 3)
-      context.font = `20px "${FONT}"`
-      context.textAlign = "center"
-      context.fillStyle = INK
-      context.fillText(who.toUpperCase(), 0, y - 9)
-      context.restore()
-    })
+  /** Waldo's little drawing of a kid who says something himself. */
+  const drawKid = (who: Member, age: number, seed: number) => {
+    const { width, height, top } = KID
+    // It is a little too large at first.
+    const part = Math.min(1, Math.max(0, age / KID.pops))
+    if (part === 0) return
+    const pop = 1 + Math.sin(part * Math.PI) * 0.18 - (1 - part) * 0.5
+    context.save()
+    context.translate(PAGE_WIDTH / 2, top + height / 2)
+    context.scale(pop, pop)
+    context.rotate(-0.035)
+    const [x, y] = [width / 2, height / 2]
+    const paper: Point[] = [
+      [-x, -y + 3],
+      [x - 2, -y],
+      [x, y - 2],
+      [-x + 3, y],
+      [-x, -y + 3],
+    ]
+    paint(context, [line(paper, INK, 3, "#fffef8")], seed, 3)
+    const face = place(faceOf(who, true), [0, 0], { scale: 1.45 })
+    paint(context, place(face, [0, -10]), seed, 3)
+    context.font = `20px "${FONT}"`
+    context.textAlign = "center"
+    context.fillStyle = INK
+    context.fillText(who.toUpperCase(), 0, y - 9)
+    context.restore()
   }
 
   const draw = (game: Game, isHeard = false) => {
@@ -267,7 +256,7 @@ export const createOverlay = () => {
     const said = isHeard ? "" : words(game)
     const seed = boil(game.step)
     const { said: saying } = game.talk
-    const kids = saying ? facesOf(saying.text) : []
+    const isHis = saying !== null && isBenji(saying.text)
     const age = saying ? game.step - saying.since : 0
     const { hp } = game.player
     const isHuge = game.duel !== null
@@ -276,8 +265,7 @@ export const createOverlay = () => {
       said,
       hp,
       seed,
-      kids.join(),
-      Math.min(age, kids.length * KID.next + KID.pops),
+      isHis && Math.min(age, KID.pops),
       width,
       pixels,
       game.phase,
@@ -329,8 +317,8 @@ export const createOverlay = () => {
       game.talk.said?.text ?? "",
       isBelow ? WIDEST_BELOW : WIDEST,
     )
-    drawKids(kids, age, seed, saying !== null && isBenji(saying.text))
-    const usual = kids.length > 0 ? UNDER_KIDS : 92
+    if (isHis) drawKid("benji", age, seed)
+    const usual = isHis ? UNDER_KID : 92
     const top = isBelow ? 716 - lines.length * LINE_HEIGHT : usual
     if (isHuge && said) {
       const widths = lines.map((each) => context.measureText(each).width)
