@@ -197,7 +197,7 @@ describe("the house of his dad", () => {
     const isTold = ({ talk, beats }: Game) =>
       beats > 0 && !talk.said && talk.next.length === 0
     const told = until(walks, nothing, isTold, safe).now
-    return { ...place(told, 6700), goons: [] }
+    return { ...place(told, 6250), goons: [] }
   }
 
   it("gets up once somebody comes to it", () => {

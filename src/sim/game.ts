@@ -115,7 +115,7 @@ const MOON_BEATS: typeof BEATS = [
   [MOON.left, "moon"],
   [700, "bowls"],
   [2150, "tooGood"],
-  [6800, "mansion"],
+  [6300, "mansion"],
 ]
 const HIGH_BEATS: typeof BEATS = [
   [700, "forever"],
