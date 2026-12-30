@@ -118,11 +118,8 @@ export function* searchScenes(): Generator<Found | null> {
   const player = { ...fresh.player, x }
   const crosses = { ...fresh, beats: TELLS, goons: [], player, talk: SILENCE }
   yield* played(crosses, leaping, 900)
-  // The house isn't hit by itself in each fight.
-  for (const seed of [3, 4, 5]) {
-    const start = atDuel(createGame(seed), "house")
-    yield* played({ ...start, introduced }, botInput, 5000)
-  }
+  // The house isn't hit by itself in each fight, but in this one.
+  yield* played(atDuel(createGame(8), "house"), botInput, 4000)
   for (const [burnt] of REMARKS.burnt.entries()) {
     const x = LEVEL.pits[0].left - 300
     const player = { ...fresh.player, x }
