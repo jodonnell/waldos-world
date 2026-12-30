@@ -375,6 +375,130 @@ const rubble = (list) => [
     [14, -24, 11],
   ]),
 ]
+/* What one can stand on: each is flat on top. */
+const STONE = "#a59cba",
+  EDGE = "#c9c0dc"
+const slab = [
+  part(
+    STONE,
+    curve(
+      [
+        [-104, -84],
+        [104, -84],
+        [112, -66],
+        [84, -40],
+        [52, -30],
+        [26, 0],
+        [-8, -22],
+        [-46, -10],
+        [-80, -44],
+        [-112, -62],
+        [-104, -84],
+      ],
+      5,
+    ),
+  ),
+  part(EDGE, box(-110, -92, 110, -78), { wide: 3.4 }),
+  ...pits([
+    [-56, -56, 13],
+    [6, -44, 11],
+    [58, -58, 10],
+  ]),
+]
+const standing = (half, high, dents) => [
+  part(
+    STONE,
+    curve(
+      [
+        [-half - 22, 6],
+        [-half + 2, -high * 0.35],
+        [-half + 6, -high * 0.75],
+        [-half - 4, -high],
+        [half + 4, -high],
+        [half - 6, -high * 0.7],
+        [half - 1, -high * 0.3],
+        [half + 24, 6],
+      ],
+      6,
+    ),
+  ),
+  part(EDGE, box(-half - 8, -high - 6, half + 8, -high + 9), { wide: 3.4 }),
+  ...pits(dents),
+]
+const stump = standing(74, 120, [
+  [-34, -70, 17],
+  [24, -84, 11],
+  [34, -34, 18],
+  [-26, -24, 10],
+])
+const pillar = standing(84, 260, [
+  [-36, -206, 20],
+  [30, -166, 25],
+  [-34, -112, 16],
+  [40, -78, 13],
+  [-20, -44, 22],
+  [38, -222, 10],
+])
+const bed = [
+  part(
+    GOLD,
+    curve(
+      [
+        [-142, -30],
+        [-146, -170],
+        [-128, -190],
+        [-106, -172],
+        [-104, -30],
+      ],
+      5,
+    ),
+  ),
+  part(GOLD, round(-126, -196, 11), { plain: true }),
+  part("#f7efdc", box(-116, -88, 132, -46)),
+  part(
+    BLUE,
+    curve(
+      [
+        [-36, -98],
+        [60, -104],
+        [134, -96],
+        [142, -40],
+        [120, -26],
+        [40, -34],
+        [-40, -28],
+      ],
+      5,
+    ),
+  ),
+  part(ROSE, box(-112, -44, 136, -22)),
+  part(
+    "#f7efdc",
+    curve(
+      [
+        [-104, -92],
+        [-96, -122],
+        [-50, -120],
+        [-42, -94],
+        [-104, -92],
+      ],
+      5,
+    ),
+  ),
+  ...[
+    [6, -72],
+    [58, -78],
+    [104, -66],
+    [34, -50],
+    [84, -46],
+  ].map(([x, y]) =>
+    part(LIGHT, round(x, y, 6, 6, 0, Math.PI * 2, 5), {
+      plain: true,
+      wide: 2,
+    }),
+  ),
+  part(GOLD, box(128, -112, 144, 4), { plain: true }),
+  part(GOLD, box(-140, -30, -122, 4), { plain: true }),
+]
 const meteor0 = rubble([
   [-44, -30],
   [-36, -66],
@@ -409,9 +533,13 @@ export const THINGS = {
   painting,
   meteor0,
   meteor1,
+  slab,
+  stump,
+  pillar,
+  bed,
 }
 /** How large the paper is for each, and where on it its foot stands. */
 export const sizeOf = (name) =>
-  ["rocket", "mansion", "arch", "spires"].includes(name)
+  ["rocket", "mansion", "arch", "spires", "pillar"].includes(name)
     ? { width: 600, height: 470, at: [300, 440] }
     : { width: 330, height: 240, at: [165, 216] }
