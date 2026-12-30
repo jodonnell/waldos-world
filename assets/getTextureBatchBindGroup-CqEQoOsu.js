@@ -1,0 +1,1 @@
+import{c,w as t}from"./CanvasPool-vS4IUW95.js";var n={};function r(r,i,a){let o=0x811c9dc5;for(let c=0;c<i;c++)o^=r[c].uid,o=Math.imul(o,16777619),o>>>=0;return n[o]||function(r,i,a,o){let s={},e=0;for(let c=0;c<o;c++){let n=c<i?r[c]:t.EMPTY.source;s[e++]=n.source,s[e++]=n.style}let l=new c(s);return n[a]=l,l}(r,i,o,a)}export{r as t};
