@@ -270,7 +270,7 @@ describe("hitting something", () => {
 })
 
 describe("Waldo's rules", () => {
-  it("has him drop what he was saying at the lake, so that nobody waits", () => {
+  it("keeps nobody waiting for long at the lake, whatever he was saying", () => {
     const edge = LEVEL.pits[1].left - 60
     const there = until(
       createGame(1),

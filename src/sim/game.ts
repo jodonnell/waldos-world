@@ -71,6 +71,7 @@ import {
   type Shot,
 } from "./shots"
 import {
+  follow,
   interrupt,
   queue,
   SILENCE,
@@ -105,8 +106,8 @@ const BEATS: readonly (readonly [number, Beat])[] = [
   [600, "lava"],
   [1200, "goons"],
   [LEVEL.lakeX, "lake"],
-  [2750, "moreGoons"],
-  [3180, "babyLava"],
+  [2400, "moreGoons"],
+  [2900, "babyLava"],
   [LEVEL.arena.left - 250, "quiet"],
 ]
 
@@ -128,6 +129,10 @@ const HIGH_BEATS: typeof BEATS = [
 const CLOSE = 26
 /** From here on there is something to see that the artists have drawn. */
 const FOREST = -700
+/** For how long he says that there is no way across, at least, before he draws one. */
+const LAKE_STEPS = 60
+/** Whatever he is saying, nobody waits for longer than this. */
+const LONGEST = 6 * STEPS_PER_SECOND
 const LAKE = BEATS.findIndex(([, name]) => name === "lake")
 
 /** What happened in a step, for whoever shows it or makes it heard. */
@@ -216,6 +221,8 @@ export type Game = Readonly<{
   tigers: Tigers
   /** The step in which the rocks come that Waldo has told of. */
   rocksAt: number | null
+  /** When somebody has come to the lake. */
+  lakeAt: number | null
   talk: Talk
   /** How many of the beats he has told. */
   beats: number
@@ -298,6 +305,7 @@ export const createGame = (
     highBeats: 0,
     tigers,
     rocksAt: null,
+    lakeAt: null,
     talk: SILENCE,
     beats: 0,
     crossed: false,
@@ -348,38 +356,57 @@ export const atDuel = (
 /** The house of Waldo's dad has had enough of all that shooting. */
 const meetHouse = (game: Game): Game => {
   const duel = beginDuel("house")
-  const met = { ...exclaim(game, "houseUp"), duel, goons: [], fires: [] }
+  const met = { ...comment(game, "houseUp"), duel, goons: [], fires: [] }
   return hold(change(met), FREEZE.turn)
 }
 
-/** Has Waldo say at once what he says to something that just happened. */
+const linesOf = (beats: readonly Beat[]): readonly string[] =>
+  beats.flatMap((beat) => [...SCRIPT[beat]])
+
+/** Has Waldo say what he says to something that just happened, once he has finished his line. */
+const comment = (game: Game, ...beats: Beat[]): Game => ({
+  ...game,
+  talk: follow(game.talk, linesOf(beats)),
+})
+
+/** Has him cut himself off, as he has just changed the rules. */
 const exclaim = (game: Game, ...beats: Beat[]): Game => ({
   ...game,
-  talk: interrupt(
-    beats.flatMap((beat) => [...SCRIPT[beat]]),
-    game.step,
-  ),
+  talk: interrupt(linesOf(beats), game.step),
 })
+
+const isAboutToSay = ({ talk }: Game, text: string): boolean =>
+  talk.said?.text === text || talk.next.includes(text)
 
 const once = (game: Game, beat: Beat): Game => {
   if (game.told.includes(beat)) return game
   const { talk } = game
   const told = [...game.told, beat]
-  // Nobody cuts off Benji, but Waldo, who has the last word.
-  const isArguing = [talk.said?.text, ...talk.next].some(
-    (text) => text === SCRIPT.under.at(-1),
+  // These are not left out: Waldo has the last word with Benji, and first has to beg Morgan for
+  // what he gets then.
+  const isKept = [SCRIPT.under.at(-1)!, SCRIPT.abstract[0]].some((text) =>
+    isAboutToSay(game, text),
   )
-  return isArguing
+  return isKept
     ? { ...game, told, talk: queue(talk, SCRIPT[beat]) }
-    : { ...exclaim(game, beat), told }
+    : { ...comment(game, beat), told }
 }
+
+const isKid = (text: string) => KIDS.some((kid) => kid.text === text)
 
 const remark = (game: Game, kind: keyof typeof REMARKS): Game => {
   const count = game.remarks[kind]
   const texts = REMARKS[kind]
+  const { talk, step } = game
+  const { said } = talk
+  const left = said ? said.since + stepsFor(said.text) - step : 0
+  // It would come too late if he had to finish something else first.
+  const isBusy =
+    left > (kind === "dead" ? DEAD_STEPS : 0) ||
+    talk.next.some((text) => !isKid(text))
   return {
     ...game,
-    talk: interrupt([texts[count % texts.length]], game.step),
+    talk: isBusy ? talk : follow(talk, [texts[count % texts.length]]),
     remarks: { ...game.remarks, [kind]: count + 1 },
   }
 }
@@ -656,7 +683,7 @@ const hurtPlayer = (game: Game): Game => {
 const goOn = (game: Game, duel: Fight): Game => {
   if (duel.name === "house") {
     const { step } = game
-    const won = exclaim({ ...game, phase: "won", phaseSince: step }, "nobody")
+    const won = comment({ ...game, phase: "won", phaseSince: step }, "nobody")
     return hold(event({ ...won, fires: [] }, "win"), FREEZE.win)
   }
   const round = ROUNDS[ROUNDS.indexOf(makerOf(duel.name)) + 1]
@@ -677,7 +704,7 @@ const goOn = (game: Game, duel: Fight): Game => {
     return hold(change({ ...game, duel: last, fires: [] }), FREEZE.turn)
   }
   const beast = createRedrawn(faceOf(duel).x, round)
-  const redrawn = { ...exclaim(game, round), beast, duel: null, fires: [] }
+  const redrawn = { ...comment(game, round), beast, duel: null, fires: [] }
   return hold(change(redrawn), FREEZE.turn)
 }
 
@@ -718,13 +745,13 @@ const tellOfMoon = (before: Game, game: Game, flight: Flight): Game => {
   }
   const [high, above] = HIGH_BEATS[next.highBeats] ?? []
   if (above && flight.mood === "up" && heightOf(player) >= high!) {
-    next = { ...exclaim(next, above), highBeats: next.highBeats + 1 }
+    next = { ...comment(next, above), highBeats: next.highBeats + 1 }
   }
   if (flight.mood !== before.flight?.mood) {
     if (flight.mood === "up") next = change(exclaim(next, "noGravity"))
     if (flight.mood === "down") next = change(exclaim(next, "gravityBack"))
     if (flight.mood === "after") {
-      next = hold(event(exclaim(next, "landed"), "slam"), FREEZE.reel)
+      next = hold(event(comment(next, "landed"), "slam"), FREEZE.reel)
     }
   }
   if (next.phase === "playing" && next.duel && healthOf(next.duel) <= 0) {
@@ -740,8 +767,6 @@ const tellOfMoon = (before: Game, game: Game, flight: Flight): Game => {
   return !next.duel && isThere ? meetHouse(next) : next
 }
 
-const isKid = (text: string) => KIDS.some((kid) => kid.text === text)
-
 /**
  * Whom he introduces next: the band at once, the artists where they have drawn something, and Oscar
  * as soon as he has made a noise.
@@ -755,7 +780,7 @@ const nextKid = ({ introduced, crew, player }: Game) =>
 
 /** Whoever runs ahead meets the kids later, whenever he has nothing else to say. */
 const introduce = (game: Game): Game => {
-  const { talk, beats, rocksAt, step } = game
+  const { talk, beats, rocksAt, step, player } = game
   const said = talk.said?.text
   const introduced =
     said && isKid(said) && !game.introduced.includes(said)
@@ -763,9 +788,10 @@ const introduce = (game: Game): Game => {
       : game.introduced
   const next = { ...game, introduced }
   // Until there are rocks, all wait for what he says about the lake.
-  const isAtLake = beats > LAKE && (rocksAt === null || step < rocksAt)
+  const isAtLake = beats >= LAKE && (rocksAt === null || step < rocksAt)
   const isBusy =
     said !== undefined ||
+    player.x > LEVEL.trick.left ||
     talk.next.length > 0 ||
     game.phase !== "playing" ||
     game.beast !== null ||
@@ -784,8 +810,7 @@ const tell = (before: Game, game: Game): Game => {
   const beat = BEATS[next.beats]
   if (beat && player.x >= beat[0]) {
     const [, name] = beat
-    // Up to the lake he finishes what he was saying. There, nobody gets on
-    // without him, so he drops it, and from then on he keeps up.
+    // Up to the lake he says all of it. From then on he keeps up, and leaves out what is late.
     // The kids can wait.
     const { talk } = next
     if (name !== "intro") {
@@ -793,15 +818,25 @@ const tell = (before: Game, game: Game): Game => {
       next = { ...next, talk: { ...talk, next: story } }
     }
     const isLate =
-      (name === "goons" || name === "bird") && next.talk.next.length > 0
+      ((name === "goons" || name === "bird") && next.talk.next.length > 0) ||
+      // He would still be at it when he has to tell of the baby lava.
+      (name === "moreGoons" && next.talk.said !== null)
     if (name === "intro") {
       const [hit, friends, ...story] = SCRIPT.intro
       const all = [hit, friends, ...SCRIPT.band, ...story]
       next = { ...next, talk: queue(next.talk, all) }
-    } else if (name === "lake") next = exclaim(next, "lake", "rocks")
-    else if (next.beats > LAKE) next = exclaim(next, name)
+    } else if (name === "lake") {
+      next = { ...comment(next, "lake", "rocks"), lakeAt: step }
+    } else if (name === "quiet") {
+      // Nothing happens until he has said so, so there is time for all of it.
+      next = { ...next, talk: queue(next.talk, SCRIPT.quiet) }
+    } else if (next.beats > LAKE && !isLate) next = comment(next, name)
     else if (!isLate) {
       next = { ...next, talk: queue(next.talk, SCRIPT[name]) }
+    }
+    // Whoever has run ahead of the story this far is at the lake before he could tell it.
+    if (name === "goons" && isLate) {
+      next = { ...next, talk: { ...next.talk, next: [] } }
     }
     next = { ...next, beats: next.beats + 1 }
   }
@@ -811,12 +846,13 @@ const tell = (before: Game, game: Game): Game => {
   const saysRocks = said?.text === SCRIPT.rocks[0]
   const isSlow =
     said?.text === SCRIPT.lake[0] &&
-    step - said.since >= stepsFor(said.text, {})
+    step - said.since >= LAKE_STEPS &&
+    step - (next.lakeAt ?? step) >= stepsFor(said.text, {})
   const isQuiet = !said && waiting.length === 0
   if (
     next.rocksAt === null &&
     next.beats > LAKE &&
-    (saysRocks || isSlow || isQuiet)
+    (saysRocks || isSlow || isQuiet || step >= (next.lakeAt ?? step) + LONGEST)
   ) {
     next = { ...next, rocksAt: step + TELL_STEPS }
   }
@@ -827,14 +863,24 @@ const tell = (before: Game, game: Game): Game => {
   }
   if (!next.crossed && player.grounded && player.x > next.trick.pit.right) {
     next = { ...next, crossed: true }
-    if (next.trick.sprung) next = exclaim(next, "crossed")
+    const { talk } = next
+    const isTooLate = talk.said?.text === SCRIPT.quiet[0]
+    if (next.trick.sprung && !isTooLate) {
+      const rest = talk.next.filter((text) => text === SCRIPT.quiet[0])
+      next = { ...next, talk: follow(talk, [...SCRIPT.crossed, ...rest]) }
+    }
   }
 
   const { beast } = next
-  if (!beast && !next.duel && player.x > LEVEL.arena.left + 300) {
+  const saysItIsSafe = isAboutToSay(next, SCRIPT.quiet[0])
+  const isInside = player.x > LEVEL.arena.left + 300
+  if (!beast && !next.duel && isInside && !saysItIsSafe) {
+    const isFar = player.x > (LEVEL.arena.left + LEVEL.arena.right) / 2
     next = change({
-      ...exclaim(next, "tiger"),
-      beast: createTiger(LEVEL.arena.right - 280),
+      ...comment(next, "tiger"),
+      beast: createTiger(
+        isFar ? LEVEL.arena.left + 280 : LEVEL.arena.right - 280,
+      ),
       checkpoint: LEVEL.checkpoints[LEVEL.checkpoints.length - 1],
     })
   }
@@ -851,12 +897,12 @@ const tell = (before: Game, game: Game): Game => {
         next = hold(event(next, "reel"), FREEZE.reel)
       }
       if (beast.mood === "redrawn" && beast.artist !== "waldo") {
-        next = change({ ...exclaim(next, beast.artist), fires: [] })
+        next = change({ ...comment(next, beast.artist), fires: [] })
         next = hold(event(next, "evolve"), FREEZE.turn)
       }
       if (beast.mood === "cheated") {
         next = change(
-          exclaim(next, beast.artist === "anime" ? "skates" : "stripes"),
+          comment(next, beast.artist === "anime" ? "skates" : "stripes"),
         )
       }
       if (beast.mood === "dizzy") {

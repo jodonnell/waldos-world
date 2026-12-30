@@ -221,7 +221,7 @@ describe("the house of his dad", () => {
     const [line] = SCRIPT.mansion
     const said = seen.filter(({ talk }) => talk.said?.text === line)
     expect(said.length).toBeGreaterThanOrEqual(stepsFor(line))
-    expect(seen.at(-1)!.talk.said?.text).toBe(SCRIPT.houseUp[0])
+    expect(seen.at(-1)!.talk.next).toEqual(SCRIPT.houseUp)
   })
 
   it("is where one begins again who dies there", () => {
@@ -243,7 +243,8 @@ describe("the house of his dad", () => {
       botInput,
       ({ phase }) => phase === "won",
     )
-    expect(now.talk.said?.text).toBe(SCRIPT.nobody[0])
+    const { said, next } = now.talk
+    expect([said?.text, ...next]).toContain(SCRIPT.nobody[0])
     expect(seen.some(({ player }) => player.isUpside)).toBe(true)
     expect(seen.some(({ terrain }) => terrain.pull === 0)).toBe(true)
   })

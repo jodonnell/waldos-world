@@ -104,7 +104,12 @@ export function* searchScenes(): Generator<Found | null> {
     const x = LEVEL.pits[0].left - 300
     const player = { ...fresh.player, x }
     const remarks = { ...fresh.remarks, burnt }
-    yield* played({ ...fresh, player, remarks, talk: SILENCE }, rash, 600)
+    // He has told all that comes before it.
+    yield* played(
+      { ...fresh, beats: 4, goons: [], player, remarks, talk: SILENCE },
+      rash,
+      600,
+    )
   }
   for (const [idle] of REMARKS.idle.entries()) {
     const remarks = { ...fresh.remarks, idle }

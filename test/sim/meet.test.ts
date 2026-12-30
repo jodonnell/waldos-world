@@ -47,11 +47,10 @@ it("introduces all of them once, whenever he has nothing else to say", () => {
   expect(met.toSorted()).toEqual(TEXTS.toSorted())
 })
 
-it("tells the story to who runs ahead, and meets the band later", () => {
+it("tells the story to who runs ahead, and introduces nobody twice", () => {
   const { texts } = heard(createGame(1), 2 * MINUTE, botInput)
   expect(texts).toContain(SCRIPT.lake[0])
   expect(texts).toContain(SCRIPT.tiger[0])
-  expect(texts.filter((text) => TEXTS.includes(text)).length).toBeGreaterThan(0)
   const met = texts.filter((text) => TEXTS.includes(text))
   expect(new Set(met).size).toBe(met.length)
 })

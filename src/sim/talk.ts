@@ -34,6 +34,12 @@ export const queue = (talk: Talk, texts: readonly string[]): Talk => ({
   next: [...talk.next, ...texts],
 })
 
+/** Says it once he has finished his line, and nothing else of what he was going to say. */
+export const follow = (talk: Talk, texts: readonly string[]): Talk => ({
+  ...talk,
+  next: texts,
+})
+
 /** Says it at once, and nothing of what he was going to say. */
 export const interrupt = (
   [text, ...next]: readonly string[],
