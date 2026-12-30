@@ -2,6 +2,7 @@ import { expect, it } from "vitest"
 import { MEMBERS } from "@/src/sim/crew"
 import { atDuel, createGame, stepGame, type Game } from "@/src/sim/game"
 import { NO_INPUT } from "@/src/sim/input"
+import { LEVEL } from "@/src/sim/level"
 import { facesOf, KIDS, SCRIPT } from "@/src/sim/lines"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
 import { SILENCE, stepsFor } from "@/src/sim/talk"
@@ -46,6 +47,32 @@ it("leaves it for another time while he says something else", () => {
   const game = jump(nearly({ talk: { said, next: [] } }))
   expect(game.talk).toEqual({ said, next: [] })
   expect(game.introduced).toEqual([])
+})
+
+it("introduces a kid later if he was busy, once he has been quiet for a while", () => {
+  const said = { text: SCRIPT.wider[0], since: 0 }
+  const introduced = TEXTS.filter((text) => text !== twins)
+  let game = jump(nearly({ introduced, talk: { said, next: [] } }))
+  const nextLine = () => {
+    let quiet = 0
+    for (; !game.talk.said; quiet += 1) game = stepGame(game, NO_INPUT)
+    return quiet
+  }
+  while (game.talk.said) game = stepGame(game, NO_INPUT)
+  expect(nextLine()).toBeGreaterThan(STEPS_PER_SECOND)
+  expect(saidNext(game)).toBe(twins)
+  // And then not once more.
+  while (!game.introduced.includes(twins)) game = stepGame(game, NO_INPUT)
+  expect(saidNext(stepGame(game, NO_INPUT))).toBeUndefined()
+})
+
+it("leaves it for another time if a joke is about to come", () => {
+  const { player } = createGame(1)
+  const furthest = LEVEL.arena.left
+  const near = { ...player, x: LEVEL.tells.bird - 100 }
+  expect(saidNext(jump(nearly({ player: near, furthest })))).toBeUndefined()
+  const far = { ...player, x: LEVEL.tells.bird - 2500 }
+  expect(saidNext(jump(nearly({ player: far, furthest })))).toBe(twins)
 })
 
 it("introduces nobody twice", () => {
