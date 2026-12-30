@@ -22,8 +22,8 @@ const TEXT_SIZE = 36
 const LINE_HEIGHT = 50
 /** Between the hearts and what the kids have learned. */
 const WIDEST = 730
-/** The drawings of the kids, and where his words are under them. */
-const KID = { width: 118, height: 128, gap: 10, top: 12 }
+/** The drawings of the kids, how many steps each takes to come, and where his words are under them. */
+const KID = { width: 118, height: 128, gap: 10, top: 12, next: 5, pops: 9 }
 const UNDER_KIDS = 190
 /** On the ground there is nothing beside them. */
 const WIDEST_BELOW = 1100
@@ -228,7 +228,7 @@ export const createOverlay = () => {
     const wide = kids.length * (width + gap) - gap
     kids.forEach((who, index) => {
       // One after the other, and each a little too large at first.
-      const part = Math.min(1, Math.max(0, (age - index * 5) / 9))
+      const part = Math.min(1, Math.max(0, (age - index * KID.next) / KID.pops))
       if (part === 0) return
       const pop = 1 + Math.sin(part * Math.PI) * 0.18 - (1 - part) * 0.5
       context.save()
@@ -257,10 +257,13 @@ export const createOverlay = () => {
     })
   }
 
-  const draw = (game: Game) => {
+  const draw = (game: Game, isHeard = false) => {
     const { width, height, scale, pixels } = fitPage(canvas)
-    const said = words(game)
+    const said = isHeard ? "" : words(game)
     const seed = boil(game.step)
+    const { said: saying } = game.talk
+    const kids = KIDS.find(({ text }) => text === saying?.text)?.who ?? []
+    const age = saying ? game.step - saying.since : 0
     const { hp } = game.player
     const isHuge = game.duel !== null
     const next = [
@@ -268,6 +271,8 @@ export const createOverlay = () => {
       said,
       hp,
       seed,
+      kids.join(),
+      Math.min(age, kids.length * KID.next + KID.pops),
       width,
       pixels,
       game.phase,
@@ -319,9 +324,8 @@ export const createOverlay = () => {
       game.talk.said?.text ?? "",
       isBelow ? WIDEST_BELOW : WIDEST,
     )
-    const kids = KIDS.find(({ text }) => text === game.talk.said?.text)?.who
-    if (kids) drawKids(kids, game.step - game.talk.said!.since, seed)
-    const usual = kids ? UNDER_KIDS : 92
+    drawKids(kids, age, seed)
+    const usual = kids.length > 0 ? UNDER_KIDS : 92
     const top = isBelow ? 716 - lines.length * LINE_HEIGHT : usual
     if (isHuge) {
       const widths = lines.map((each) => context.measureText(each).width)

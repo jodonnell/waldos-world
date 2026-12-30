@@ -14,9 +14,9 @@ export const createNotebook = async (): Promise<View> => {
       view.see(game)
       overlay.see(game)
     },
-    draw(before, game, alpha) {
+    draw(before, game, alpha, isHeard) {
       view.draw(before, game, alpha)
-      overlay.draw(game)
+      overlay.draw(game, isHeard)
     },
   }
 }

@@ -1,5 +1,6 @@
 import { createMenuPage } from "@/src/draw/menu"
 import type { View } from "@/src/draw/view"
+import type { Sound } from "@/src/sound/sound"
 import type { Crew } from "@/src/sim/crew"
 import type { Seen } from "@/src/sim/evolve"
 import { TIGERS, type Boss } from "@/src/sim/duels"
@@ -26,7 +27,7 @@ const asked = import.meta.env.DEV
 const BOSSES: readonly Boss[] = [...TIGERS, "house"]
 
 /** Plays the game: reads the controls, runs the steps and shows them. */
-export const play = (view: View, hear: (game: Game) => void): void => {
+export const play = (view: View, sound: Sound): void => {
   const controls = createControls()
   const recorder = createRecorder((recording) => {
     // Only on the computer that it is made on. See vite.config.ts.
@@ -44,6 +45,7 @@ export const play = (view: View, hear: (game: Game) => void): void => {
   }
   let game = start()
   let before = game
+  let isHeard = false
   const loop = createLoop({
     step() {
       before = game
@@ -51,7 +53,7 @@ export const play = (view: View, hear: (game: Game) => void): void => {
       game = stepGame(game, input)
       recorder.step(input, game)
       view.see(game)
-      hear(game)
+      isHeard = sound.hear(game, menu.isVoiceOn())
     },
   })
   const begin = (next: Game) => {
@@ -81,11 +83,12 @@ export const play = (view: View, hear: (game: Game) => void): void => {
       isPaused = page !== null
       recorder.save()
       controls.forget()
+      sound.hold(isPaused)
       if (isPaused) loop.stop()
       else loop.start()
     }
     loop.advance()
-    view.draw(before, game, loop.alpha())
+    view.draw(before, game, loop.alpha(), isHeard)
   }
   draw()
 }

@@ -14,8 +14,11 @@ import { CEILING_Y, GROUND_Y, PAGE_WIDTH } from "@/src/sim/terrain"
 export type View = Readonly<{
   /** Is told of each step, so that nothing that happens in one is missed. */
   see: (game: Game) => void
-  /** Shows it between two steps: at the first for 0, and at the second for 1. */
-  draw: (before: Game, game: Game, alpha: number) => void
+  /**
+   * Shows it between two steps: at the first for 0, and at the second for 1. What Waldo says isn't
+   * written down while it is heard.
+   */
+  draw: (before: Game, game: Game, alpha: number, isHeard?: boolean) => void
 }>
 
 const mix = (from: number, to: number, part: number) =>

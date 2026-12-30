@@ -173,8 +173,15 @@ const BREATH = 1.7
 /** Waldo makes a sound for one letter in so many. */
 const LETTERS_PER_MUMBLE = 3
 
-/** Plays what happened in a step, Waldo's mumbling, and the band. */
-export const createSound = () => {
+export type Sound = Readonly<{
+  /** Plays what happened in a step. Gives whether Waldo's own voice says what he says. */
+  hear: (game: Game, isVoiceOn: boolean) => boolean
+  /** Stops all of it where it is, or goes on. */
+  hold: (isHeld: boolean) => void
+}>
+
+/** Plays what happened in a step, Waldo's voice, and the band. */
+export const createSound = (): Sound => {
   const context = new AudioContext()
   const out = context.createGain()
   out.gain.value = 0.7
@@ -190,7 +197,10 @@ export const createSound = () => {
   const voice = createVoice(context, limit)
 
   // A browser stays silent until the player has clicked or pressed a key.
-  const wake = () => void context.resume()
+  let isHeld = false
+  const wake = () => {
+    if (!isHeld) void context.resume()
+  }
   window.addEventListener("keydown", wake)
   window.addEventListener("pointerdown", wake)
 
@@ -281,9 +291,12 @@ export const createSound = () => {
     })
   }
 
-  return (game: Game) => {
+  const hear = (game: Game, isVoiceOn: boolean): boolean => {
+    // Whoever plays with a pad may never press a key.
+    if (context.state === "suspended" && navigator.userActivation.hasBeenActive)
+      wake()
     if (!band.prepare()) wild.prepare()
-    if (context.state !== "running") return
+    if (context.state !== "running") return voice.isSaying(game.talk.said)
     const real = Math.min(1, (levelOf(game.crew, "oscar") - 1) / (STUDIO - 1))
     for (const event of new Set(game.events)) {
       const pitched = 0.92 + Math.random() * 0.16
@@ -315,12 +328,23 @@ export const createSound = () => {
       }
     }
     // He only mumbles what nobody has recorded.
-    if (voice.say(said) || !said) return
+    const isSaid = voice.say(isVoiceOn ? said : null, game.step)
+    if (isSaid || !said) return isSaid
     const count = lettersSaid(said, game.step)
-    if (count === lettersSaid(said, game.step - 1)) return
+    if (count === lettersSaid(said, game.step - 1)) return false
     const letter = said.text[count - 1]
     if (count % LETTERS_PER_MUMBLE === 0 && /[a-z]/i.test(letter)) {
       mumble(letter, letter === letter.toUpperCase())
     }
+    return false
+  }
+
+  return {
+    hear,
+    hold(next) {
+      isHeld = next
+      if (isHeld) void context.suspend()
+      else wake()
+    },
   }
 }

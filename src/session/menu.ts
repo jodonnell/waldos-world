@@ -12,13 +12,16 @@ export type MenuPage = Readonly<{
   isTitle: boolean
 }>
 
-const paused = (isInvincible: boolean): MenuPage => ({
+type Switches = Readonly<{ isVoiceOn: boolean; isInvincible: boolean }>
+
+const paused = ({ isVoiceOn, isInvincible }: Switches): MenuPage => ({
   title: "Paused",
   choices: [
     "Keep going",
     "Start over",
     "Level 1",
     "Level 2",
+    `Waldo's voice: ${isVoiceOn ? "on" : "off"}`,
     `Invincible: ${isInvincible ? "on" : "off"}`,
     "Quit",
   ],
@@ -54,7 +57,7 @@ export const createMenu = ({
   leave: () => void
 }>) => {
   let page: MenuPage | null = null
-  let isInvincible = false
+  let switches: Switches = { isVoiceOn: true, isInvincible: false }
 
   const choose = (index: number) => {
     const choice = page?.choices[index]
@@ -63,9 +66,15 @@ export const createMenu = ({
       leave()
       return
     }
+    const { isVoiceOn, isInvincible } = switches
+    if (choice?.startsWith("Waldo's voice")) {
+      switches = { ...switches, isVoiceOn: !isVoiceOn }
+      page = { ...paused(switches), at: index }
+      return
+    }
     if (choice?.startsWith("Invincible")) {
-      isInvincible = !isInvincible
-      page = { ...paused(isInvincible), at: index }
+      switches = { ...switches, isInvincible: !isInvincible }
+      page = { ...paused(switches), at: index }
       return
     }
     page = choice === "Quit" ? TITLE : null
@@ -79,11 +88,12 @@ export const createMenu = ({
     /** What is shown now, or nothing while the game goes on. */
     page: () => page,
     choose,
-    /** It stays as it is until it is switched again, or the page is closed. */
-    isInvincible: () => isInvincible,
+    /** These stay as they are until they are switched again, or the page is closed. */
+    isInvincible: () => switches.isInvincible,
+    isVoiceOn: () => switches.isVoiceOn,
     press(press: Press) {
       if (!page) {
-        if (press === "enter" || press === "start") page = paused(isInvincible)
+        if (press === "enter" || press === "start") page = paused(switches)
         return
       }
       const { at, choices, isTitle } = page

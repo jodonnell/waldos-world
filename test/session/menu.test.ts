@@ -102,6 +102,16 @@ it("switches being invincible on and off, and stays open", () => {
   expect(menu.isInvincible()).toBe(false)
 })
 
+it("switches Waldo's voice off and on, and stays open", () => {
+  expect(menu.isVoiceOn()).toBe(true)
+  menu.press("start")
+  menu.choose(menu.page()!.choices.indexOf("Waldo's voice: on"))
+  expect(chosen()).toBe("Waldo's voice: off")
+  expect(menu.isVoiceOn()).toBe(false)
+  menu.press("choose")
+  expect(menu.isVoiceOn()).toBe(true)
+})
+
 it("does what is clicked", () => {
   menu.press("start")
   menu.choose(1)

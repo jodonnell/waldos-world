@@ -8,6 +8,8 @@ const FILES = import.meta.glob<string>("@/assets/voice/*.mp3", {
 })
 const LOUD = 1.1
 const FADE_SECONDS = 0.05
+/** Nobody would understand a line that begins later than this in the middle of it. */
+const LATE_STEPS = 20
 
 /** Says Waldo's lines out loud, as far as they are recorded: see record.html. */
 export const createVoice = (context: AudioContext, out: AudioNode) => {
@@ -21,6 +23,9 @@ export const createVoice = (context: AudioContext, out: AudioNode) => {
     recordings.set(name, read)
   }
   let last: Talk["said"] = null
+  let isOn = false
+  const isSame = (said: Talk["said"]) =>
+    said?.text === last?.text && said?.since === last?.since
   let hush = () => {}
 
   const start = async (recording: Promise<ArrayBuffer>) => {
@@ -43,16 +48,21 @@ export const createVoice = (context: AudioContext, out: AudioNode) => {
   }
 
   return {
-    /** Is told in each step what he says, and gives whether it is recorded. */
-    say(said: Talk["said"]): boolean {
+    isSaying: (said: Talk["said"]) => isOn && isSame(said),
+    /** Is told in each step what he says, and gives whether it is heard. */
+    say(said: Talk["said"], step: number): boolean {
       const recording = said ? recordings.get(nameOf(said.text)) : undefined
-      if (said?.text !== last?.text || said?.since !== last?.since) {
+      if (!isSame(said)) {
         hush()
         hush = () => {}
-        if (recording) start(recording).catch(() => {})
+        isOn = recording !== undefined && step - said!.since < LATE_STEPS
+        const failed = () => {
+          if (isSame(said)) isOn = false
+        }
+        if (recording && isOn) start(recording).catch(failed)
       }
       last = said
-      return recording !== undefined
+      return isOn
     },
   }
 }
