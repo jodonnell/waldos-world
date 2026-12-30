@@ -271,7 +271,7 @@ describe("hitting something", () => {
 
 describe("Waldo's rules", () => {
   it("keeps nobody waiting for long at the lake, whatever he was saying", () => {
-    const edge = LEVEL.pits[1].left - 60
+    const edge = LEVEL.lake.left - 60
     const there = until(
       createGame(1),
       botInput,
@@ -284,7 +284,7 @@ describe("Waldo's rules", () => {
         heard.add(game.talk.said?.text)
         return botInput(game)
       },
-      ({ terrain }) => terrain.platforms.length > 0,
+      ({ terrain }) => terrain.platforms.length > LEVEL.ledges.length,
       4 * STEPS_PER_SECOND,
     )
     // How far he gets depends on how slowly he says it.
@@ -294,21 +294,27 @@ describe("Waldo's rules", () => {
   })
 
   it("draws the rocks only after he says there's no way across", () => {
-    const start = place(createGame(1), LEVEL.lakeX + 1)
-    expect(start.terrain.platforms).toEqual([])
+    const start = place(createGame(1), LEVEL.tells.lake + 1)
+    const { length } = start.terrain.platforms
     const game = until(
       start,
       nothing,
-      ({ terrain }) => terrain.platforms.length > 0,
+      ({ terrain }) => terrain.platforms.length > length,
       MINUTE,
     )
-    expect(game.terrain.platforms).toEqual(LEVEL.rocks)
+    expect(game.terrain.platforms).toHaveLength(length + LEVEL.rocks.length)
   })
 
   it("draws the rocks even if he was interrupted", () => {
-    const start = stepGame(place(createGame(1), LEVEL.lakeX + 1), NO_INPUT)
-    const burnt = place(start, (LEVEL.pits[1].left + LEVEL.pits[1].right) / 2)
-    until(burnt, nothing, ({ terrain }) => terrain.platforms.length > 0, MINUTE)
+    const start = stepGame(place(createGame(1), LEVEL.tells.lake + 1), NO_INPUT)
+    const burnt = place(start, (LEVEL.lake.left + LEVEL.lake.right) / 2)
+    const { length } = start.terrain.platforms
+    until(
+      burnt,
+      nothing,
+      ({ terrain }) => terrain.platforms.length > length,
+      MINUTE,
+    )
   })
 
   it("asks what is taking so long when nobody does anything", () => {
@@ -361,6 +367,12 @@ describe("the grass", () => {
 })
 
 describe("dying", () => {
+  const dies = ({ player, ...game }: Game) =>
+    until(
+      { ...game, player: { ...player, hp: 0 } },
+      nothing,
+      ({ phase }) => phase === "dead",
+    )
   const inLava = (game: Game) =>
     place(game, (LEVEL.pits[0].left + LEVEL.pits[0].right) / 2)
 
@@ -387,11 +399,7 @@ describe("dying", () => {
   it("goes back to the last checkpoint with all hearts", () => {
     const [, second] = LEVEL.checkpoints
     const there = stepGame(place(createGame(1), second + 1), NO_INPUT)
-    const dead = until(
-      inLava(weak(there)),
-      nothing,
-      ({ phase }) => phase === "dead",
-    )
+    const dead = dies(there)
     const back = until(dead, nothing, ({ phase }) => phase === "playing")
     expect(back.player.x).toBe(second)
     expect(back.player.hp).toBe(MAX_HP)
@@ -401,11 +409,7 @@ describe("dying", () => {
     "has nobody behind whoever comes back at %i, but all that are ahead",
     (checkpoint) => {
       const there = stepGame(place(createGame(1), checkpoint + 1), NO_INPUT)
-      const dead = until(
-        inLava(weak(there)),
-        nothing,
-        ({ phase }) => phase === "dead",
-      )
+      const dead = dies(there)
       const back = until(dead, nothing, ({ phase }) => phase === "playing")
       expect(back.goons.map(({ min }) => min)).toEqual(
         LEVEL.goons.filter(({ max }) => max > checkpoint).map(({ min }) => min),

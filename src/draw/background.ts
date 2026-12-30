@@ -42,7 +42,19 @@ const isFree = ([x, y]: Point): boolean =>
   !SCENERY.some(
     ({ at, hangs }) =>
       Math.abs(at[0] - x) < 115 && (!hangs || Math.abs(at[1] - y) < 80),
-  )
+  ) &&
+  // Nor behind what is really there.
+  !LEVEL.ledges.some(
+    (ledge) =>
+      x > ledge.left - 70 &&
+      x < ledge.right + 70 &&
+      (ledge.look === "box" ? y > ledge.y - 70 : Math.abs(y - ledge.y) < 110),
+  ) &&
+  !LEVEL.stars.some((star) => Math.hypot(star.x - x, star.y - y) < 85)
+
+/** What one can stand on or pop isn't drawn where one can't. */
+const REAL: readonly Drawing[] = ["star", "saucer", "box"]
+const FAR = FLOATING.filter(({ name }) => !REAL.includes(name))
 
 const isGround = (x: number): boolean =>
   ![...LEVEL.pits, LEVEL.trick].some(
@@ -61,7 +73,7 @@ const fillers = (): Spot[] => {
         y + ((i * 31 + row * 17) % 44) - 22,
       ]
       // Not the same as any that is near.
-      const filler = FLOATING[(i * 2 + row * 5) % FLOATING.length]
+      const filler = FAR[(i * 2 + row * 5) % FAR.length]
       if (isFree(at))
         spots.push({ at, ...filler, isFirst: false, isPainted: false })
     })

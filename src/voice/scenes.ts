@@ -19,6 +19,7 @@ type Way = (game: Game) => Input
 const BEFORE = 2 * STEPS_PER_SECOND
 const AFTER = 2.5 * STEPS_PER_SECOND
 const MOST = 20_000
+const TELLS = Object.keys(LEVEL.tells).length
 
 /** Everything that is said for the first time while it is played in one way. */
 function* played(start: Game, way: Way, most = MOST): Generator<Found | null> {
@@ -100,13 +101,18 @@ export function* searchScenes(): Generator<Found | null> {
     const remarks = { ...start.remarks, dead }
     yield* played({ ...start, player, remarks, talk: SILENCE }, still, 3000)
   }
+  for (const [beats, x] of Object.values(LEVEL.tells).entries()) {
+    const player = { ...fresh.player, x: Math.max(LEVEL.start, x - 200) }
+    const goons = fresh.goons.filter(({ min }) => min > x)
+    yield* played({ ...fresh, beats, player, goons }, botInput, 900)
+  }
   for (const [burnt] of REMARKS.burnt.entries()) {
     const x = LEVEL.pits[0].left - 300
     const player = { ...fresh.player, x }
     const remarks = { ...fresh.remarks, burnt }
-    // He has told all that comes before it.
+    // He has told all that there is to tell.
     yield* played(
-      { ...fresh, beats: 4, goons: [], player, remarks, talk: SILENCE },
+      { ...fresh, beats: TELLS, goons: [], player, remarks, talk: SILENCE },
       rash,
       600,
     )

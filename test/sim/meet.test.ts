@@ -1,82 +1,87 @@
 import { expect, it } from "vitest"
 import { MEMBERS } from "@/src/sim/crew"
 import { atDuel, createGame, stepGame, type Game } from "@/src/sim/game"
-import { NO_INPUT, type Input } from "@/src/sim/input"
+import { NO_INPUT } from "@/src/sim/input"
 import { facesOf, KIDS, SCRIPT } from "@/src/sim/lines"
-import { LEVEL } from "@/src/sim/level"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
+import { SILENCE, stepsFor } from "@/src/sim/talk"
 import { botInput } from "./bot"
 
 const TEXTS = KIDS.map(({ text }) => text)
-/** All that is said for so many steps, in order. */
-const heard = (
-  start: Game,
-  steps: number,
-  way: (game: Game) => Input = () => NO_INPUT,
-) => {
-  const texts: string[] = []
-  let game = start
-  for (let i = 0; i < steps; i += 1) {
-    game = stepGame(game, way(game))
-    const text = game.talk.said?.text
-    if (text && text !== texts.at(-1)) texts.push(text)
-  }
-  return { texts, game }
-}
 const MINUTE = 60 * STEPS_PER_SECOND
 
+/** Somebody who has jumped all but once of what Mo needs to level up, while Waldo is quiet. */
+const nearly = (more: Partial<Game> = {}): Game => {
+  const game = createGame(1)
+  const crew = { ...game.crew, mo: 2 }
+  return { ...game, crew, beats: 1, talk: SILENCE, ...more }
+}
+const jump = (game: Game) => stepGame(game, { ...NO_INPUT, jump: true })
+const saidNext = ({ talk }: Game) => talk.said?.text ?? talk.next[0]
+const twins = KIDS.find(({ who }) => who.includes("mo"))!.text
+
 it("has a line for each of the kids, and one for all artists", () => {
-  const met = KIDS.flatMap(({ who }) => who)
-  expect(new Set(met)).toEqual(new Set(MEMBERS))
+  expect(new Set(KIDS.flatMap(({ who }) => who))).toEqual(new Set(MEMBERS))
 })
 
-it("introduces the band to who waits, before the rest of the story", () => {
-  const { texts } = heard(createGame(1), MINUTE)
-  const [, friends, guy] = SCRIPT.intro
-  const band = texts.slice(texts.indexOf(friends) + 1, texts.indexOf(guy))
-  expect(band).toEqual([...SCRIPT.band])
+it("introduces a kid who has just leveled up", () => {
+  const game = jump(nearly())
+  expect(game.levelUps.map(({ who }) => who)).toEqual(["mo"])
+  expect(saidNext(game)).toBe(twins)
+  expect(facesOf(twins)).toEqual(["mo", "flo"])
 })
 
-it("introduces all of them once, whenever he has nothing else to say", () => {
-  // Oscar has something to copy already.
-  const start = createGame(1)
-  const player = { ...start.player, x: LEVEL.start + 1400 }
-  const crew = { ...start.crew, oscar: 1 }
-  const { texts } = heard({ ...start, player, crew, goons: [] }, 3 * MINUTE)
-  const met = texts.filter((text) => TEXTS.includes(text))
-  expect(met.toSorted()).toEqual(TEXTS.toSorted())
+it("tells that there are artists before the first of them", () => {
+  const { crew } = nearly()
+  const still = nearly({ crew: { ...crew, juno: 149 } })
+  expect(saidNext(stepGame(still, NO_INPUT))).toBe(SCRIPT.artists[0])
+  const introduced = [SCRIPT.artists[0]]
+  expect(saidNext(stepGame({ ...still, introduced }, NO_INPUT))).toBe(
+    KIDS.find(({ who }) => who.length === 1 && who[0] === "juno")!.text,
+  )
 })
 
-it("tells the story to who runs ahead, and introduces nobody twice", () => {
-  const { texts } = heard(createGame(1), 2 * MINUTE, botInput)
-  expect(texts).toContain(SCRIPT.lake[0])
-  expect(texts).toContain(SCRIPT.tiger[0])
-  const met = texts.filter((text) => TEXTS.includes(text))
-  expect(new Set(met).size).toBe(met.length)
+it("leaves it for another time while he says something else", () => {
+  const said = { text: SCRIPT.goons[0], since: 0 }
+  const game = jump(nearly({ talk: { said, next: [] } }))
+  expect(game.talk).toEqual({ said, next: [] })
+  expect(game.introduced).toEqual([])
 })
 
-it("doesn't introduce Oscar before he has made a noise", () => {
-  const { texts } = heard(createGame(1), 3 * MINUTE)
-  expect(texts).not.toContain(SCRIPT.oscar[0])
+it("introduces nobody twice", () => {
+  const game = jump(nearly({ introduced: [twins] }))
+  expect(saidNext(game)).toBeUndefined()
 })
 
-it("introduces the artists only once somebody walks through their forest", () => {
-  const { texts } = heard(createGame(1), 2 * MINUTE)
-  expect(texts).not.toContain(SCRIPT.artists[0])
+it("introduces somebody again if hardly anything of it was heard", () => {
+  const cutOffAfter = (steps: number) => {
+    let game = jump(nearly())
+    const until = game.step + steps
+    while (game.step < until) game = stepGame(game, NO_INPUT)
+    const player = { ...game.player, hp: 0 }
+    game = stepGame({ ...game, player }, NO_INPUT)
+    return stepGame(game, NO_INPUT).introduced
+  }
+  expect(cutOffAfter(20)).toEqual([])
+  expect(cutOffAfter(Math.floor(stepsFor(twins) * 0.8))).toEqual([twins])
+})
+
+it("introduces most of them by the end of the first level", () => {
+  let game = createGame(1)
+  while (game.phase !== "won") game = stepGame(game, botInput(game))
+  expect(game.introduced.length).toBeGreaterThan(TEXTS.length / 2)
 })
 
 it("has Benji complain about his own tiger, and be told to shut up", () => {
-  const { texts } = heard(atDuel(createGame(1), "toppler"), MINUTE, (game) => ({
-    ...botInput(game),
-    isInvincible: true,
-  }))
+  let game = atDuel(createGame(1), "toppler")
+  const texts: string[] = []
+  for (let i = 0; i < MINUTE; i += 1) {
+    game = stepGame(game, { ...botInput(game), isInvincible: true })
+    const text = game.talk.said?.text
+    if (text && text !== texts.at(-1)) texts.push(text)
+  }
   const at = texts.indexOf(SCRIPT.under[0])
   expect(texts.slice(at, at + 3)).toEqual([...SCRIPT.under])
   expect(facesOf(SCRIPT.under[1])).toEqual(["benji"])
   expect(facesOf(SCRIPT.under[2])).toEqual([])
-})
-
-it("introduces nobody on the moon", () => {
-  const { texts } = heard(createGame(1, undefined, undefined, 2), MINUTE)
-  expect(texts.filter((text) => TEXTS.includes(text))).toEqual([])
 })

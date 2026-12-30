@@ -25,7 +25,8 @@ export const FOREST: Land = {
 export const landOf = ({
   flight,
   duel = null,
-}: Pick<Game, "flight"> & Partial<Pick<Game, "duel">>): Land =>
+  beast = null,
+}: Pick<Game, "flight"> & Partial<Pick<Game, "duel" | "beast">>): Land =>
   flight
     ? {
         left: MOON.left,
@@ -35,4 +36,4 @@ export const landOf = ({
         isHigh: !duel,
         isAfloat: isAfloat(flight),
       }
-    : FOREST
+    : { ...FOREST, isHigh: !duel && !beast }

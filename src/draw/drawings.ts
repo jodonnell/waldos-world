@@ -63,8 +63,14 @@ const CRAYON = 1
 /** The sheets from before that are smaller, as in scripts/drawings/drafts.mjs. */
 const SMALLER = 0.7
 
-/** What is shot with is never only a pencil: it has to be seen, and to be fun. */
-const BOLD: readonly Drawing[] = ["gun", "bullet", "boom", "puff"]
+/**
+ * What is shot with is never only a pencil: it has to be seen, and to be fun. So does what hurts, and
+ * what is as white as the paper.
+ */
+const BOLD: readonly Drawing[] = [
+  ...(["gun", "bullet", "boom", "puff"] as const),
+  ...(["fish", "cloud"] as const),
+]
 
 /** What somebody of a level is able to draw. */
 const stageOf = (level: number): number => Math.min(FINISHED, level - 1)

@@ -13,7 +13,7 @@ it("doesn't keep whoever waits at the lake for as long as he talks", () => {
   let game: Game = {
     ...start,
     goons: [],
-    player: { ...start.player, x: LEVEL.lakeX + 1 },
+    player: { ...start.player, x: LEVEL.tells.lake + 1 },
   }
   while (game.terrain.platforms.length === 0 && game.step < long / 2) {
     game = stepGame(game, NO_INPUT)

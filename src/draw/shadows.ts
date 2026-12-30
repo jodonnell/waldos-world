@@ -1,5 +1,5 @@
 import { Graphics } from "pixi.js"
-import { GROUND_Y, type Terrain } from "@/src/sim/terrain"
+import { GROUND_Y, type Pit, type Terrain } from "@/src/sim/terrain"
 
 type Place = Readonly<{ x: number; y: number }>
 
@@ -9,18 +9,22 @@ export const createShadows = () => {
   return {
     view,
     draw(
-      { pits }: Terrain,
+      { pits, platforms }: Terrain,
       all: readonly Readonly<{ at: Place; wide: number }>[],
     ) {
       view.clear()
       for (const { at, wide } of all) {
-        if (pits.some(({ left, right }) => at.x > left && at.x < right)) {
-          continue
-        }
-        const near = Math.max(0.35, 1 - Math.max(0, GROUND_Y - at.y) / 420)
+        const isOver = ({ left, right }: Pit) => at.x > left && at.x < right
+        const under = platforms
+          .filter((each) => isOver(each) && each.y >= at.y - 4)
+          .map(({ y }) => y)
+        if (!pits.some(isOver)) under.push(GROUND_Y)
+        if (under.length === 0) continue
+        const ground = Math.min(...under)
+        const near = Math.max(0.35, 1 - Math.max(0, ground - at.y) / 420)
         for (const part of [1, 0.75]) {
           view
-            .ellipse(at.x, GROUND_Y + 9, wide * near * part, 7 * near * part)
+            .ellipse(at.x, ground + 9, wide * near * part, 7 * near * part)
             .fill({ color: "#2c2638", alpha: 0.3 * near })
         }
       }

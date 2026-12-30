@@ -11,13 +11,7 @@ import { GROUND_Y, LAVA_Y, PAGE_HEIGHT, PAGE_WIDTH } from "@/src/sim/terrain"
 import { dizzy, hazard, underpants } from "./doodle/figures"
 import { handOf, kid } from "./doodle/kid"
 import { foeDoodle, goonDoodle } from "./doodle/foes"
-import {
-  FONT,
-  groundLine,
-  NOTE_COLOR,
-  NOTES,
-  rockDoodle,
-} from "./doodle/scenery"
+import { FONT, groundLine, NOTE_COLOR, NOTES } from "./doodle/scenery"
 import {
   brushed,
   crayon,
@@ -48,15 +42,7 @@ import { loadDrawings } from "./drawings"
 import { createGallery } from "./gallery"
 import { createDuelArt } from "./duels/duels"
 import { fitPage } from "./fit"
-import {
-  between,
-  boil,
-  pencil,
-  rocksDrawn,
-  shaking,
-  touchUp,
-  type View,
-} from "./view"
+import { between, boil, pencil, shaking, touchUp, type View } from "./view"
 
 /** Bad guys are drawn anew after so many steps. */
 const STEPS_PER_DRAWING = 3
@@ -212,7 +198,7 @@ export const createPixiView = async (): Promise<View> => {
   page.addChild(world)
   app.stage.addChild(page)
 
-  for (let y = 40; y < PAGE_HEIGHT; y += 36) {
+  for (let y = 40 - PAGE_HEIGHT; y < PAGE_HEIGHT; y += 36) {
     paper
       .moveTo(LEVEL.left - 50, y)
       .lineTo(LEVEL.arena.right + 50, y)
@@ -220,7 +206,7 @@ export const createPixiView = async (): Promise<View> => {
   }
   for (let x = LEVEL.left; x < LEVEL.arena.right; x += PAGE_WIDTH) {
     paper
-      .moveTo(x + 90, 0)
+      .moveTo(x + 90, -PAGE_HEIGHT)
       .lineTo(x + 90, PAGE_HEIGHT)
       .stroke({ width: 2, color: "#f0b5b5" })
   }
@@ -330,16 +316,6 @@ export const createPixiView = async (): Promise<View> => {
       from = pit.right
     }
     solid(land.right)
-    LEVEL.rocks.forEach(({ left: x, right, y }, index) => {
-      const part = rocksDrawn(game) * LEVEL.rocks.length - index
-      if (part > 0 && !gallery.isRockTaken(index)) {
-        draw(
-          still,
-          place(drawnSoFar(rockDoodle(right - x), part), [x, y]),
-          seed,
-        )
-      }
-    })
   }
 
   /** One that is drawn by itself, and moved between one drawing and the next. */
@@ -448,7 +424,6 @@ export const createPixiView = async (): Promise<View> => {
       ])
       gallery.begin()
       gallery.showSpots(background.done(), view, time, seed, isMoon)
-      if (rocksDrawn(game) === 1) gallery.showRocks(time)
       painted.behind.visible = painted.front.visible = !isMoon
       moon.behind.visible = moon.front.visible = moon.near.visible = isMoon
       notes.visible = !isMoon
@@ -478,7 +453,6 @@ export const createPixiView = async (): Promise<View> => {
         game.trick.pit.right,
         background.done().length,
         background.done().filter(gallery.isTaken).length,
-        LEVEL.rocks.map((_, index) => gallery.isRockTaken(index)),
       ].join()
       if (key !== stillKey) {
         stillKey = key
@@ -491,6 +465,10 @@ export const createPixiView = async (): Promise<View> => {
         if (isUp && spot[0] === MOON.door) continue
         const strokes = drawnSoFar(place(doodle(time), spot), part)
         draw(moving, strokes, seed + spot[0])
+      }
+      if (!isMoon) {
+        draw(moving, gallery.showLedges(before, game, alpha, view, time), seed)
+        draw(moving, gallery.showStars(game, view, time), seed)
       }
       draw(moving, effects.strokes(true), seed)
       const drawPencil = (pen: Graphics) => {
@@ -601,6 +579,11 @@ export const createPixiView = async (): Promise<View> => {
         }
         if (best >= 1 && gallery.showFire(fire, at, time)) continue
         const flip = vx < 0
+        if (kind === "fish") {
+          const turn = Math.atan2(vy, 9)
+          draw(front, place(gallery.fish(), spot, { turn, scale: 1.1 }), seed)
+          continue
+        }
         draw(front, place(hazard(kind, time, finest), spot, { flip }), seed)
       }
       draw(front, effects.strokes(), seed)

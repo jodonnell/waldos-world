@@ -6,6 +6,13 @@ import { crayon, INK, line, type Point, type Stroke } from "./strokes"
 
 export const FONT = "Gloria Hallelujah"
 
+/** The three that Waldo talks about, and then those that he doesn't. */
+const TREE_PLACES = [
+  -1010, -300, 180, 1120, 1780, 2380, 3300, 3680, 4560, 5070, 6350, 6980, 7300,
+  8120, 9020, 9420, 11720, 12200, 12950, 13380, 14780, 15380, 15760, 16400,
+  16900, 17480, 18100,
+]
+
 /** What stands on the page. Its places are those of the level. */
 /** Each of the kids has this many trees. */
 const TREES = ["tree0", "tree1", "tree2"] as const
@@ -19,8 +26,7 @@ export const SCENERY: readonly Readonly<{
   /** Which of the trees is painted here, once it is drawn. */
   tree?: number
 }>[] = [
-  // The three that Waldo talks about, and then those that he doesn't.
-  ...[-1010, -740, -480, 300, 1690, 3230, 3960, 4400, 5480].map((x, index) => ({
+  ...TREE_PLACES.map((x, index) => ({
     name: TREES[index % TREES.length],
     at: [x, GROUND_Y] as const,
     hangs: false,
@@ -28,7 +34,7 @@ export const SCENERY: readonly Readonly<{
     tree: index,
   })),
   { name: "sun", at: [-1190, 285], hangs: true, doodle: sun },
-  ...[-820, 330, 780, 1560, 2300, 3120, 3900, 4650, 5250].map(
+  ...[-900, 5000, 6900, 9500, 11750, 13650, 14600, 17500].map(
     (x, index) =>
       ({
         name: "cloud",
@@ -45,20 +51,20 @@ export const NOTES: readonly Readonly<{
   text: string
   size: number
 }>[] = [
-  { at: [-60, 330], text: "FOREST OF DEATH", size: 46 },
+  { at: [130, 250], text: "FOREST OF DEATH", size: 46 },
   {
     at: [-1210, 370],
     text: "MOVE AND AIM\npad stick / arrow keys\n\nSHOOT\npad X / X key",
     size: 20,
   },
-  { at: [640, 400], text: "JUMP\npad A / Z key", size: 20 },
+  { at: [-760, 330], text: "JUMP\npad A / Z key", size: 20 },
   {
-    at: [1200, 390],
+    at: [3260, 320],
     text: "DUCK: down\nSTAND AND AIM\npad RB / C key",
     size: 20,
   },
   {
-    at: [2790, 400],
+    at: [13800, 400],
     text: "DASH, in the air too\npad RT or Y / Shift",
     size: 20,
   },

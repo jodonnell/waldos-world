@@ -5,6 +5,7 @@ import { YELL_STEPS } from "@/src/sim/beast"
 import { NO_INPUT, type Input } from "@/src/sim/input"
 import { LEVEL } from "@/src/sim/level"
 import { goonBox, stepGoon } from "@/src/sim/goon"
+import { ledgeAt } from "@/src/sim/ledge"
 import { isAfloat } from "@/src/sim/moon"
 import { fireBox, stepFire } from "@/src/sim/shots"
 import { playerBox, RUN_SPEED, stepPlayer } from "@/src/sim/player"
@@ -136,6 +137,69 @@ const floatInput = (game: Game): Input => {
   return best.input
 }
 
+/** What it can do on the way through the forest, and with what it goes on after a moment. */
+const run = { ...NO_INPUT, shoot: true, right: true }
+const stay = { ...NO_INPUT, shoot: true }
+type Move = (step: number, vy: number) => Input
+const MOVES: readonly Move[] = [
+  () => run,
+  (step) => ({ ...run, jump: step > 0 }),
+  (step) => ({ ...run, jump: step > 0 && step < 9 }),
+  (step, vy) => ({ ...run, jump: step > 0, dash: step > 1 && vy > 4 }),
+  (step) => ({ ...run, jump: step > 0, dash: step > 8 }),
+  () => stay,
+  (step) => ({ ...stay, jump: step > 0 }),
+  (step) => ({ ...stay, left: true, jump: step > 0 }),
+  () => ({ ...stay, left: true }),
+  () => ({ ...stay, down: true }),
+]
+const LEDGES = [...LEVEL.ledges, ...LEVEL.rocks]
+const ON_THE_WAY = 58
+
+/** How well it is off a moment after it does this: alive first, and then as far as it gets. */
+const worth = (game: Game, move: Move): number => {
+  let { player, goons, fires } = game
+  const from = player.x
+  const near = goons.filter(({ x }) => Math.abs(x - from) < 700)
+  goons = near
+  const known = game.terrain.platforms.filter(
+    ({ left, right }) => right > from - 500 && left < from + 900,
+  )
+  let hits = 0
+  for (let i = 0; i < ON_THE_WAY; i += 1) {
+    const platforms = known.map(({ id = 0 }) =>
+      ledgeAt(LEDGES[id], id, game.clock + i, game.sunk),
+    )
+    const input = move(i, player.vy)
+    player = stepPlayer(player, input, { ...game.terrain, platforms })
+    if (player.inLava) return i - 2000
+    if (hits > 0 || player.safe > 0) continue
+    goons = goons.map((goon) => stepGoon(goon, player).goon)
+    fires = fires.map(stepFire)
+    const box = playerBox(player)
+    const isHit = [...goons.map(goonBox), ...fires.map(fireBox)].some((each) =>
+      overlap(each, box),
+    )
+    if (isHit) hits += 600 - i
+  }
+  // It doesn't dash all the way, as nobody does.
+  return Math.min(player.x - from, RUN_SPEED * ON_THE_WAY) - hits
+}
+
+let plan: { step: number; move: Move } | null = null
+const forestInput = (game: Game): Input => {
+  const { step, player } = game
+  const age = plan ? step - plan.step : Infinity
+  // While it is in the air it thinks again now and then.
+  const isOld = age < 0 || age >= (player.grounded ? 6 : 10)
+  if (!plan || isOld) {
+    const all = MOVES.map((move) => ({ move, worth: worth(game, move) }))
+    const best = all.reduce((a, b) => (b.worth > a.worth + 1 ? b : a))
+    plan = { step, move: best.move }
+  }
+  return plan.move(step - plan.step, player.vy)
+}
+
 /** Plays the game, not well, but well enough to get to the end of it. */
 export const botInput = (game: Game): Input => {
   const { player, beast, fires, goons } = game
@@ -152,19 +216,12 @@ export const botInput = (game: Game): Input => {
       Math.sign(player.x - x) === Math.sign(vx),
   )
 
+  if (!beast && game.level === 1) return forestInput(game)
   if (!beast) {
     const ahead = player.x + RUN_SPEED * 2
     const edge = game.terrain.pits.some(
       ({ left, right }) => player.x < left && ahead + 5 > left && right > left,
     )
-    // It waits at the lake until there is a way across.
-    const lake = game.terrain.pits[1]
-    const isStuck =
-      game.level === 1 &&
-      game.terrain.platforms.length === 0 &&
-      player.x > lake.left - 60 &&
-      player.x < lake.left
-    if (isStuck) return input
     const goon = goons.some(({ x }) => x > player.x && x - player.x < 110)
     const overPit = game.terrain.pits.some(
       ({ left, right }) => player.x > left && player.x < right,
