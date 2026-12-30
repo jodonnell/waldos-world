@@ -5,10 +5,10 @@ import type { View } from "../camera"
 import type { MoonArt } from "./art"
 
 /** What part of the sky's painting is above the top of the page, on the ground. */
-const SPACE = 1000
+const SPACE = 965
 /** The farther away, the slower it goes by: along the ground, and on the way up. */
 const SPEED = {
-  sky: { along: 0.1, up: 0.125 },
+  sky: { along: 0.058, up: 0.125 },
   far: { along: 0.38, up: 0.45, size: 1.15 },
   near: { along: 0.55, up: 0.7, size: 1.3 },
 }
@@ -31,12 +31,15 @@ export const createFar = (art: MoonArt) => {
   const sky = new Sprite(art.sky)
   const ringed = new Sprite(art.piece("ringed").texture)
   const earth = new Sprite(art.piece("earth").texture)
-  const hills = ([SPEED.far, SPEED.near] as const).map((speed, index) => {
-    const sprite = new Sprite(index === 0 ? art.hills.far : art.hills.near)
-    sprite.anchor.set(0, 1)
-    sprite.scale.set(speed.size)
-    return { sprite, speed }
-  })
+  const hills = ([SPEED.far, SPEED.near] as const).flatMap((speed, index) =>
+    // To the left of where they begin they go on as in a mirror.
+    [1, -1].map((way) => {
+      const sprite = new Sprite(index === 0 ? art.hills.far : art.hills.near)
+      sprite.anchor.set(0, 1)
+      sprite.scale.set(speed.size * way, speed.size)
+      return { sprite, speed }
+    }),
+  )
   earth.anchor.set(0.5)
   ringed.anchor.set(0.5)
   // It is still a page of a notebook, below all that paint.
@@ -54,13 +57,14 @@ export const createFar = (art: MoonArt) => {
     view,
     draw({ left, right, top, bottom }: View, up: number) {
       sky.position.set(
-        left * (1 - SPEED.sky.along),
+        left - (left - MOON.left) * SPEED.sky.along,
         -SPACE - up * (1 - SPEED.sky.up),
       )
       ringed.position.set(sky.x + RINGED.x + left * 0.02, sky.y + RINGED.y)
       const part = Math.min(1, up / MOON.top)
       const { low, high, along } = EARTH
-      const from = low.x - (along * left) / MOON.right
+      const far = (left - MOON.left) / (MOON.right - MOON.left)
+      const from = low.x - along * far
       earth.position.set(
         mix(left, right, mix(from, high.x, part)),
         mix(top, bottom, mix(low.y, high.y, part)),

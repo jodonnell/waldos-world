@@ -10,7 +10,7 @@ const PLAYER_AT = 0.36
 /** Where the ground is on the screen, however near it is seen. */
 const GROUND_AT = 600
 /** So high one gets before the page follows: in a jump, and while one floats. */
-const LOW = { jump: 230, afloat: 150 }
+const LOW = { jump: 230, light: 130, afloat: 150 }
 
 export type Seen = Readonly<{
   left: number
@@ -69,7 +69,7 @@ export const createCamera = () => {
         : (player.x + beast) / 2 - wide / 2
     const ends = beast === null ? land : room
     const high = GROUND_Y - player.y
-    const low = land.isAfloat ? LOW.afloat : LOW.jump
+    const low = land.isAfloat ? LOW.afloat : land.isLight ? LOW.light : LOW.jump
     const to = {
       zoom,
       left: clamp(left, ends.left, ends.right - wide),

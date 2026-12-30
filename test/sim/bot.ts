@@ -1,6 +1,6 @@
 import { overlap } from "@/src/sim/box"
 import { arenaOf, faceOf, hazardsOf, landOf, stepDuel } from "@/src/sim/duels"
-import type { Game } from "@/src/sim/game"
+import { ledgesOf, type Game } from "@/src/sim/game"
 import { YELL_STEPS } from "@/src/sim/beast"
 import { NO_INPUT, type Input } from "@/src/sim/input"
 import { LEVEL } from "@/src/sim/level"
@@ -137,7 +137,7 @@ const floatInput = (game: Game): Input => {
   return best.input
 }
 
-/** What it can do on the way through the forest, and with what it goes on after a moment. */
+/** What it can do on the way through a level, and with what it goes on after a moment. */
 const run = { ...NO_INPUT, shoot: true, right: true }
 const stay = { ...NO_INPUT, shoot: true }
 type Move = (step: number, vy: number) => Input
@@ -153,7 +153,6 @@ const MOVES: readonly Move[] = [
   () => ({ ...stay, left: true }),
   () => ({ ...stay, down: true }),
 ]
-const LEDGES = [...LEVEL.ledges, ...LEVEL.rocks]
 const ON_THE_WAY = 58
 
 /** How well it is off a moment after it does this: alive first, and then as far as it gets. */
@@ -165,10 +164,11 @@ const worth = (game: Game, move: Move): number => {
   const known = game.terrain.platforms.filter(
     ({ left, right }) => right > from - 500 && left < from + 900,
   )
+  const ledges = ledgesOf(game.level)
   let hits = 0
   for (let i = 0; i < ON_THE_WAY; i += 1) {
     const platforms = known.map(({ id = 0 }) =>
-      ledgeAt(LEDGES[id], id, game.clock + i, game.sunk),
+      ledgeAt(ledges[id], id, game.clock + i, game.sunk),
     )
     const input = move(i, player.vy)
     player = stepPlayer(player, input, { ...game.terrain, platforms })
@@ -187,7 +187,7 @@ const worth = (game: Game, move: Move): number => {
 }
 
 let plan: { step: number; move: Move } | null = null
-const forestInput = (game: Game): Input => {
+const walkInput = (game: Game): Input => {
   const { step, player } = game
   const age = plan ? step - plan.step : Infinity
   // While it is in the air it thinks again now and then.
@@ -202,7 +202,7 @@ const forestInput = (game: Game): Input => {
 
 /** Plays the game, not well, but well enough to get to the end of it. */
 export const botInput = (game: Game): Input => {
-  const { player, beast, fires, goons } = game
+  const { player, beast, fires } = game
   if (game.duel) return duelInput(game)
   if (game.flight && isAfloat(game.flight)) return floatInput(game)
   // Lets go of the buttons now and then, so that they can be pressed again.
@@ -216,25 +216,7 @@ export const botInput = (game: Game): Input => {
       Math.sign(player.x - x) === Math.sign(vx),
   )
 
-  if (!beast && game.level === 1) return forestInput(game)
-  if (!beast) {
-    const ahead = player.x + RUN_SPEED * 2
-    const edge = game.terrain.pits.some(
-      ({ left, right }) => player.x < left && ahead + 5 > left && right > left,
-    )
-    const goon = goons.some(({ x }) => x > player.x && x - player.x < 110)
-    const overPit = game.terrain.pits.some(
-      ({ left, right }) => player.x > left && player.x < right,
-    )
-    const onRock = player.grounded && overPit
-    return {
-      ...input,
-      right: true,
-      // Held all the way up, for a whole jump.
-      jump: player.grounded ? (edge || goon || onRock) && press : player.vy < 0,
-      dash: overPit && player.vy > 5 && game.trick.sprung && press,
-    }
-  }
+  if (!beast) return walkInput(game)
 
   const away = beast.x > player.x ? "left" : "right"
   const towards = beast.x > player.x ? "right" : "left"

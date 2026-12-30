@@ -47,7 +47,7 @@ import {
   type Goon,
 } from "./goon"
 import type { Input } from "./input"
-import { ledgeAt, NOT_SUNK, sinkStep, type Sunk } from "./ledge"
+import { ledgeAt, NOT_SUNK, sinkStep, type Ledge, type Sunk } from "./ledge"
 import { LEVEL, type Star } from "./level"
 import { KIDS, REMARKS, SCRIPT } from "./lines"
 import {
@@ -135,10 +135,10 @@ const FOREST_LINES = SCRIPT.intro.slice(-2)
 
 /** And on the moon, on the ground and by how high somebody has gone up. */
 const MOON_BEATS: typeof BEATS = [
-  [MOON.left, "moon"],
-  [700, "bowls"],
-  [2150, "tooGood"],
-  [6300, "mansion"],
+  [MOON.tells.moon, "moon"],
+  [MOON.tells.bowls, "bowls"],
+  [MOON.tells.tooGood, "tooGood"],
+  [MOON.tells.mansion, "mansion"],
 ]
 const HIGH_BEATS: typeof BEATS = [
   [700, "forever"],
@@ -275,6 +275,9 @@ export type Game = Readonly<{
 
 /** Those over the lake are the last, and only there once he has drawn them. */
 const LEDGES = [...LEVEL.ledges, ...LEVEL.rocks]
+/** All that there ever is to stand on. */
+export const ledgesOf = (level: Level): readonly Ledge[] =>
+  level === 1 ? LEDGES : MOON.ledges
 
 const terrainOf = (
   {
@@ -302,8 +305,19 @@ const terrainOf = (
 }
 
 /** There, too, a duel has rules of its own. */
-const onMoon = (flight: Flight, player: Player, duel: Fight | null): Terrain =>
-  duel ? { ...arenaOf(duel), ...landOf(duel) } : moonTerrain(flight, player)
+const onMoon = (
+  { clock, sunk }: Pick<Game, "clock" | "sunk">,
+  flight: Flight,
+  player: Player,
+  duel: Fight | null = null,
+): Terrain =>
+  duel
+    ? { ...arenaOf(duel), ...landOf(duel) }
+    : moonTerrain(
+        flight,
+        player,
+        MOON.ledges.map((ledge, id) => ledgeAt(ledge, id, clock, sunk)),
+      )
 
 const layoutOf = (level: Level) => (level === 1 ? LEVEL : MOON)
 
@@ -329,7 +343,7 @@ export const createGame = (
     phase: "playing",
     phaseSince: 0,
     player,
-    terrain: flight ? moonTerrain(flight, player) : terrainOf(fresh, false),
+    terrain: flight ? onMoon(fresh, flight, player) : terrainOf(fresh, false),
     goons: createGoons(seen, level),
     seen,
     crew,
@@ -340,7 +354,7 @@ export const createGame = (
     isClose: false,
     shots: [],
     fires: [],
-    stars: level === 1 ? LEVEL.stars : [],
+    stars: layoutOf(level).stars,
     beast: null,
     duel: null,
     flight,
@@ -383,7 +397,7 @@ export const atDuel = (
       player,
       flight,
       beats: MOON_BEATS.length,
-      terrain: moonTerrain(flight, player),
+      terrain: onMoon(there, flight, player),
     })
   }
   return {
@@ -536,7 +550,7 @@ const respawn = (game: Game): Game => {
     player: placed,
     flight,
     terrain: flight
-      ? onMoon(flight, placed, duel)
+      ? onMoon({ ...game, sunk: NOT_SUNK }, flight, placed, duel)
       : terrainOf({ ...game, sunk: NOT_SUNK }, isLate),
     sunk: NOT_SUNK,
     // Those that were got past stay away, or they would throw things from behind.
@@ -850,7 +864,7 @@ const fly = (game: Game): Game => {
     random: left,
     goons: [...game.goons.filter((goon) => !isGone(goon, player)), ...come],
     fires: [...game.fires, ...rocks],
-    terrain: onMoon(flight, player, game.duel),
+    terrain: onMoon(game, flight, player, game.duel),
   }
 }
 
@@ -859,14 +873,23 @@ const tellOfMoon = (before: Game, game: Game, flight: Flight): Game => {
   let next = game
   const { player } = game
   const [from, beat] = MOON_BEATS[next.beats] ?? []
-  if (beat && !isAfloat(flight) && player.x >= from!) {
+  const { tooHigh, atLatest } = MOON.tells
+  const isDue =
+    beat !== "tooGood" || heightOf(player) > tooHigh || player.x > atLatest
+  if (beat && !isAfloat(flight) && player.x >= from! && isDue) {
+    const { talk } = next
     next = beat === "moon" ? exclaim(next, beat) : comment(next, beat)
-    next = { ...next, beats: next.beats + 1 }
+    const isOver = player.x > from! + STILL_TRUE
+    if (next.talk !== talk || isOver) next = { ...next, beats: next.beats + 1 }
   }
   const [high, above] = HIGH_BEATS[next.highBeats] ?? []
   if (above && flight.mood === "up" && heightOf(player) >= high!) {
-    const say = above === "dad" ? exclaim : comment
-    next = { ...say(next, above), highBeats: next.highBeats + 1 }
+    const { talk } = next
+    next = (above === "dad" ? exclaim : comment)(next, above)
+    const isOver = heightOf(player) > high! + STILL_TRUE
+    if (next.talk !== talk || isOver) {
+      next = { ...next, highBeats: next.highBeats + 1 }
+    }
   }
   if (flight.mood !== before.flight?.mood) {
     if (flight.mood === "up") next = change(decree(next, "noGravity"))
@@ -922,8 +945,7 @@ const introduce = (game: Game): Game => {
   const ready = quiet > QUIET_STEPS ? proud : levelUps.map(({ who }) => who)
   const kid = KIDS.find(
     ({ text, who }) =>
-      !introduced.includes(text) &&
-      ready.some((each) => who.includes(each)),
+      !introduced.includes(text) && ready.some((each) => who.includes(each)),
   )
   const isBusy = talk.said !== null || talk.next.length > 0
   if (!kid || isBusy || game.phase !== "playing") return game
@@ -1133,7 +1155,10 @@ export const stepGame = (before: Game, input: Input): Game => {
   // There is no such lava on the moon.
   const trick = game.flight ? game.trick : stepTrick(game.trick, game.player)
   game = { ...game, trick }
-  game = { ...game, sunk: sinkStep(LEDGES, game.sunk, game.player.on) }
+  game = {
+    ...game,
+    sunk: sinkStep(ledgesOf(game.level), game.sunk, game.player.on),
+  }
   game = moveShots(shoot(game, input))
   game = watch(moveEnemies(fly(game)))
   if (game.phase === "playing") game = hurtPlayer(game)

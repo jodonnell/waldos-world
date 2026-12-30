@@ -1,5 +1,11 @@
-import type { Game } from "@/src/sim/game"
-import { ledgeAt, NOT_SUNK, type Ledge } from "@/src/sim/ledge"
+import { ledgesOf, type Game } from "@/src/sim/game"
+import {
+  isPainted,
+  ledgeAt,
+  NOT_SUNK,
+  type Ledge,
+  type Painted,
+} from "@/src/sim/ledge"
 import { BOX, LEVEL } from "@/src/sim/level"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
 import type { Fire } from "@/src/sim/shots"
@@ -23,14 +29,16 @@ const CLEAR = 0.86
 
 /** How wide the kids draw each, and how far below its top the middle is. */
 const LOOKS: Readonly<
-  Record<Ledge["look"], Readonly<{ width: number; below: number }>>
+  Record<
+    Exclude<Ledge["look"], Painted>,
+    Readonly<{ width: number; below: number }>
+  >
 > = {
   rock: { width: 176, below: 2 },
   box: { width: 92, below: BOX.height / 2 },
   cloud: { width: 172, below: 36 },
   saucer: { width: 104, below: 14 },
 }
-const LEDGES = [...LEVEL.ledges, ...LEVEL.rocks]
 /** Something soft gives way for so many steps. */
 const SQUASH_STEPS = 11
 
@@ -43,7 +51,12 @@ const [box, saucer, star, fish] = (
 const WALDOS = { box, cloud, saucer }
 
 /** How flat something is that has just thrown somebody up, from 0 to 1. */
-const squashOf = (ledge: Ledge, left: number, y: number, { player }: Game) => {
+export const squashOf = (
+  ledge: Ledge,
+  left: number,
+  y: number,
+  { player }: Game,
+) => {
   if (!ledge.bounces || !player.isThrown) return 0
   const x = player.x - left
   const isAbove = x > -20 && x < ledge.right - ledge.left + 20
@@ -134,8 +147,10 @@ export const createGallery = (drawings: Drawings) => {
     ): Stroke[] {
       const strokes: Stroke[] = []
       const part = rocksDrawn(game)
-      for (const [id, ledge] of LEDGES.entries()) {
-        const later = id - LEVEL.ledges.length
+      for (const [id, ledge] of ledgesOf(game.level).entries()) {
+        const { look } = ledge
+        if (isPainted(look)) continue
+        const later = game.level === 1 ? id - LEVEL.ledges.length : -1
         const drawn = later < 0 ? 1 : part * LEVEL.rocks.length - later
         if (drawn <= 0) continue
         const find = ({ terrain }: Game) =>
@@ -149,7 +164,6 @@ export const createGallery = (drawings: Drawings) => {
         )
         const wide = ledge.right - ledge.left
         if (at.x + wide < left - 100 || at.x > right + 100) continue
-        const { look } = ledge
         const { width, below } = LOOKS[look]
         // It trembles as it goes down.
         const isLoose = (game.sunk[id] ?? 0) > 0

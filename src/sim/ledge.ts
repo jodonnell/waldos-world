@@ -1,8 +1,16 @@
 import { LAVA_Y, type Platform } from "./terrain"
 
+/** What the kids draw. */
+type Drawn = "rock" | "box" | "cloud" | "saucer"
+/** What there is on the moon. */
+const PAINTED = ["slab", "stump", "pillar", "sofa", "bed"] as const
+export type Painted = (typeof PAINTED)[number]
+export const isPainted = (look: Drawn | Painted): look is Painted =>
+  PAINTED.some((each) => each === look)
+
 /** Something to stand on that isn't the ground, and is where it is at first. */
 export type Ledge = Readonly<{
-  look: "rock" | "box" | "cloud" | "saucer"
+  look: Drawn | Painted
   left: number
   right: number
   y: number

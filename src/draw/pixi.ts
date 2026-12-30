@@ -427,12 +427,12 @@ export const createPixiView = async (): Promise<View> => {
       painted.behind.visible = painted.front.visible = !isMoon
       moon.behind.visible = moon.front.visible = moon.near.visible = isMoon
       notes.visible = !isMoon
-      moonNotes.visible = isMoon
+      moonNotes.visible = isMoon && land.isAfloat
       // Once it fights, it is drawn along with all that it does.
       const isUp = game.duel?.name === "house"
       const partAt = (x: number) =>
         isUp && x === MOON.door ? 0 : (drawn.get(x) ?? 0)
-      if (isMoon) moon.draw(game, view, up, time, seed, partAt)
+      if (isMoon) moon.draw(before, game, alpha, view, up, time, seed, partAt)
       else painted.draw(game, view, time, seed, partAt)
       shadows.draw(game.terrain, [
         ...(player.isUpside ? [] : [{ at, wide: 24 }]),
@@ -466,9 +466,14 @@ export const createPixiView = async (): Promise<View> => {
         const strokes = drawnSoFar(place(doodle(time), spot), part)
         draw(moving, strokes, seed + spot[0])
       }
-      if (!isMoon) {
-        draw(moving, gallery.showLedges(before, game, alpha, view, time), seed)
-        draw(moving, gallery.showStars(game, view, time), seed)
+      // On the way up there is none of that.
+      if (!land.isAfloat) {
+        const things = [
+          ...gallery.showLedges(before, game, alpha, view, time),
+          ...gallery.showStars(game, view, time),
+        ]
+        if (isMoon) draw(moving, things.map(paperOf), seed)
+        draw(moving, things, seed)
       }
       draw(moving, effects.strokes(true), seed)
       const drawPencil = (pen: Graphics) => {

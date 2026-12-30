@@ -11,7 +11,7 @@ const START = -1380
 const ARENA_LEFT = 17300
 const LAKE: Pit = { left: 9750, right: 11500 }
 
-const up = (high: number) => GROUND_Y - high
+export const up = (high: number) => GROUND_Y - high
 
 /** How large a box is. A pile is so many of them wide and high. */
 export const BOX = { width: 80, height: 75 }
@@ -29,7 +29,7 @@ const cloud = (left: number, high: number, sways?: Ledge["sways"]): Ledge => ({
   bounces: true,
   sways,
 })
-const saucer = (
+export const saucer = (
   left: number,
   high: number,
   sways: NonNullable<Ledge["sways"]>,
@@ -44,7 +44,12 @@ const rock = (left: number, high: number, sinks = false): Ledge => ({
 
 export type Star = Readonly<{ x: number; y: number }>
 /** Stars in the way of somebody who jumps from here to there, so high up. */
-const arc = (from: number, to: number, low: number, high: number): Star[] => {
+export const arc = (
+  from: number,
+  to: number,
+  low: number,
+  high: number,
+): Star[] => {
   const count = Math.max(2, Math.round((to - from) / 70))
   return Array.from({ length: count + 1 }, (_, index) => {
     const part = index / count

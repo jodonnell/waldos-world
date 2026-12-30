@@ -70,6 +70,13 @@ const isInDanger = ({ player, goons, flight }: Game) =>
   goons.some(({ x }) => Math.abs(x - player.x) < 300)
 /** Runs into the lava. */
 const rash: Way = () => ({ ...NO_INPUT, right: true })
+/** Jumps over the last lava, and dashes as it gets wider. */
+const leaping: Way = ({ player, trick }) => ({
+  ...NO_INPUT,
+  right: true,
+  jump: player.x > trick.pit.left - 40 && player.x < trick.pit.right,
+  dash: trick.sprung && player.vy > 4,
+})
 /** The folded tiger as only one of them has drawn it, which seldom happens. */
 const foldedByOne = (): Game => {
   const game = atDuel(createGame(2), "fold")
@@ -105,6 +112,16 @@ export function* searchScenes(): Generator<Found | null> {
     const player = { ...fresh.player, x: Math.max(LEVEL.start, x - 200) }
     const goons = fresh.goons.filter(({ min }) => min > x)
     yield* played({ ...fresh, beats, player, goons }, botInput, 900)
+  }
+  // Over the last lava, by who isn't caught by it.
+  const x = LEVEL.trick.left - 400
+  const player = { ...fresh.player, x }
+  const crosses = { ...fresh, beats: TELLS, goons: [], player, talk: SILENCE }
+  yield* played(crosses, leaping, 900)
+  // The house isn't hit by itself in each fight.
+  for (const seed of [3, 4, 5]) {
+    const start = atDuel(createGame(seed), "house")
+    yield* played({ ...start, introduced }, botInput, 5000)
   }
   for (const [burnt] of REMARKS.burnt.entries()) {
     const x = LEVEL.pits[0].left - 300

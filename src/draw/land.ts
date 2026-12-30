@@ -11,6 +11,8 @@ export type Land = Ends &
     /** Whether one gets so high up that the page has to follow. */
     isHigh: boolean
     isAfloat: boolean
+    /** Whether every jump is a high one. */
+    isLight: boolean
   }>
 
 export const FOREST: Land = {
@@ -19,6 +21,7 @@ export const FOREST: Land = {
   room: LEVEL.arena,
   isHigh: false,
   isAfloat: false,
+  isLight: false,
 }
 
 /** Where the game is being played, as far as it matters for how it is shown. */
@@ -35,5 +38,6 @@ export const landOf = ({
         // In a fight all of the page is seen anyway.
         isHigh: !duel,
         isAfloat: isAfloat(flight),
+        isLight: flight.mood === "before",
       }
     : { ...FOREST, isHigh: !duel && !beast }

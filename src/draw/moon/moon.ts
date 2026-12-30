@@ -1,5 +1,6 @@
 import { Container, Graphics, Sprite } from "pixi.js"
 import type { Game } from "@/src/sim/game"
+import { isPainted, ledgeAt } from "@/src/sim/ledge"
 import type { Goon } from "@/src/sim/goon"
 import { sizeOf } from "@/src/sim/evolve"
 import { heightOf, MOON } from "@/src/sim/moon"
@@ -9,11 +10,13 @@ import type { View } from "../camera"
 import { flame } from "../doodle/figures"
 import { INK, line, place, spread, type Stroke } from "../doodle/strokes"
 import type { Drawings } from "../drawings"
+import { squashOf } from "../gallery"
 import { createGrounds } from "../paint/grounds"
 import { createStanding } from "../paint/standing"
 import { createTufts } from "../paint/tufts"
 import { loadMoonArt } from "./art"
 import { createFar } from "./far"
+import { between } from "../view"
 import { BUILDINGS } from "./spots"
 
 type Place = Readonly<{ x: number; y: number }>
@@ -44,6 +47,9 @@ const BOWLS: Readonly<Partial<Record<Goon["kind"], Place & { size: number }>>> =
     strong: { x: 0, y: -92, size: 0.72 },
     bird: { x: 12, y: -28, size: 0.6 },
   }
+
+/** How far below where one stands on it the foot of each is. */
+const FEET = { slab: 85, stump: 120, pillar: 260, sofa: 80, bed: 104 }
 
 const PALE = "#fdf6ff"
 
@@ -95,7 +101,8 @@ export const createMoon = async (drawings: Drawings) => {
 
   behind.addChild(far.view, ...standing.views)
   behind.addChild(...loose.map(({ sprite }) => sprite), smoke, dad.sprite)
-  front.addChild(...grounds.views, ...tufts.views)
+  const ledges = new Container()
+  front.addChild(ledges, ...grounds.views, ...tufts.views)
 
   /** Each half of the page is wet by itself, as somebody draws between them. */
   const floods = [behind, front].map((part) => {
@@ -175,6 +182,36 @@ export const createMoon = async (drawings: Drawings) => {
     }
   }
   const sprites = pool(near)
+  const stands = pool(ledges)
+  /** Shows all that one can stand on, if it is painted. */
+  const showLedges = (before: Game, game: Game, alpha: number, view: View) => {
+    stands.begin()
+    for (const [id, ledge] of MOON.ledges.entries()) {
+      const { look } = ledge
+      if (!isPainted(look) || game.duel) continue
+      if (ledge.right < view.left - 200 || ledge.left > view.right + 200) {
+        continue
+      }
+      const placeIn = ({ clock, sunk }: Game) => {
+        const { left, y } = ledgeAt(ledge, id, clock, sunk)
+        return { x: left, y }
+      }
+      const at = between(placeIn(before), placeIn(game), alpha)
+      const squash = squashOf(ledge, at.x, at.y, game)
+      const { texture, ratio, at: foot } = art.piece(look)
+      const sprite = stands.next()
+      sprite.texture = texture
+      sprite.anchor.set(
+        (foot[0] * ratio) / texture.width,
+        (foot[1] * ratio) / texture.height,
+      )
+      sprite.position.set(
+        at.x + (ledge.right - ledge.left) / 2,
+        at.y + FEET[look],
+      )
+      sprite.scale.set((1 + squash * 0.1) / ratio, (1 - squash * 0.3) / ratio)
+    }
+  }
   let wobbled = -1
 
   return {
@@ -190,7 +227,9 @@ export const createMoon = async (drawings: Drawings) => {
       tufts.clear()
     },
     draw(
+      before: Game,
       game: Game,
+      alpha: number,
       view: View,
       up: number,
       time: number,
@@ -202,6 +241,7 @@ export const createMoon = async (drawings: Drawings) => {
       soak(view, time)
       far.draw(view, up)
       standing.draw(view, seed, isNew, partAt)
+      showLedges(before, game, alpha, view)
       grounds.draw(game.terrain.pits)
       tufts.draw(view, game.terrain.pits, time, seed, isNew)
       loose.forEach(({ sprite, high, x, size, ratio }, index) => {

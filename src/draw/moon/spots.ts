@@ -13,7 +13,11 @@ export const BUILDINGS: readonly Readonly<{
   x: number
   size: number
 }>[] = [
-  { name: "rocket", x: 560, size: 1 },
+  { name: "arch", x: -4830, size: 1 },
+  { name: "spires", x: -3790, size: 1.1 },
+  { name: "arch", x: -2360, size: 1.15 },
+  { name: "spires", x: -1190, size: 0.95 },
+  { name: "rocket", x: 700, size: 1 },
   { name: "arch", x: 1190, size: 1 },
   { name: "spires", x: 2330, size: 1.05 },
   { name: "arch", x: 3560, size: 1.1 },
@@ -35,6 +39,8 @@ const SPACE: readonly Drawing[] = [
   "bolt",
   "skull",
 ]
+/** What one can stand on or pop isn't drawn where one can't. */
+const NEAR = SPACE.filter((name) => name !== "star" && name !== "saucer")
 const LEFT_THERE: readonly Drawing[] = ["snail", "somebody", "house", "cactus"]
 const GAP = 210
 /** How far one is from the next on the way up. */
@@ -72,6 +78,15 @@ export const MOON_NOTES: typeof NOTES = [
   },
 ]
 
+/** Not behind what is really there. */
+const isFree = ([x, y]: Point) =>
+  !MOON.ledges.some(
+    (ledge) =>
+      x > ledge.left - 80 &&
+      x < ledge.right + 80 &&
+      Math.abs(y - ledge.y) < 130,
+  ) && !MOON.stars.some((star) => Math.hypot(star.x - x, star.y - y) < 95)
+
 export const moonSpots = (): Spot[] => {
   const buildings = BUILDINGS.map(({ name, x, size }): Spot => ({
     at: [x, GROUND_Y],
@@ -85,11 +100,11 @@ export const moonSpots = (): Spot[] => {
     (_, index): Spot => {
       const x = MOON.left + (index + 0.5) * GAP + ((index * 47) % 60) - 30
       const at: Point = [x, [250, 345, 190][index % 3]]
-      const { name, doodle } = named(FLOATING, SPACE, index * 3)
+      const { name, doodle } = named(FLOATING, NEAR, index * 3)
       const spot = { name, at, doodle: chalk(doodle) }
       return { ...spot, isFirst: false, isPainted: false }
     },
-  )
+  ).filter(({ at }) => isFree(at))
   const { column } = MOON
   const wide = column.right - column.left
   const above = Array.from(
@@ -103,7 +118,10 @@ export const moonSpots = (): Spot[] => {
       return { ...spot, isFirst: false, isPainted: false }
     },
   )
-  const ground = [900, 2090, 2690, 3330, 3800, 5230, 5800, 6270, 6980, 7480]
+  const ground = [
+    -4640, -3560, -3180, -2200, -1420, -1300, -100, 240, 900, 2090, 2690, 3330,
+    3800, 5230, 5800, 6270, 6980, 7480,
+  ]
   const standing = ground.map((x, index): Spot => {
     const { name, doodle } = named(STANDING, LEFT_THERE, index)
     const spot = { name, at: [x, GROUND_Y] as const, doodle: chalk(doodle) }
