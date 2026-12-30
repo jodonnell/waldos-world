@@ -1,5 +1,5 @@
 import { boxAround, type Box } from "./box"
-import { GROUND_Y } from "./terrain"
+import { GROUND_Y, LAVA_Y } from "./terrain"
 
 const SPEED = 20
 const LIFE = 85
@@ -38,7 +38,7 @@ export const shotBox = ({ x, y }: Shot): Box =>
  * and spiky balls.
  */
 export type Fire = Readonly<{
-  kind: "wave" | "stripe" | "spiky" | "meteor"
+  kind: "wave" | "stripe" | "spiky" | "meteor" | "fish"
   x: number
   y: number
   vx: number
@@ -53,6 +53,7 @@ export const FIRE_SIZE: Readonly<Record<Fire["kind"], number>> = {
   stripe: 34,
   spiky: 32,
   meteor: 64,
+  fish: 60,
 }
 /** What stays on the ground: how fast it is and how long it lasts. */
 const WAVE = { speed: 7, life: 62 }
@@ -127,16 +128,41 @@ export const meteor = ({ x, y }: Place, vx: number): Fire => ({
   floats: true,
 })
 
+/** It looks out of the lava for a while, so that one can see it coming, and then it leaps. */
+const FISH = { looks: 40, leaps: 20, pull: 0.6, high: 14 }
+const FISH_FLIGHT = (2 * FISH.leaps) / FISH.pull
+
+export const leap = (x: number): Fire => ({
+  kind: "fish",
+  x,
+  y: LAVA_Y,
+  vx: 0,
+  vy: 0,
+  life: FISH.looks + FISH_FLIGHT + 2,
+})
+const stepFish = (fish: Fire): Fire => {
+  const life = fish.life - 1
+  if (life > FISH_FLIGHT) {
+    return { ...fish, life, y: Math.max(LAVA_Y - FISH.high, fish.y - 1) }
+  }
+  const vy = life + 1 > FISH_FLIGHT ? -FISH.leaps : fish.vy + FISH.pull
+  return { ...fish, life, vy, y: fish.y + vy }
+}
+
 /** Bullets break these, and fly through what is only the ground that shakes. */
 export const isSolid = ({ kind }: Fire): boolean => kind !== "wave"
 
-export const stepFire = (fire: Fire): Fire => ({
-  ...fire,
-  x: fire.x + fire.vx,
-  y: fire.y + fire.vy,
-  vy: fire.vy + (fire.kind === "spiky" && !fire.floats ? SPIKY_GRAVITY : 0),
-  life: fire.y > GROUND_Y ? 0 : fire.life - 1,
-})
+export const stepFire = (fire: Fire): Fire =>
+  fire.kind === "fish"
+    ? stepFish(fire)
+    : {
+        ...fire,
+        x: fire.x + fire.vx,
+        y: fire.y + fire.vy,
+        vy:
+          fire.vy + (fire.kind === "spiky" && !fire.floats ? SPIKY_GRAVITY : 0),
+        life: fire.y > GROUND_Y ? 0 : fire.life - 1,
+      }
 
 /** A little smaller than it looks, so that a near miss is a miss. */
 export const fireBox = ({ kind, x, y }: Fire): Box =>

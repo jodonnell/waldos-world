@@ -42,6 +42,8 @@ export type Goon = Readonly<{
   vy: number
   min: number
   max: number
+  /** The height that it stands at, if that isn't the ground. */
+  floor: number
   hp: number
   mood: "rest" | "ready" | "act"
   /** Steps in this mood. */
@@ -62,11 +64,18 @@ export type Goon = Readonly<{
 }>
 
 export const createGoon = (
-  place: Readonly<{ kind: Kind; x: number; min: number; max: number }>,
+  place: Readonly<{
+    kind: Kind
+    x: number
+    min: number
+    max: number
+    floor?: number
+  }>,
   form = 0,
 ): Goon => ({
   ...place,
-  y: place.kind === "bird" ? BIRD.high : GROUND_Y,
+  floor: place.floor ?? GROUND_Y,
+  y: place.kind === "bird" ? BIRD.high : (place.floor ?? GROUND_Y),
   vx: 0,
   vy: 0,
   hp: KINDS[place.kind].hp + powerOf(form),
@@ -121,13 +130,15 @@ const fly = (goon: Goon): Goon => {
     ...goon,
     vy,
     x: inside(goon, goon.x + goon.vx),
-    y: Math.min(GROUND_Y, goon.y + vy),
+    y: Math.min(goon.floor, goon.y + vy),
   }
 }
 
-/** The ground shakes both ways from where it lands. */
+/** The ground shakes both ways from where it lands, but nothing else does. */
 const shake = ({ x, y }: Goon): Fire[] =>
-  [-1, 1].map((way) => spit("wave", { x, y }, { x: x + way, y }))
+  y < GROUND_Y
+    ? []
+    : [-1, 1].map((way) => spit("wave", { x, y }, { x: x + way, y }))
 
 export const stepGoon = (
   before: Goon,
@@ -136,7 +147,7 @@ export const stepGoon = (
   if (before.floats) return stepFloater(before, player)
   const only = (goon: Goon) => ({ goon, fires: [] as Fire[] })
   const away = Math.abs(player.x - before.x)
-  const isUp = before.y < GROUND_Y
+  const isUp = before.y < before.floor
   if (away > SIGHT && !isUp) return only({ ...before, hurt: 0 })
   if (before.kind === "bird" && away > SIGHT) return only(before)
 
@@ -169,7 +180,7 @@ export const stepGoon = (
         )
       }
       const next = fly(goon)
-      if (next.y === GROUND_Y) {
+      if (next.y === goon.floor) {
         return { goon: turn(next, "rest"), fires: power > 1 ? shake(next) : [] }
       }
       const isHighest = goon.vy < 0 && next.vy >= 0
@@ -214,7 +225,7 @@ export const stepGoon = (
         const vx = Math.max(-9, Math.min(9, (player.x - goon.x) / flight))
         return only({ ...turn(goon, "act"), vx, vy: -SLAM.up })
       }
-      if (goon.y === GROUND_Y && since > 1) {
+      if (goon.y === goon.floor && since > 1) {
         if (goon.again < Math.min(2, power)) {
           return only({ ...turn(goon, "ready"), again: goon.again + 1 })
         }
@@ -222,7 +233,7 @@ export const stepGoon = (
         return only({ ...turn(goon, "rest"), again: 0 })
       }
       const next = fly(goon)
-      if (next.y < GROUND_Y) return only(next)
+      if (next.y < goon.floor) return only(next)
       return {
         goon: { ...next, since: 1, vx: 0, vy: 0 },
         fires: shake(next),
