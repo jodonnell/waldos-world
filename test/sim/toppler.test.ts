@@ -1,9 +1,16 @@
 import { describe, expect, it } from "vitest"
 import { overlap } from "@/src/sim/box"
-import { frontOf, landingZone, TOPPLER, type Toppler } from "@/src/sim/toppler"
+import {
+  FEET,
+  frontOf,
+  landingZone,
+  TOPPLER,
+  type Toppler,
+} from "@/src/sim/toppler"
 import {
   createPlayer,
   playerBox,
+  RUN_SPEED,
   stepPlayer,
   type Player,
 } from "@/src/sim/player"
@@ -112,8 +119,10 @@ describe("the tiger as large as a house", () => {
   })
 
   it("loses a leg that then hops after the player, until it is shot", () => {
-    const loose = until(shootLegs(start, [0]), (state) =>
-      state.loose.some(({ up, hop }) => hop >= 0 && up > 50),
+    const loose = until(
+      shootLegs(start, [0]),
+      (state) => state.loose.some(({ up, hop }) => hop >= 0 && up > 50),
+      { where: () => at(400) },
     ).now
     expect(loose.loose).toHaveLength(1)
     const { id } = loose.loose[0]
@@ -249,6 +258,59 @@ describe("whoever is in a corner", () => {
         }
       }
     }
+  })
+
+  it.each([
+    ["on its feet", () => start],
+    ["upside down", () => rolled().now],
+  ])("always has room beside its feet, %s", (_, create) => {
+    const second = RUN_SPEED * 30
+    for (const corner of [20, PAGE_WIDTH - 20]) {
+      const { seen } = until(
+        { ...create(), clock: 0 },
+        ({ clock }) => clock > 5000,
+        { where: () => at(corner) },
+      )
+      const standing = seen.filter(({ mood }) => mood === "rest").slice(200)
+      for (const { x } of standing) {
+        const foot = corner < 640 ? x + FEET[0] : PAGE_WIDTH - x - FEET[5]
+        expect(foot).toBeGreaterThan(second)
+      }
+    }
+  })
+
+  it("isn't followed there by the legs that came off", () => {
+    for (const corner of [30, PAGE_WIDTH - 30]) {
+      const { seen } = until(
+        shootLegs(start, corner < 640 ? [0, 1] : [5, 4]),
+        ({ loose, clock }) => loose.length === 0 || clock > 3000,
+        { where: () => at(corner) },
+      )
+      expect(seen.at(-1)!.loose).toEqual([])
+      expect(
+        seen.some((state) =>
+          TOPPLER.hazards({ ...state, mood: "rest", critters: [] }).some(
+            (box) => overlap(box, playerBox(at(corner))),
+          ),
+        ),
+      ).toBe(false)
+    }
+  })
+
+  it("never has legs and lodgers come after them at once", () => {
+    const { seen } = until(
+      shootLegs(start, [0, 5]),
+      ({ clock }) => clock > 4000,
+      { where: () => at(640) },
+    )
+    const isAfter = (state: Toppler) =>
+      state.loose.some(({ isLeaving, flat }) => !isLeaving && flat === 0)
+    seen.slice(1).forEach((state, i) => {
+      if (state.mood === "lodgers" && seen[i].mood !== "lodgers") {
+        expect(isAfter(state)).toBe(false)
+      }
+    })
+    expect(seen.some(({ mood }) => mood === "lodgers")).toBe(true)
   })
 
   it("sees it go away again after it came", () => {

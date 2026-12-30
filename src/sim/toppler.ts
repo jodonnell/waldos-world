@@ -44,13 +44,14 @@ const STOMACH_ACHE = 3
 const BODY_Y = 215
 export const FEET = [-235, -145, -55, 55, 145, 235] as const
 /** It stays this far from the edges, so that whoever is in a corner has room there. */
-const ROOM = { left: 385, right: 895 }
+const ROOM = { left: 480, right: 800 }
+/** It may fall further than it walks: it gets up nearer the middle again. */
+const ROOM_TO_FALL = { left: 385, right: 895 }
 /** Upside down its eye hangs beside it, and has to stay on the page. */
-const ROOM_OVER = { left: 450, right: 830 }
+const ROOM_OVER = { left: 500, right: 780 }
 /** Whoever is this near an edge is in a corner. */
 const CORNER = 260
-/** From nearer than this it goes away from there again. */
-const NEAR = 480
+const isCornered = (x: number) => Math.min(x, 1280 - x) < CORNER
 const SHOE = { width: 78, height: 96 }
 const REST = { first: 36, second: 16 }
 export const STOMP = {
@@ -527,7 +528,8 @@ const stepLoose = (l: Loose, playerX: number): Loose | null => {
     return t < LOOSE.wake
       ? { ...l, t, up: Math.max(0, l.up - 6) }
       : { ...l, t: 0, hop: 0, up: 0 }
-  if (l.hop >= LOOSE.hops) return leave(l)
+  // It gives up on whoever is in a corner.
+  if (l.hop >= LOOSE.hops || (t === 1 && isCornered(playerX))) return leave(l)
   if (t === 1)
     return {
       ...l,
@@ -575,6 +577,8 @@ const stepAllLoose = (
 export const KINDS: readonly Kind[] = ["teeth", "flyer", "nose"]
 const FIRST: readonly Mood[] = ["stomp", "lodgers", "lick", "march"],
   FIRST_OVER: readonly Mood[] = ["wreck", "spew", "march", "stomp"]
+const isChased = ({ loose }: Toppler) =>
+  loose.some(({ flat, isLeaving }) => flat === 0 && !isLeaving)
 const choose = (
   s: Toppler,
   playerX: number,
@@ -588,7 +592,8 @@ const choose = (
   const left = can.filter(
     (m) =>
       m !== s.last &&
-      !(m === "lodgers" && s.critters.length > 0) &&
+      // Legs and lodgers at once would leave no way out.
+      !(m === "lodgers" && (s.critters.length > 0 || isChased(s))) &&
       !(m === "march" && s.legs.filter((l) => l.hp > 0).length < 4),
   )
   // First each move once, then by chance.
@@ -612,10 +617,8 @@ const choose = (
     )
   if (mood === "march") {
     const to: Side = playerX < s.x ? -1 : 1
-    const isCornered = Math.min(playerX, 1280 - playerX) < CORNER
-    // It has come near enough: now it lets them out.
-    const side =
-      isCornered && Math.abs(playerX - s.x) < NEAR ? (-to as Side) : to
+    // It never walks up to whoever is in a corner, but lets them out.
+    const side = isCornered(playerX) ? (-to as Side) : to
     return go(s, "march", {
       side:
         s.x + side * 60 < roomOf(s).left || s.x + side * 60 > roomOf(s).right
@@ -735,7 +738,11 @@ const fallingInShadow = (s: Toppler): Box[] => {
 /** Where it will stand on its back, it has to land as well. */
 const landingOf = (s: Toppler, side: Side) => {
   const room =
-    s.isCheated || s.mood === "cheat" ? (s.isOver ? ROOM : ROOM_OVER) : ROOM
+    s.isCheated || s.mood === "cheat"
+      ? s.isOver
+        ? ROOM
+        : ROOM_OVER
+      : ROOM_TO_FALL
   return clamp(s.x + side * FALL.reach, room.left, room.right)
 }
 const canFall: readonly Mood[] = [
@@ -927,7 +934,8 @@ const step: Duel<Toppler>["step"] = (before, { player, roll }) => {
             ? player.x
             : player.x + (roll(2) ? 1 : -1) * (SPEW.spread + roll(160))
         const m = mouthAt(s)
-        s = critter(s, "drop", m.x, m.y - 30, clamp(to, 30, 1250), 0)
+        // What would be beyond the edge of the page does fall there, and not on who is beside it.
+        s = critter(s, "drop", m.x, m.y - 30, to, 0)
       }
       return t > SPEW.ready + SPEW.count * SPEW.every + SPEW.after
         ? go(s, "rest")
