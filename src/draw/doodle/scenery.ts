@@ -39,17 +39,22 @@ export const SCENERY: readonly Readonly<{
   ),
 ]
 
+/** Of the keys only those of Cuphead are told. WASD and the mouse work too, but are worse. */
 export const NOTES: readonly Readonly<{
   at: Point
   text: string
   size: number
 }>[] = [
   { at: [-60, 330], text: "FOREST OF DEATH", size: 46 },
-  { at: [-1210, 410], text: "SHOOT\npad X / left mouse, F or X", size: 20 },
-  { at: [640, 400], text: "JUMP\npad A / Space or Z", size: 20 },
+  {
+    at: [-1210, 370],
+    text: "MOVE AND AIM\npad stick / arrow keys\n\nSHOOT\npad X / X key",
+    size: 20,
+  },
+  { at: [640, 400], text: "JUMP\npad A / Z key", size: 20 },
   {
     at: [1200, 390],
-    text: "DUCK: down\nSTAND AND AIM\npad RB / right mouse or C",
+    text: "DUCK: down\nSTAND AND AIM\npad RB / C key",
     size: 20,
   },
   {
