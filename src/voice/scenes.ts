@@ -2,7 +2,7 @@ import { TIGERS } from "@/src/sim/duels"
 import { atDuel, createGame, stepGame, type Game } from "@/src/sim/game"
 import { NO_INPUT, type Input } from "@/src/sim/input"
 import { LEVEL } from "@/src/sim/level"
-import { REMARKS } from "@/src/sim/lines"
+import { KIDS, REMARKS } from "@/src/sim/lines"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
 import { SILENCE, stepsFor } from "@/src/sim/talk"
 import { botInput } from "@/test/sim/bot"
@@ -90,7 +90,9 @@ export function* searchScenes(): Generator<Found | null> {
     yield* played(atDuel(createGame(2), tiger), botInput)
   }
   yield* played(foldedByOne(), botInput, 900)
-  const fresh = createGame(1)
+  // He has introduced everybody already, or he would never be quiet.
+  const introduced = KIDS.map(({ text }) => text)
+  const fresh = { ...createGame(1), introduced }
   for (const [dead] of REMARKS.dead.entries()) {
     // Each at another tiger.
     const start = atDuel(createGame(2), TIGERS[dead % TIGERS.length])

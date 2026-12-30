@@ -10,6 +10,9 @@ const SCENES: readonly (readonly [string, string, readonly Beat[]])[] = [
     "You're telling the story, and making it up as you go.",
     [
       "intro",
+      "band",
+      "artists",
+      "oscar",
       "bird",
       "lava",
       "goons",

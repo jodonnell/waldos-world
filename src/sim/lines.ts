@@ -3,6 +3,8 @@
  * him any new line first.
  */
 
+import type { Member } from "./crew"
+
 /** Said in this order. */
 export const SCRIPT = {
   intro: [
@@ -13,6 +15,23 @@ export const SCRIPT = {
     "And you're in... the FOREST OF DEATH.",
     "It's three trees but it's a really big forest.",
   ],
+  // Whom he has hired. Jacob has approved these.
+  band: [
+    "That's Nash. He thinks he's famous.",
+    "That's Dot. Those are her mom's pots.",
+    "Winnie takes REAL lessons. She tells EVERYBODY.",
+    "That's Gus. His mom made him come.",
+    "Mo and Flo are twins. One's early and one's late.",
+    "And that's Tiny. ...Yeah. I know.",
+  ],
+  artists: [
+    "And I hired ARTISTS. They're drawing this RIGHT NOW.",
+    "Dash gives everybody giant eyes.",
+    "Morgan only draws shapes. Nobody knows why.",
+    "Juno draws stuff so real it's creepy.",
+    "And that's Benji. ...Don't look at Benji's.",
+  ],
+  oscar: ["That's Oscar. He does the sounds. With his MOUTH."],
   lava: [
     "And there's lava. Don't touch it. It's lava. And it's really really hot.",
   ],
@@ -128,6 +147,27 @@ export const SCRIPT = {
     "...You can go again if you want. I don't care.",
   ],
 } as const
+
+const [nash, dot, winnie, gus, twins, tiny] = SCRIPT.band
+const [artists, dash, morgan, juno, benji] = SCRIPT.artists
+/** Whom he introduces with which line, in this order. */
+export const KIDS: readonly Readonly<{
+  text: string
+  who: readonly Member[]
+}>[] = [
+  { text: nash, who: ["nash"] },
+  { text: dot, who: ["dot"] },
+  { text: winnie, who: ["winnie"] },
+  { text: gus, who: ["gus"] },
+  { text: twins, who: ["mo", "flo"] },
+  { text: tiny, who: ["tiny"] },
+  { text: artists, who: ["dash", "morgan", "juno", "benji"] },
+  { text: dash, who: ["dash"] },
+  { text: morgan, who: ["morgan"] },
+  { text: juno, who: ["juno"] },
+  { text: benji, who: ["benji"] },
+  { text: SCRIPT.oscar[0], who: ["oscar"] },
+]
 
 /** What the anime tiger yells, one after the other. Drafts, too. */
 export const ATTACK = ["ULTIMATE", "TIGER", "FOREVER", "BEEEEAM!!!"] as const

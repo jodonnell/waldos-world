@@ -42,7 +42,7 @@ import {
 } from "./goon"
 import type { Input } from "./input"
 import { LEVEL } from "./level"
-import { REMARKS, SCRIPT } from "./lines"
+import { KIDS, REMARKS, SCRIPT } from "./lines"
 import {
   heightOf,
   isAfloat,
@@ -126,6 +126,8 @@ const HIGH_BEATS: typeof BEATS = [
 
 /** So near, something nearly has the player. */
 const CLOSE = 26
+/** From here on there is something to see that the artists have drawn. */
+const FOREST = -700
 const LAKE = BEATS.findIndex(([, name]) => name === "lake")
 
 /** What happened in a step, for whoever shows it or makes it heard. */
@@ -218,6 +220,8 @@ export type Game = Readonly<{
   /** How many of the beats he has told. */
   beats: number
   crossed: boolean
+  /** The lines with which he has introduced some of the kids. */
+  introduced: readonly string[]
   /** What he has said once already, and won't again. */
   told: readonly Beat[]
   remarks: Readonly<Record<keyof typeof REMARKS, number>>
@@ -297,6 +301,7 @@ export const createGame = (
     talk: SILENCE,
     beats: 0,
     crossed: false,
+    introduced: [],
     told: [],
     remarks: { dead: 0, burnt: 0, idle: 0 },
     checkpoint: start,
@@ -727,6 +732,41 @@ const tellOfMoon = (before: Game, game: Game, flight: Flight): Game => {
   return !next.duel && isThere ? meetHouse(next) : next
 }
 
+const isKid = (text: string) => KIDS.some((kid) => kid.text === text)
+
+/**
+ * Whom he introduces next: the band at once, the artists where they have drawn something, and Oscar
+ * as soon as he has made a noise.
+ */
+const nextKid = ({ introduced, crew, player }: Game) =>
+  KIDS.find(({ text, who }) => {
+    if (introduced.includes(text)) return false
+    if (who.includes("oscar")) return crew.oscar > 0
+    return SCRIPT.band.some((each) => each === text) || player.x > FOREST
+  })
+
+/** Whoever runs ahead meets the kids later, whenever he has nothing else to say. */
+const introduce = (game: Game): Game => {
+  const { talk, beats, rocksAt, step } = game
+  const said = talk.said?.text
+  const introduced =
+    said && isKid(said) && !game.introduced.includes(said)
+      ? [...game.introduced, said]
+      : game.introduced
+  const next = { ...game, introduced }
+  // Until there are rocks, all wait for what he says about the lake.
+  const isAtLake = beats > LAKE && (rocksAt === null || step < rocksAt)
+  const isBusy =
+    said !== undefined ||
+    talk.next.length > 0 ||
+    game.phase !== "playing" ||
+    game.beast !== null ||
+    game.duel !== null
+  const kid = nextKid(next)
+  if (isBusy || isAtLake || !kid) return next
+  return { ...next, talk: queue(talk, [kid.text]) }
+}
+
 /** Has Waldo tell his story, and change it. */
 const tell = (before: Game, game: Game): Game => {
   if (game.flight) return tellOfMoon(before, game, game.flight)
@@ -738,9 +778,19 @@ const tell = (before: Game, game: Game): Game => {
     const [, name] = beat
     // Up to the lake he finishes what he was saying. There, nobody gets on
     // without him, so he drops it, and from then on he keeps up.
+    // The kids can wait.
+    const { talk } = next
+    if (name !== "intro") {
+      const story = talk.next.filter((text) => !isKid(text))
+      next = { ...next, talk: { ...talk, next: story } }
+    }
     const isLate =
       (name === "goons" || name === "bird") && next.talk.next.length > 0
-    if (name === "lake") next = exclaim(next, "lake", "rocks")
+    if (name === "intro") {
+      const [hit, friends, ...story] = SCRIPT.intro
+      const all = [hit, friends, ...SCRIPT.band, ...story]
+      next = { ...next, talk: queue(next.talk, all) }
+    } else if (name === "lake") next = exclaim(next, "lake", "rocks")
     else if (next.beats > LAKE) next = exclaim(next, name)
     else if (!isLate) {
       next = { ...next, talk: queue(next.talk, SCRIPT[name]) }
@@ -814,7 +864,7 @@ const tell = (before: Game, game: Game): Game => {
     }
   }
 
-  return next
+  return introduce(next)
 }
 
 /** What the bad guys are heard doing. */
