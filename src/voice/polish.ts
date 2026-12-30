@@ -5,6 +5,9 @@ const run = promisify(execFile)
 
 /** Without the rumble of the room, and with less of the hiss of the microphone. */
 const CLEAN = "highpass=f=70,afftdn=nr=12:nf=-58:tn=1:gs=8"
+/** Whoever was too loud for the microphone has flat tops, which are made round again. */
+const TOO_LOUD = -0.1
+const ROUND = "adeclip"
 /** How loud each line is, and the most that one is turned up for it. */
 const LOUDNESS = -16
 const MOST_GAIN = 20
@@ -19,7 +22,11 @@ export const polish = async (
   line: string,
 ): Promise<void> => {
   // It is cut last, as what comes before it tells what hiss there is.
-  const cut = `${CLEAN},atrim=${from}:${to},asetpts=PTS-STARTPTS`
+  const loudest = ["-hide_banner", "-i", take, "-af", "volumedetect"]
+  const { stderr: peaks } = await run("ffmpeg", [...loudest, "-f", "null", "-"])
+  const peak = Number(/max_volume: (-?[\d.]+) dB/.exec(peaks)?.[1])
+  const clean = peak > TOO_LOUD ? `${ROUND},${CLEAN}` : CLEAN
+  const cut = `${clean},atrim=${from}:${to},asetpts=PTS-STARTPTS`
   const listen = ["-hide_banner", "-i", take, "-af", `${cut},ebur128`]
   const { stderr } = await run("ffmpeg", [...listen, "-f", "null", "-"])
   const heard = Number(/.*I:\s+(-?[\d.]+) LUFS/s.exec(stderr)?.[1])
