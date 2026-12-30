@@ -7,6 +7,7 @@ import {
   FOLDED,
   isFlapDown,
   moveOf,
+  turnOf,
   type Fold,
 } from "@/src/sim/fold"
 import { createPlayer, playerBox, type Player } from "@/src/sim/player"
@@ -146,6 +147,35 @@ describe("the fight on the folded sheet", () => {
     while (now.strips[0].flip === 0) now = FOLDED.hit(now, "0")
     expect(start.attacks.map(({ slot }) => slot)).toEqual([0])
     expect(now.attacks).toEqual([])
+  })
+
+  it("rips the strip whose turn it is, wherever the paper is hit", () => {
+    for (const slot of [0, 1, 2]) {
+      const start = until(
+        { ...begun, next: slot },
+        ({ attacks }) => attacks.length > 0,
+      ).now
+      expect(turnOf(start)).toBe(slot)
+      const other = `${(slot + 1) % 3}`
+      let now = start
+      while (now.attacks.length > 0) now = FOLDED.hit(now, other)
+      now.strips.forEach(({ style }, i) => {
+        const old = start.strips[i].style
+        expect(style).toBe(i === slot ? after(old) : old)
+      })
+    }
+  })
+
+  it("is only ripped while it warns, so that an attack is always off", () => {
+    let now = { ...begun, rest: 5 }
+    for (let i = 0; i < 100; i += 1) now = FOLDED.hit(now, "2")
+    expect(now.strips.every(({ flip }) => flip === 0)).toBe(true)
+    const warning = until(now, ({ attacks }) => attacks.length > 0).now
+    expect(FOLDED.hit(warning, "2").attacks).toEqual([])
+  })
+
+  it("has no strip to rip once it is stapled", () => {
+    expect(turnOf({ ...begun, isStapled: true })).toBeNull()
   })
 
   it("only poses if all of it is by one kid, and is easy to hurt then", () => {

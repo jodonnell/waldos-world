@@ -10,8 +10,8 @@ import { GROUND_Y, PAGE_WIDTH } from "./terrain"
  * Three kids draw a tiger on one folded sheet: a head, a middle and legs, and nobody sees
  * the others'. The head hits a place from above, the middle reaches out sideways, and the
  * legs come along the floor. Each kid has another way to do each of these.
- * Shoot one strip until it tears, and it is turned over to the next kid's. In the middle of
- * its warning, too: then the attack is off. Three strips of one kid are a finished tiger,
+ * The strip whose turn it is has a golden edge. Shoot the paper anywhere until that one tears:
+ * it is turned over to the next kid's, and its attack is off. Three strips of one kid are a finished tiger,
  * which only poses. Folded up, a bullet goes through all the layers.
  * In the end the sheet is as large as the page, and folds with the player on it.
  */
@@ -26,7 +26,7 @@ const RIP_COSTS = 40
 
 const DAMAGE = { calm: 1, active: 2, folded: 2, whole: 3 }
 /** So many hits tear a strip. While it attacks each hit counts twice. */
-export const TEAR = { small: 22, big: 13 }
+export const TEAR = { small: 14, big: 13 }
 export const FLIP = 26
 
 // The sheet, and folding it.
@@ -37,10 +37,10 @@ export const INTRO = { lands: 30, opens: 66, unfolds: 36, steps: 118 }
 export const FOLD = { down: 22, flat: 44, up: 28 }
 const FOLD_STEPS = FOLD.down + FOLD.flat + FOLD.up
 const PACKET = 0.1
-const REST = 16
+const REST = 8
 const WHOLE = 120
 /** Between one danger and the next. Below 0 if both can be avoided together. */
-const GAP = { usual: 16, easy: -14 }
+const GAP = { usual: 6, easy: -14 }
 
 // The head: a place, from above.
 const EYE_Y = 112
@@ -775,6 +775,17 @@ const hazards = (s: Fold): readonly Box[] => {
   return [...boxes, between(x - HALF + 24, top, x + HALF - 24, low)]
 }
 
+const isWarning = (a: Attack) => a.t < moveOf(a).first
+/**
+ * The strip whose turn it is: the one that warns, or else the next. Wherever the small sheet is
+ * hit, this one rips, as from the ground one can hardly shoot at the others.
+ */
+export const turnOf = (s: Fold): number | null => {
+  if (s.mood !== "play" || s.isStapled || s.isBig) return null
+  const slot = s.attacks.find(isWarning)?.slot ?? s.next
+  return slot < 3 && s.strips[slot].flip === 0 ? slot : null
+}
+
 /** Whether a strip attacks, and is hurt more. */
 export const isSoft = (s: Fold, slot: number) =>
   s.attacks.some((a) => a.slot === slot && a.t >= 0 && a.t <= moveOf(a).last)
@@ -819,18 +830,20 @@ const hit = (s: Fold, id: string): Fold => {
   const lose = (by: number) => ({ ...s, hp: Math.max(0, s.hp - by) })
   if (id === "all") return lose(DAMAGE.folded)
   if (s.mood === "whole") return lose(DAMAGE.whole)
-  const slot = Number(id)
-  const strip = s.strips[slot]
-  const by = isSoft(s, slot) ? DAMAGE.active : DAMAGE.calm
+  const by = isSoft(s, Number(id)) ? DAMAGE.active : DAMAGE.calm
   const less = lose(by)
-  const isTearable = s.isBig
-    ? s.mood === "columns" || s.mood === "slap"
-    : s.mood === "play" && !s.isStapled
-  if (strip.flip > 0 || !isTearable) return less
-  const wear = strip.wear + by
+  const isTearable = s.mood === "columns" || s.mood === "slap"
+  const slot = s.isBig ? (isTearable ? Number(id) : null) : turnOf(s)
+  if (slot === null) return less
+  const strip = s.strips[slot]
+  if (strip.flip > 0) return less
   const own = s.attacks.find((a) => a.slot === slot)
-  const isStriking = own !== undefined && own.t >= moveOf(own).first
-  if (wear < (s.isBig ? TEAR.big : TEAR.small) || isStriking) {
+  // The small one is ripped only while it warns, so that one sees what it was good for.
+  const isReady = s.isBig ? !own || isWarning(own) : own !== undefined
+  const most = s.isBig ? TEAR.big : TEAR.small
+  const wear =
+    isReady || s.isBig ? strip.wear + by : Math.min(most - 1, strip.wear + by)
+  if (wear < most || !isReady) {
     return { ...less, strips: s.strips.with(slot, { ...strip, wear }) }
   }
   // Torn: it is turned over to the next kid, and its warning was for nothing.

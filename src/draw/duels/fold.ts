@@ -56,6 +56,7 @@ import {
   STRIP,
   SWIPE,
   TEAR,
+  turnOf,
   TUMMY,
   type Attack,
   type Fold,
@@ -896,14 +897,39 @@ const drawCorner = (on: On, s: Fold, slot: number) => {
     },
   ])
   on.ink([[a, b, [x + s.side * size * 0.82, y - size * 0.82], a]], 3, DARK)
-  const torn = Math.floor((wear / TEAR.small) * 8)
-  if (torn < 2) return
-  const crack = range(torn + 1).map((n): Point => [
-    x + s.side * n * 48,
-    spot.y - 40 + (n % 2 ? 16 : -12) + n * 6,
-  ])
-  on.ink([crack], 10, DARK)
-  on.ink([crack], 5, PAPER)
+}
+
+/** It is cut out along here, and rips from the side that one shoots from to the other. */
+const drawTurn = (on: On, s: Fold, slot: number) => {
+  const spot = spotOf(s, slot)
+  const half = STRIP / 2 - 9
+  const wide = HALF - 9
+  const dashes = [-half, half].flatMap((y) =>
+    range(9).map((i) => {
+      const x = -wide + (i * wide * 2) / 9 + ((s.time / 3) % 14)
+      return laid(spot, [
+        [x, y],
+        [Math.min(wide, x + 24), y],
+      ])
+    }),
+  )
+  const line = closed(laid(spot, shapeOf(s)))
+  on.ink([line], 20, GOLD)
+  on.ink([line], 5, DARK)
+  on.ink(dashes, 6, GOLD)
+  const { wear } = s.strips[slot]
+  if (wear === 0) return
+  const far = wear / TEAR.small
+  const count = Math.max(2, Math.ceil(far * 14))
+  const edge = (gap: number) =>
+    range(count + 1).map((n): Point => {
+      const k = n / count
+      const x = -s.side * (HALF + 8 - k * far * HALF * 2)
+      return [x, (n % 2 ? 11 : -9) + gap * (1 - k) * (12 + 26 * far)]
+    })
+  const hole = laid(spot, [...edge(-1), ...edge(1).toReversed()])
+  on.cuts([plain(hole, DARK)])
+  on.ink([closed(hole)], 5, PAPER)
 }
 
 const drawStaples = (on: On, s: Fold) => {
@@ -968,6 +994,7 @@ const drawSheet = (on: On, s: Fold) => {
     if (open > 0.9 && !s.isStapled && !isTorn(s) && flip === 0) {
       drawCorner(on, s, slot)
     }
+    if (turnOf(s) === slot) drawTurn(on, s, slot)
     if (flip <= 0) continue
     const at = spot.x - HALF + ((s.time * 23) % (HALF * 2))
     putTool(on, style, [at, spot.y + wave(s.time, 1) * 34], 1.1)
