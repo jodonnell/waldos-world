@@ -46,12 +46,24 @@ const keep = async (name: string, from: number, to: number, wav: Buffer) => {
 export const keepVoice: Plugin = {
   name: "keep-voice",
   apply: "serve",
-  // Otherwise each line that is kept would load the page anew, while the next one is read.
-  hotUpdate({ file }) {
-    const isKept = [VOICE, SPOKEN, RAW].some((path) =>
-      file.startsWith(resolve(path)),
-    )
-    return isKept ? [] : undefined
+  hotUpdate: {
+    // After Vite has found out who plays a new line.
+    order: "post",
+    /**
+     * Otherwise each line that is kept would load every open page anew, while the next one is read.
+     * A game has it once it is loaded again.
+     */
+    handler({ file, modules, timestamp }) {
+      const isKept = [VOICE, SPOKEN, RAW].some((path) =>
+        file.startsWith(resolve(path)),
+      )
+      if (!isKept) return
+      const { moduleGraph } = this.environment
+      for (const each of modules) {
+        moduleGraph.invalidateModule(each, new Set(), timestamp)
+      }
+      return []
+    },
   },
   configureServer(server) {
     server.middlewares.use("/voice", async (request, response) => {
