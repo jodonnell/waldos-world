@@ -1,12 +1,12 @@
 import type { Game, GameEvent } from "@/src/sim/game"
 import { isHidden, YELL_STEPS } from "@/src/sim/beast"
 import { levelOf } from "@/src/sim/crew"
-import { cueOf } from "@/src/sim/duels"
 import { STEPS_PER_SECOND } from "@/src/sim/pace"
 import { isBenji, SCRIPT } from "@/src/sim/lines"
 import { lettersSaid } from "@/src/sim/talk"
 import { createBand } from "./band/band"
-import { createWildBand } from "./band/wild"
+import { momentOf } from "./orchestra/mix"
+import { createOrchestra } from "./orchestra/orchestra"
 import { createVoice } from "./voice"
 
 type Tone = Readonly<{
@@ -193,7 +193,7 @@ export const createSound = (): Sound => {
   for (let i = 0; i < samples.length; i += 1) samples[i] = Math.random() * 2 - 1
 
   const band = createBand(context, limit)
-  const wild = createWildBand(context, limit)
+  const orchestra = createOrchestra(context, limit)
   const voice = createVoice(context, limit)
 
   // A browser stays silent until the player has clicked or pressed a key.
@@ -295,7 +295,7 @@ export const createSound = (): Sound => {
     // Whoever plays with a pad may never press a key.
     if (context.state === "suspended" && navigator.userActivation.hasBeenActive)
       wake()
-    if (!band.prepare()) wild.prepare()
+    if (!band.prepare()) orchestra.prepare()
     if (context.state !== "running") return voice.isSaying(game.talk.said)
     const real = Math.min(1, (levelOf(game.crew, "oscar") - 1) / (STUDIO - 1))
     for (const event of new Set(game.events)) {
@@ -319,8 +319,8 @@ export const createSound = (): Sound => {
     // Nobody dares to play while the real one is about.
     const { beast } = game
     const isReal = beast?.kind === "tiger" && beast.artist === "real"
-    const cue = game.duel && cueOf(game.duel)
-    if (cue) wild.play(cue, said !== null)
+    const moment = orchestra.isReady() ? momentOf(game) : null
+    if (moment) orchestra.play(moment, said !== null)
     else if (!isCalling && !isReal) band.play(said !== null, game.crew)
     if (isReal && isHidden(beast)) {
       for (const { at, beat } of HEART) {
